@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+database/memory/*.json
+!database/memory/.gitkeep
+.venv/
+*.log
+
