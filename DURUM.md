@@ -1,4 +1,4 @@
-# YILDIZTECH AI — Proje Durumu
+k# YILDIZTECH AI — Proje Durumu
 
 **Son güncelleme:** 13 Aralık 2026, gece
 
