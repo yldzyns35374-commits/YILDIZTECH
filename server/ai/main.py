@@ -1,7 +1,7 @@
 import json
 import re
-from pathlib import Path
 from difflib import SequenceMatcher
+from pathlib import Path
 
 # Proje ve hafıza yolu
 ROOT = Path(__file__).resolve().parents[2]
