@@ -13,4 +13,3 @@ def test_find_best():
     mem = {"adın ne": "YILDIZTECH"}
     assert find_best("adın ne", mem) == "YILDIZTECH"
     assert find_best("ismin ne", mem) is None
-
