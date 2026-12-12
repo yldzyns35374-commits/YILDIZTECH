@@ -211,6 +211,7 @@ def ask():
 
     # Öğretme komutu mu?
     import re
+
     teach = re.match(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", question, re.IGNORECASE)
     if teach:
         q_text = teach.group(1).strip()
