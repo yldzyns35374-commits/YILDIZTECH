@@ -6,11 +6,15 @@ from server.ai.core.memory_sqlite import SqliteMemory
 memory = SqliteMemory()
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
-EXIT_WORDS = {"çık", "cik", "çik", "exit", "quit", "q"}
+EXIT_WORDS = {
+    "çık", "cik", "çik", "cık", "cik", "cik",
+    "exit", "exıt", "quit", "q",
+    "kapat", "bitir", "dur", "çıkış", "cikis"
+}
 
 
 def run():
-    print("YILDIZTECH AI V3 başlatıldı!")
+    print("YILDIZTECH AI başlatıldı!")
     print("Öğret: öğret: soru = cevap")
     print("Çıkış: çık\n")
 
