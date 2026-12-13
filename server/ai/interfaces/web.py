@@ -1,3 +1,4 @@
+from server.ai.core.weather import get_weather
 from flask import Flask, jsonify, render_template_string, request, send_from_directory
 import os
 import re
@@ -145,7 +146,22 @@ def ask():
     data = request.get_json(silent=True) or {}
     question = (data.get("q") or "").strip()
     if not question:
-        return jsonify(answer="Boş mesaj gönderdin.")
+    # Hava Durumu Kontrolü
+# Hava Durumu Kontrolü
+lowered_q = question.lower()
+if "hava" in lowered_q and ("nasıl" in lowered_q or "durumu" in lowered_q):
+    clean_q = re.sub(r"[^\w\s]", "", question)
+    words = clean_q.split()
+    city = "İstanbul"
+    if "hava" in words:
+        hava_index = words.index("hava")
+        if hava_index > 0:
+            city_candidate = words[hava_index - 1]
+            if city_candidate not in ["ne", "bugün", "yarın"]:
+                city = city_candidate
+    answer = get_weather(city)
+    return jsonify(answer=answer) 
+   return jsonify(answer="Boş mesaj gönderdin.")
     teach = re.match(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", question, re.IGNORECASE)
     if teach:
         q_text = teach.group(1).strip()
