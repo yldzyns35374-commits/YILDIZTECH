@@ -3,6 +3,7 @@ import datetime
 from server.ai.core.matcher import find_best
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.core.weather import get_weather
+from server.ai.core.translator import translate
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
@@ -11,7 +12,7 @@ chat_history = []
 
 def run():
     print("=" * 50)
-    print("🐺 BÖRÜ AI V3 Başlatıldı!")
+    print("🐺 BÖRÜ AI V4 Başlatıldı!")
     print("=" * 50)
     print("Yardım için 'yardım' yazabilirsin.\n")
 
@@ -30,26 +31,32 @@ def run():
         lowered = text.lower()
         chat_history.append(("Sen", text))
 
+        # Çıkış
         if lowered in EXIT_WORDS:
             print("BÖRÜ: Görüşürüz! 🐺")
             break
 
+        # Selamlaşma
         if lowered in ["merhaba", "selam"]:
             print("BÖRÜ: Merhaba! Ben BÖRÜ. Sana nasıl yardımcı olabilirim? 🐺")
             continue
 
+        # Kimlik
         if lowered in ["sen kimsin", "kimsin"]:
-            print("BÖRÜ: Ben YILDIZTECH projesinin yapay zeka asistanı BÖRÜ V3'üm.")
+            print("BÖRÜ: Ben YILDIZTECH projesinin yapay zeka asistanı BÖRÜ V4'üm.")
             continue
 
+        # Yardım
         if lowered == "yardım":
-            print("BÖRÜ: Komutlar:\n - öğret: soru = cevap\n - hava durumu: [şehir] hava nasıl?\n - hafıza sayısı\n - saat kaç?\n - 5 + 3\n - ne konuştuk?\n - çık")
+            print("BÖRÜ: Komutlar:\n - öğret: soru = cevap\n - hava durumu: [şehir] hava nasıl?\n - çeviri: 'hello' ne demek?\n - hafıza sayısı\n - saat kaç?\n - 5 + 3\n - ne konuştuk?\n - çık")
             continue
 
+        # Hafıza Sayısı
         if lowered == "hafıza sayısı":
             print(f"BÖRÜ: Hafızamda {len(memory.all())} adet bilgi var.")
             continue
 
+        # Sohbet Geçmişi
         if lowered in ["ne konuştuk", "geçmiş"]:
             if not chat_history:
                 print("BÖRÜ: Henüz konuşmadık.")
@@ -59,10 +66,12 @@ def run():
                     print(f"  {k}: {v}")
             continue
 
+        # Saat
         if "saat kaç" in lowered:
             print(f"BÖRÜ: Şu an saat {datetime.datetime.now().strftime('%H:%M')}.")
             continue
 
+        # Tarih
         if "bugün günlerden" in lowered or "tarih" in lowered:
             print(f"BÖRÜ: Bugün {datetime.datetime.now().strftime('%d %B %Y, %A')}.")
             continue
@@ -78,18 +87,36 @@ def run():
             print(f"BÖRÜ: {a} {op} {b} = {sonuc}")
             continue
 
+        # Çeviri
+        if "çevir" in lowered or "ne demek" in lowered or "nasıl denir" in lowered:
+            target_lang = "tr" if "türkçe" in lowered or "ne demek" in lowered else "en"
+            
+            # Tırnak içindeki metni bul
+            match = re.search(r"['\"](.+?)['\"]", text)
+            if match:
+                metin = match.group(1)
+            else:
+                metin = text.split("çevir")[0].split("ne demek")[0].split("nasıl denir")[0].strip()
+            
+            if metin:
+                print("BÖRÜ: Çeviriyorum... ⏳")
+                cevap = translate(metin, target_lang)
+                print(f"BÖRÜ: {cevap}")
+                chat_history.append(("BÖRÜ", cevap))
+            else:
+                print("BÖRÜ: Neyi çevirmemi istediğini anlayamadım. Örnek: 'hello ne demek?'")
+            continue
+
         # Hava Durumu
         if "hava" in lowered and ("nasıl" in lowered or "durumu" in lowered):
             clean_text = re.sub(r"[^\w\s]", "", text)
             words = clean_text.split()
             
-            # Şehir adı için "hava" kelimesinden geriye doğru anlamlı ilk kelimeyi bul
             city = "İstanbul"
             if "hava" in words:
                 hava_index = words.index("hava")
                 for i in range(hava_index - 1, -1, -1):
                     kelime = words[i]
-                    # Ekleri ve anlamsız kelimeleri atla
                     if kelime.lower() in ["da", "de", "ta", "te", "ne", "bugün", "yarın", "ki", "mi", "mı"]:
                         continue
                     city = kelime
