@@ -2,12 +2,11 @@ import re
 
 from server.ai.core.matcher import find_best
 from server.ai.core.memory_sqlite import SqliteMemory
-...
-memory = SqliteMemory()
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
+
 EXIT_WORDS = {
-    "çık", "cik", "çik", "cık", "cik", "cik",
+    "çık", "cik", "çik", "cık",
     "exit", "exıt", "quit", "q",
     "kapat", "bitir", "dur", "çıkış", "cikis"
 }
@@ -18,7 +17,7 @@ def run():
     print("Öğret: öğret: soru = cevap")
     print("Çıkış: çık\n")
 
-    memory = Memory()
+    memory = SqliteMemory()
 
     while True:
         try:
@@ -42,4 +41,7 @@ def run():
             continue
 
         answer = find_best(text, memory.all())
-        print(f"AI: {answer or 'Bunu henüz bilmiyorum. Bana öğretebilirsin.'}")
+        if answer:
+            print(f"AI: {answer}")
+        else:
+            print("AI: Bunu henüz bilmiyorum. Bana öğretebilirsin.")
