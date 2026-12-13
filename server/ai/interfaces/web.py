@@ -1,11 +1,13 @@
 from flask import Flask, jsonify, render_template_string, request
 
 from server.ai.core.matcher import find_best
-from server.ai.core.memory import Memory
+from server.ai.core.memory_sqlite import SqliteMemory
+...
+memory = SqliteMemory()
 
 app = Flask(__name__)
 memory = Memory()
-
+0
 HTML = """
 <!doctype html>
 <html lang="tr">
@@ -235,4 +237,4 @@ if __name__ == "__main__":
     print("📍 http://localhost:5000")
     print("📱 Aynı Wi-Fi'deki başka cihazdan: http://<telefon-ip>:5000")
     print("Durdurmak için: Ctrl+C\n")
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=8000, debug=False)

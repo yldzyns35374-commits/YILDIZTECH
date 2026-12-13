@@ -1,7 +1,9 @@
 import re
 
 from server.ai.core.matcher import find_best
-from server.ai.core.memory import Memory
+from server.ai.core.memory_sqlite import SqliteMemory
+...
+memory = SqliteMemory()
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 EXIT_WORDS = {"çık", "cik", "çik", "exit", "quit", "q"}
