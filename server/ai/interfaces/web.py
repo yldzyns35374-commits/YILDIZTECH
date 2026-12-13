@@ -1,10 +1,10 @@
-from server.ai.core.weather import get_weather
 from flask import Flask, jsonify, render_template_string, request, send_from_directory
 import os
 import re
 
 from server.ai.core.matcher import find_best
 from server.ai.core.memory_sqlite import SqliteMemory
+from server.ai.core.weather import get_weather
 
 app = Flask(__name__)
 memory = SqliteMemory()
@@ -65,6 +65,8 @@ HTML = """
     }
     button:hover { background: #5568d3; }
     button:disabled { background: #ccc; cursor: not-allowed; }
+    #mic { background: #e74c3c; padding: 0.75rem 1rem; }
+    #mic:hover { background: #c0392b; }
     .typing::after { content: '...'; animation: dots 1.5s steps(4, end) infinite; }
     @keyframes dots {
       0%, 20% { content: ''; } 40% { content: '.'; }
@@ -79,10 +81,11 @@ HTML = """
       <p>YILDIZTECH Yapay Zeka Asistanı</p>
     </header>
     <div id="log">
-      <div class="msg ai"><div class="bubble">Merhaba! Ben BÖRÜ. Bana bir şeyler öğretmek için "öğret: soru = cevap" yazabilirsin.</div></div>
+      <div class="msg ai"><div class="bubble">Merhaba! Ben BÖRÜ. Bana bir şeyler öğretmek için "öğret: soru = cevap" yazabilirsin. Sesli konuşmak için mikrofona bas.</div></div>
     </div>
     <div class="input-row">
       <input id="q" placeholder="Mesajını yaz..." autocomplete="off" autofocus>
+      <button id="mic" onclick="startVoice()" title="Sesli Konuş">🎤</button>
       <button id="send" onclick="send()">Gönder</button>
     </div>
   </div>
@@ -130,59 +133,85 @@ HTML = """
         input.focus();
       }
     }
+
+    // --- SESLİ ASİSTAN KODU ---
+    function startVoice() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert("Tarayıcınız ses tanımayı desteklemiyor. Lütfen Chrome kullanın.");
+        return;
+      }
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'tr-TR';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      const micBtn = document.getElementById('mic');
+      micBtn.style.background = '#f1c40f';
+      recognition.start();
+      recognition.onresult = function(event) {
+        const speechResult = event.results[0][0].transcript;
+        document.getElementById('q').value = speechResult;
+        micBtn.style.background = '#e74c3c';
+        send();
+      };
+      recognition.onspeechend = function() {
+        recognition.stop();
+        micBtn.style.background = '#e74c3c';
+      };
+      recognition.onerror = function(event) {
+        alert('Ses tanıma hatası: ' + event.error);
+        micBtn.style.background = '#e74c3c';
+      };
+    }
   </script>
 </body>
 </html>
 """
 
-
 @app.route("/")
 def index():
     return render_template_string(HTML)
-
 
 @app.route("/ask", methods=["POST"])
 def ask():
     data = request.get_json(silent=True) or {}
     question = (data.get("q") or "").strip()
     if not question:
-    # Hava Durumu Kontrolü
-# Hava Durumu Kontrolü
-lowered_q = question.lower()
-if "hava" in lowered_q and ("nasıl" in lowered_q or "durumu" in lowered_q):
-    clean_q = re.sub(r"[^\w\s]", "", question)
-    words = clean_q.split()
-    city = "İstanbul"
-    if "hava" in words:
-        hava_index = words.index("hava")
-        if hava_index > 0:
-            city_candidate = words[hava_index - 1]
-            if city_candidate not in ["ne", "bugün", "yarın"]:
-                city = city_candidate
-    answer = get_weather(city)
-    return jsonify(answer=answer) 
-   return jsonify(answer="Boş mesaj gönderdin.")
+        return jsonify(answer="Boş mesaj gönderdin.")
+
     teach = re.match(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", question, re.IGNORECASE)
     if teach:
         q_text = teach.group(1).strip()
         a_text = teach.group(2).strip()
         memory.set(q_text, a_text)
         return jsonify(answer=f"Öğrendim: '{q_text}' → '{a_text}'")
+
+    lowered_q = question.lower()
+    if "hava" in lowered_q and ("nasıl" in lowered_q or "durumu" in lowered_q):
+        clean_q = re.sub(r"[^\w\s]", "", question)
+        words = clean_q.split()
+        city = "İstanbul"
+        if "hava" in words:
+            hava_index = words.index("hava")
+            if hava_index > 0:
+                city_candidate = words[hava_index - 1]
+                if city_candidate not in ["ne", "bugün", "yarın"]:
+                    city = city_candidate
+        answer = get_weather(city)
+        return jsonify(answer=answer)
+
     answer = find_best(question, memory.all())
     if answer:
         return jsonify(answer=answer)
     return jsonify(answer="Bunu henüz bilmiyorum. Bana öğretebilirsin.")
 
-
 @app.route("/health")
 def health():
     return jsonify(status="ok", memory_size=len(memory.all()))
 
-
 @app.route("/static/<path:filename>")
 def static_files(filename):
     return send_from_directory(os.path.join(os.path.dirname(__file__), "static"), filename)
-
 
 if __name__ == "__main__":
     print("🐺 BÖRÜ AI Web Arayüzü")

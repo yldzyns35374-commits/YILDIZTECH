@@ -82,14 +82,18 @@ def run():
         if "hava" in lowered and ("nasıl" in lowered or "durumu" in lowered):
             clean_text = re.sub(r"[^\w\s]", "", text)
             words = clean_text.split()
-            city = "İstanbul"
             
+            # Şehir adı için "hava" kelimesinden geriye doğru anlamlı ilk kelimeyi bul
+            city = "İstanbul"
             if "hava" in words:
                 hava_index = words.index("hava")
-                if hava_index > 0:
-                    city_candidate = words[hava_index - 1]
-                    if city_candidate not in ["ne", "bugün", "yarın"]:
-                        city = city_candidate
+                for i in range(hava_index - 1, -1, -1):
+                    kelime = words[i]
+                    # Ekleri ve anlamsız kelimeleri atla
+                    if kelime.lower() in ["da", "de", "ta", "te", "ne", "bugün", "yarın", "ki", "mi", "mı"]:
+                        continue
+                    city = kelime
+                    break
 
             print("BÖRÜ: Hava durumunu kontrol ediyorum... ⏳")
             print(f"BÖRÜ: {get_weather(city)}")
