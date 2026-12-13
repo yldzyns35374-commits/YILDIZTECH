@@ -98,7 +98,7 @@ def similarity(a: str, b: str) -> float:
     return (jac * 0.45) + (seq * 0.35) + (prefix * 0.20)
 
 
-def find_best(question: str, memory: dict, threshold: float = 0.55) -> str | None:
+def find_best(question: str, memory: dict, threshold: float = 0.45) -> str | None:
     """Hafızada en iyi cevabı bul."""
     if not memory:
         return None
