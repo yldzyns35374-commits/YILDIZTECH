@@ -55,6 +55,12 @@ def classify(clf: IntentClassifier | None, text: str) -> tuple[str, float]:
         return UNKNOWN, conf
     return intent, conf
 
+GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+AYLAR = [
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+]  # fmt: skip
+
 
 def respond(intent: str, text: str, memory_count: int, history: list) -> tuple[str, bool] | None:
     """(cevap, çıkılsın_mı) döndürür; niyet tanınmazsa None."""
@@ -68,7 +74,7 @@ def respond(intent: str, text: str, memory_count: int, history: list) -> tuple[s
     if intent == "saat":
         return f"Şu an saat {now.strftime('%H:%M')}.", False
     if intent == "tarih":
-        return f"Bugün {now.strftime('%d %B %Y, %A')}.", False
+        return f"Bugün {now.day} {AYLAR[now.month - 1]} {now.year}, {GUNLER[now.weekday()]}.", False
     if intent == "hafiza_sayisi":
         return f"Hafızamda {memory_count} adet bilgi var.", False
     if intent == "gecmis":

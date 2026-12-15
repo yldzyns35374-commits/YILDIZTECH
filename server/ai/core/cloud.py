@@ -61,7 +61,7 @@ def ask_cloud(
     messages.extend(build_messages(history))
 
     payload = json.dumps({
-        "model": DEFAULT_MODEL,
+        "model": os.environ.get("BORU_CLOUD_MODEL") or DEFAULT_MODEL,
         "messages": messages,
         "max_tokens": 512,
         "temperature": 0.7,

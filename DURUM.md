@@ -1,6 +1,6 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.5.0 · **Testler:** 118 geçiyor · **Kapsam:** %95 · **Lint/format:** temiz
+**Sürüm:** 0.6.1 · **Testler:** 137 geçiyor, 1 bilinen (xfail) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
@@ -13,6 +13,12 @@
 - Claude API çağrısı gerçek anahtarla denenmedi; istek/hata yönetimi sahte yanıtlarla test edildi
 - CI matrisi (Python 3.10/3.12/3.13) GitHub'da henüz çalıştırılmadı; yerelde 3.13 ile test edildi
 - Çeviri, Google'ın resmi olmayan uç noktasını kullanır
+
+## Bilinen sorunlar
+- `adın ne` gibi cümleler sinir ağında `kimlik` niyetine gidiyor ve sinir ağı hafızadan önce çalıştığı için, hafızaya öğretilmiş bu soru gölgelenebilir (testte xfail)
+- Web girişinde varsayılan şifre (`boru2026`) var; `.env` içinde `BORU_PASS` tanımla
+- Bulut katmanı Groq kullanıyor; eski belgelerdeki "Claude API" ifadeleri güncellendi
+- Web için oturum başına beyin yok (tek paylaşılan beyin)
 
 ## Sıradaki
 - V5: karar mekanizması (hangi motorun neden seçildiğini öğrenme)

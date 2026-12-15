@@ -29,7 +29,7 @@ boru-web             # web arayüzü: http://127.0.0.1:8000
 Bulut zekâsı isteğe bağlıdır:
 
 ```bash
-cp .env.example .env     # ANTHROPIC_API_KEY=... satırını doldurun
+cp .env.example .env     # GROQ_API_KEY=... satırını doldurun
 ```
 
 Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağıya bakın.
@@ -51,8 +51,9 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Boşsa bulut kapalı |
-| `BORU_CLOUD_MODEL` | `claude-haiku-5-5` | Bulut modeli |
+| `GROQ_API_KEY` | — | Boşsa bulut kapalı |
+| `BORU_CLOUD_MODEL` | `openai/gpt-oss-120b` | Bulut modeli |
+| `BORU_USER` / `BORU_PASS` | `yunus` / (varsayılan) | Web girişi. `BORU_PASS`'i mutlaka değiştir |
 | `BORU_HOST` | `127.0.0.1` | Web adresi. `0.0.0.0` ağa açar |
 | `BORU_PORT` | `8000` | Web portu |
 | `BORU_MAX_MESSAGE` | `1000` | Mesaj uzunluk sınırı |

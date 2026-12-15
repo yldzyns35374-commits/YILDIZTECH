@@ -53,7 +53,7 @@ DEVICES = {
     "titreşim": "titresim", "titresim": "titresim",
     "bildirim": "bildirim", "notifikasyon": "bildirim",
     "pil": "pil", "batarya": "pil", "şarj": "pil", "sarj": "pil",
-    "wifi": "wifi", "internet": "wifi", 
+    "wifi": "wifi", "internet": "wifi",
     "konum": "konum", "gps": "konum",
     "araba": "araba", "araç": "araba", "arac": "araba", "motor": "araba",
 }
@@ -61,11 +61,17 @@ DEVICES = {
 NUMBER_PATTERN = re.compile(r"\b(\d+)\b")
 
 
+_CITY_SUFFIXES = ("", "da", "de", "ta", "te", "dan", "den", "tan", "ten", "nin", "nun", "in", "un")
+_CITY_FORMS = {
+    normalize(city) + suf: city for city in CITIES for suf in _CITY_SUFFIXES
+}
+
+
 def extract_city(text: str, default: str | None = None) -> str | None:
-    norm = normalize(text)
-    for city in CITIES:
-        if city in norm:
-            return city
+    """Metindeki şehri bulur (tam kelime; 'devam' içindeki 'van' sayılmaz)."""
+    for word in normalize(text).split():
+        if word in _CITY_FORMS:
+            return _CITY_FORMS[word]
     return default
 
 

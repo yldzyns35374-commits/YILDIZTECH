@@ -1,3 +1,4 @@
+import base64
 import json
 
 import pytest
@@ -13,7 +14,7 @@ from server.ai.interfaces import web
 
 @pytest.fixture
 def make_brain(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
     def _make(classifier="auto"):
         return BoruBrain(
@@ -72,8 +73,20 @@ def test_old_entrypoints_still_work():
 @pytest.fixture
 def client(make_brain, monkeypatch):
     monkeypatch.setattr(web, "brain", make_brain())
+    monkeypatch.setattr(web, "users", {"test": web.generate_password_hash("sifre")})
     web._hits.clear()
-    return web.app.test_client()
+    c = web.app.test_client()
+    token = base64.b64encode(b"test:sifre").decode()
+    c.environ_base["HTTP_AUTHORIZATION"] = f"Basic {token}"
+    return c
+
+
+def test_web_requires_login(make_brain, monkeypatch):
+    monkeypatch.setattr(web, "brain", make_brain())
+    anon = web.app.test_client()
+    assert anon.get("/").status_code == 401
+    assert anon.post("/ask", json={"text": "merhaba"}).status_code == 401
+    assert anon.get("/health").status_code == 401
 
 
 def test_web_index_and_manifest(client):
@@ -83,9 +96,9 @@ def test_web_index_and_manifest(client):
 
 
 def test_web_empty_and_too_long(client, monkeypatch):
-    assert client.post("/ask", json={"q": "  "}).status_code == 400
+    assert client.post("/ask", json={"text": "  "}).status_code == 400
     monkeypatch.setenv("BORU_MAX_MESSAGE", "10")
-    r = client.post("/ask", json={"q": "x" * 11})
+    r = client.post("/ask", json={"text": "x" * 11})
     assert r.status_code == 413 and "çok uzun" in r.get_json()["answer"]
 
 
@@ -95,7 +108,7 @@ def test_web_non_json_body_is_safe(client):
 
 def test_web_rate_limit(client, monkeypatch):
     monkeypatch.setenv("BORU_RATE_LIMIT", "2")
-    codes = [client.post("/ask", json={"q": "5+5"}).status_code for _ in range(3)]
+    codes = [client.post("/ask", json={"text": "5+5"}).status_code for _ in range(3)]
     assert codes == [200, 200, 429]
 
 

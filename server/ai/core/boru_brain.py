@@ -18,12 +18,13 @@ from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
 from server.ai.core import cihaz
 from server.ai.core.arac import Arac
+from server.ai.core.calc import calculate
 from server.ai.core.cloud import ask_cloud, get_api_key, is_online
 from server.ai.core.entities import extract_city, extract_number
 from server.ai.core.habit import get_patterns, predict
 from server.ai.core.hybrid import MODES, pick_engine
 from server.ai.core.intent import IntentClassifier
-from server.ai.core.matcher import find_best, normalize
+from server.ai.core.matcher import normalize
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.core.sensor_log import log_event
 from server.ai.core.ses import dinle
@@ -34,9 +35,13 @@ from server.ai.core.weather import get_weather
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
-MATH_PATTERN = re.compile(r"(\d+)\s*([\+\-\*/])\s*(\d+)")
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
+TIME_PHRASES = {"saat kac", "saat kactir", "su an saat kac", "saat ne"}
+DATE_PHRASES = {
+    "bugun gunlerden ne", "bugun ne gun", "bugunun tarihi", "tarih ne", "tarih",
+    "bugun tarih ne", "bugun ayin kaci",
+}
 UNKNOWN_REPLY = "Bunu henüz bilmiyorum. Bana 'öğret: soru = cevap' şeklinde öğretebilirsin."
 NAME_SET_PATTERN = re.compile(
     r"^(?:benim\s+)?(?:adım|ismim)\s+(?!ne\b|nedir\b)(\w+)$", re.IGNORECASE
@@ -191,22 +196,14 @@ class BoruBrain:
             return Reply(f"Hafızamda {len(self.memory.all())} adet bilgi var.")
         if low in ("ne konuştuk", "geçmiş"):
             return Reply(respond("gecmis", text, 0, self.history)[0])
-        if "saat kaç" in low:
+        norm = normalize(text)
+        if norm in TIME_PHRASES:
             return Reply(respond("saat", text, 0, [])[0])
-        if "bugün günlerden" in low or "tarih" in low:
+        if norm in DATE_PHRASES:
             return Reply(respond("tarih", text, 0, [])[0])
 
-        if m := MATH_PATTERN.search(text):
-            a, op, b = int(m.group(1)), m.group(2), int(m.group(3))
-            if op == "+":
-                sonuc = a + b
-            elif op == "-":
-                sonuc = a - b
-            elif op == "*":
-                sonuc = a * b
-            else:
-                sonuc = a / b if b != 0 else "Sıfıra bölünemez!"
-            return Reply(f"{a} {op} {b} = {sonuc}")
+        if (sonuc := calculate(text)) is not None:
+            return Reply(sonuc)
 
         if "çevir" in low or "ne demek" in low or "nasıl denir" in low:
             target = "tr" if "türkçe" in low or "ne demek" in low else "en"
@@ -223,7 +220,7 @@ class BoruBrain:
 
         if "hava" in low and ("nasıl" in low or "durumu" in low):
             self._status("Hava durumunu kontrol ediyorum... ⏳")
-            return Reply(get_weather(extract_city(text)))
+            return Reply(get_weather(extract_city(text, default="İstanbul")))
 
         return None
 
@@ -278,6 +275,7 @@ class BoruBrain:
         has_key = get_api_key() is not None
         need_cloud = self.mode != "yerel" and has_key and (self.mode == "bulut" or not answer)
         engine = pick_engine(answer, self.mode, is_online() if need_cloud else False, has_key)
+        err = ""
 
         if engine == "bulut":
             self._status("Buluttan düşünüyorum... ☁️")
@@ -290,7 +288,9 @@ class BoruBrain:
             engine = "yerel" if answer else "yok"
 
         if engine == "yok":
-            return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+            if err:
+                return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+            return Reply(self.persona.unknown())
 
         if engine == "yerel":
             return Reply(answer)

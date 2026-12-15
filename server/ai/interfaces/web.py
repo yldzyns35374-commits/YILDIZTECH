@@ -212,19 +212,28 @@ def index():
     return render_template_string(HTML)
 
 
+def _answer(text: str, status: int = 200):
+    """'reply' (arayüz) ve 'answer' (eski istemciler) birlikte döner."""
+    return jsonify({"reply": text, "answer": text}), status
+
+
 @app.route("/ask", methods=["POST"])
 @auth.login_required
 def ask():
     ip = request.remote_addr or "unknown"
     if rate_limited(ip):
-        return jsonify({"reply": "Çok fazla mesaj gönderdin. Biraz bekle."}), 429
-    data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
+        return _answer("Çok fazla mesaj gönderdin. Biraz bekle.", 429)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _answer("Geçersiz istek: JSON gövde bekleniyor.", 400)
+    text = str(data.get("text") or data.get("q") or "").strip()
     if not text:
-        return jsonify({"reply": "Boş mesaj gönderdin."})
+        return _answer("Boş mesaj gönderdin.", 400)
+    if len(text) > config.max_message_length():
+        return _answer("Mesajın çok uzun, biraz kısalt.", 413)
     with brain_lock:
         reply = brain.handle(text)
-    return jsonify({"reply": reply.full})
+    return _answer(reply.full)
 
 
 @app.route("/health")
@@ -244,6 +253,8 @@ def main() -> None:
     print("🐺 BÖRÜ AI Web Arayüzü")
     print(f"📍 http://{host}:{port}")
     print(f"🔐 Kullanıcı: {BORU_USER}")
+    if not os.environ.get("BORU_PASS"):
+        print("⚠️  Varsayılan şifre kullanılıyor. .env dosyasına BORU_PASS=... ekle.")
     if host not in ("127.0.0.1", "localhost"):
         print("⚠️  Ağdan erişime açık: aynı ağdaki herkes BÖRÜ'yü kullanabilir.")
     print("Durdurmak için: Ctrl+C\n")

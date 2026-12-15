@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## 0.6.1 — Düzeltmeler
+- Düzeltme: API anahtarı yokken bilinmeyen soruda `UnboundLocalError` çökmesi (`err`)
+- Düzeltme: "eskişehir/ısparta hava nasıl" şehri bulunamıyor, "bugün hava nasıl" hava modülünü çökertiyordu; şehir artık tam kelime olarak aranıyor ('devam' içindeki 'van' sayılmaz)
+- Düzeltme: matematik yalnızca metnin tamamı işlemse çalışır (`tarih 2026-12-13` artık hesap sanılmaz); "tarih" kelimesi geçen her cümle artık tarih cevabı vermez; tarih Türkçe yazılır
+- Web: boş/JSON olmayan istek 400, çok uzun mesaj 413; cevap hem `reply` hem `answer` anahtarıyla döner; varsayılan şifre uyarısı
+- `BORU_CLOUD_MODEL` artık gerçekten okunuyor
+- Testler Groq ve web girişine göre güncellendi; 118 → 138 test
+
 ## 0.5.0 — Profesyonel sürüm
 - Paketleme: `pip install -e .`, komutlar `boru`, `boru-web`, `boru-train`; `pyproject.toml` bağımlılıklar ve araç ayarlarıyla
 - Docker, docker-compose, GitHub Actions CI (ruff, black, pytest, kapsam %90)

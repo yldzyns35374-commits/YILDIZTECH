@@ -5,7 +5,6 @@ Aşama 5 (alışkanlık öğrenme) için veri toplar.
 """
 
 import json
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
