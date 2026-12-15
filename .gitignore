@@ -1,8 +1,6 @@
+.env
 __pycache__/
 *.pyc
-.env
-database/memory/*.json
-!database/memory/.gitkeep
-.venv/
-*.log
-
+*.bak
+*.bak_*
+database/sensors.jsonl

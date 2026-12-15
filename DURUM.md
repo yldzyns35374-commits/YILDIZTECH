@@ -1,43 +1,20 @@
-k# YILDIZTECH AI — Proje Durumu
+# YILDIZTECH AI — Proje Durumu
 
-**Son güncelleme:** 13 Aralık 2026, gece
+**Sürüm:** 0.5.0 · **Testler:** 118 geçiyor · **Kapsam:** %95 · **Lint/format:** temiz
 
-## ✅ Tamamlananlar
+## Tamamlananlar
+- BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
+- Ortak çekirdek (`core/boru_brain.py`): terminal ve web aynı beyin
+- Paketleme (`boru`, `boru-web`, `boru-train`), Docker, CI, güvenli varsayılanlar
+- Dokümantasyon: README.md, docs/MIMARI.md, docs/TERMUX.md, CHANGELOG.md
 
-- [x] Modüler yapı (core/, interfaces/, tests/)
-- [x] 20 test geçiyor (pytest)
-- [x] Git versiyon kontrolü
-- [x] pyproject.toml yapılandırması
-- [x] venv sanal ortam
-- [x] JSON hafıza (database/memory/memory.json)
-- [x] 3 katmanlı akıllı eşleştirme (normalize + tokenize + similarity)
-- [x] Türkçe karakter desteği (ç→c, ı→i, vs.)
-- [x] Önek tabanlı kök bulma (truncate)
-- [x] Flask web arayüzü (server/ai/interfaces/web.py)
-- [x] JSON API endpoint (/ask, /health)
-- [x] CLI arayüzü (server/ai/interfaces/cli.py)
+## Doğrulanmadı / dikkat
+- Dockerfile gerçek bir Docker ortamında derlenmedi (geliştirme ortamında Docker servisi yoktu)
+- Claude API çağrısı gerçek anahtarla denenmedi; istek/hata yönetimi sahte yanıtlarla test edildi
+- CI matrisi (Python 3.10/3.12/3.13) GitHub'da henüz çalıştırılmadı; yerelde 3.13 ile test edildi
+- Çeviri, Google'ın resmi olmayan uç noktasını kullanır
 
-## 🟡 Devam Eden
-
-- [ ] Tarayıcıda görsel test (curl çalışıyor, tarayıcı sorunlu)
-  - Sunucu 200 OK dönüyor
-  - HTML doğru geliyor
-  - API çalışıyor
-  - Sorun: tarayıcı görüntüleme
-
-## 📋 Sırada Bekleyenler
-
-- [ ] SQLite hafıza (JSON yerine)
-- [ ] README.md yazımı
-- [ ] Test kapsamı %100 (pytest-cov)
-- [ ] Docker
-- [ ] Kullanıcı sistemi
-
-## 🚀 Çalıştırma Komutları
-
-### Sunucu
-```bash
-cd ~/YILDIZTECH
-source .venv/bin/activate
-python -m server.ai.interfaces.web
-# Tarayıcı: http://127.0.0.1:5000
+## Sıradaki
+- V5: karar mekanizması (hangi motorun neden seçildiğini öğrenme)
+- `command_engine` / `response_engine` ayrımı
+- Web için oturum başına beyin (çok kullanıcı)

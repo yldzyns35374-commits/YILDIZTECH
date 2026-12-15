@@ -4,16 +4,43 @@ from difflib import SequenceMatcher
 TR_CHAR_MAP = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
 TR_STOP_WORDS = {
-    "bir", "ve", "ile", "bu", "şu", "o", "ne", "mi", "mı", "mu", "mü",
-    "var", "yok", "nasıl", "neden", "niçin", "nedir", "kim", "kime",
-    "the", "a", "an", "is", "are", "was", "were", "what", "who",
-    "how", "why", "when", "where",
+    "bir",
+    "ve",
+    "ile",
+    "bu",
+    "şu",
+    "o",
+    "ne",
+    "mi",
+    "mı",
+    "mu",
+    "mü",
+    "var",
+    "yok",
+    "nasıl",
+    "neden",
+    "niçin",
+    "nedir",
+    "kim",
+    "kime",
+    "the",
+    "a",
+    "an",
+    "is",
+    "are",
+    "was",
+    "were",
+    "what",
+    "who",
+    "how",
+    "why",
+    "when",
+    "where",
 }
 
 
 def normalize(text: str) -> str:
-    text = text.lower().strip()
-    text = text.translate(TR_CHAR_MAP)
+    text = text.strip().translate(TR_CHAR_MAP).lower()
     text = re.sub(r"[^\w\s]", "", text)
     return " ".join(text.split())
 
@@ -48,9 +75,8 @@ def similarity(a: str, b: str) -> float:
     # Kısaltma/ek varyasyonu yakalama (ismin -> ism, adın -> adin)
     words_a = na.split()
     words_b = nb.split()
-    if words_a and words_b:
-        if words_a[0][:3] == words_b[0][:3] and len(words_a[0]) >= 3:
-            return 0.85
+    if words_a and words_b and words_a[0][:3] == words_b[0][:3] and len(words_a[0]) >= 3:
+        return 0.85
 
     jac = jaccard(tokenize(a), tokenize(b))
     seq = sequence(na, nb)
@@ -58,7 +84,7 @@ def similarity(a: str, b: str) -> float:
     prefix = 0.0
     if na and nb:
         common = 0
-        for ca, cb in zip(na, nb):
+        for ca, cb in zip(na, nb, strict=False):
             if ca == cb:
                 common += 1
             else:

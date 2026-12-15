@@ -1,13 +1,58 @@
-from flask import Flask, jsonify, render_template_string, request, send_from_directory
 import os
-import re
+import threading
+import time
+from collections import defaultdict, deque
 
-from server.ai.core.matcher import find_best
+from flask import Flask, jsonify, render_template_string, request, send_from_directory
+from flask_httpauth import HTTPBasicAuth
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from server.ai.core import config
+from server.ai.core.boru_brain import BoruBrain
 from server.ai.core.memory_sqlite import SqliteMemory
-from server.ai.core.weather import get_weather
 
 app = Flask(__name__)
+auth = HTTPBasicAuth()
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
+
+# Kullanıcı adı ve şifre (.env'den okunur, yoksa varsayılan)
+BORU_USER = os.environ.get("BORU_USER", "yunus")
+BORU_PASS = os.environ.get("BORU_PASS", "boru2026")
+
+users = {BORU_USER: generate_password_hash(BORU_PASS)}
+
 memory = SqliteMemory()
+brain = BoruBrain(memory)
+brain_lock = threading.Lock()
+
+_hits: dict[str, deque] = defaultdict(deque)
+
+
+@auth.verify_password
+def verify_password(username, password):
+    if username in users and check_password_hash(users.get(username), password):
+        return username
+    return None
+
+
+def rate_limited(ip: str, now: float | None = None) -> bool:
+    limit = config.rate_limit_per_minute()
+    if limit <= 0:
+        return False
+    now = time.monotonic() if now is None else now
+    hits = _hits[ip]
+    while hits and now - hits[0] > 60:
+        hits.popleft()
+    if len(hits) >= limit:
+        return True
+    hits.append(now)
+    return False
+
 
 HTML = """
 <!doctype html>
@@ -16,8 +61,6 @@ HTML = """
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BÖRÜ AI</title>
-  <link rel="manifest" href="/static/manifest.json">
-  <meta name="theme-color" content="#667eea">
   <style>
     * { box-sizing: border-box; }
     body {
@@ -42,7 +85,7 @@ HTML = """
     .msg.user { justify-content: flex-end; }
     .bubble {
       max-width: 80%; padding: 0.75rem 1rem; border-radius: 16px;
-      line-height: 1.4; word-wrap: break-word;
+      line-height: 1.4; word-wrap: break-word; white-space: pre-wrap;
     }
     .user .bubble { background: #667eea; color: white; border-bottom-right-radius: 4px; }
     .ai .bubble {
@@ -93,8 +136,10 @@ HTML = """
     const log = document.getElementById('log');
     const input = document.getElementById('q');
     const btn = document.getElementById('send');
+
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
     function scrollBottom() { log.scrollTop = log.scrollHeight; }
+
     function addBubble(text, who) {
       const div = document.createElement('div');
       div.className = 'msg ' + who;
@@ -106,6 +151,7 @@ HTML = """
       scrollBottom();
       return bubble;
     }
+
     async function send() {
       const text = input.value.trim();
       if (!text) return;
@@ -118,23 +164,22 @@ HTML = """
       try {
         const res = await fetch('/ask', {
           method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({q: text})
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text })
         });
         const data = await res.json();
         placeholder.classList.remove('typing');
-        placeholder.textContent = data.answer;
-      } catch (err) {
+        placeholder.textContent = data.reply || 'Cevap alınamadı.';
+      } catch (e) {
         placeholder.classList.remove('typing');
-        placeholder.textContent = 'Bağlantı hatası: ' + err.message;
-      } finally {
-        btn.disabled = false;
-        input.disabled = false;
-        input.focus();
+        placeholder.textContent = 'Hata: ' + e.message;
       }
+      btn.disabled = false;
+      input.disabled = false;
+      input.focus();
+      scrollBottom();
     }
 
-    // --- SESLİ ASİSTAN KODU ---
     function startVoice() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
@@ -145,76 +190,65 @@ HTML = """
       recognition.lang = 'tr-TR';
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
-      const micBtn = document.getElementById('mic');
-      micBtn.style.background = '#f1c40f';
-      recognition.start();
-      recognition.onresult = function(event) {
-        const speechResult = event.results[0][0].transcript;
-        document.getElementById('q').value = speechResult;
-        micBtn.style.background = '#e74c3c';
+      recognition.onresult = (event) => {
+        const text = event.results[0][0].transcript;
+        input.value = text;
         send();
       };
-      recognition.onspeechend = function() {
-        recognition.stop();
-        micBtn.style.background = '#e74c3c';
+      recognition.onerror = (event) => {
+        alert('Ses hatası: ' + event.error);
       };
-      recognition.onerror = function(event) {
-        alert('Ses tanıma hatası: ' + event.error);
-        micBtn.style.background = '#e74c3c';
-      };
+      recognition.start();
     }
   </script>
 </body>
 </html>
 """
 
+
 @app.route("/")
+@auth.login_required
 def index():
     return render_template_string(HTML)
 
+
 @app.route("/ask", methods=["POST"])
+@auth.login_required
 def ask():
+    ip = request.remote_addr or "unknown"
+    if rate_limited(ip):
+        return jsonify({"reply": "Çok fazla mesaj gönderdin. Biraz bekle."}), 429
     data = request.get_json(silent=True) or {}
-    question = (data.get("q") or "").strip()
-    if not question:
-        return jsonify(answer="Boş mesaj gönderdin.")
+    text = (data.get("text") or "").strip()
+    if not text:
+        return jsonify({"reply": "Boş mesaj gönderdin."})
+    with brain_lock:
+        reply = brain.handle(text)
+    return jsonify({"reply": reply.full})
 
-    teach = re.match(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", question, re.IGNORECASE)
-    if teach:
-        q_text = teach.group(1).strip()
-        a_text = teach.group(2).strip()
-        memory.set(q_text, a_text)
-        return jsonify(answer=f"Öğrendim: '{q_text}' → '{a_text}'")
-
-    lowered_q = question.lower()
-    if "hava" in lowered_q and ("nasıl" in lowered_q or "durumu" in lowered_q):
-        clean_q = re.sub(r"[^\w\s]", "", question)
-        words = clean_q.split()
-        city = "İstanbul"
-        if "hava" in words:
-            hava_index = words.index("hava")
-            if hava_index > 0:
-                city_candidate = words[hava_index - 1]
-                if city_candidate not in ["ne", "bugün", "yarın"]:
-                    city = city_candidate
-        answer = get_weather(city)
-        return jsonify(answer=answer)
-
-    answer = find_best(question, memory.all())
-    if answer:
-        return jsonify(answer=answer)
-    return jsonify(answer="Bunu henüz bilmiyorum. Bana öğretebilirsin.")
 
 @app.route("/health")
+@auth.login_required
 def health():
-    return jsonify(status="ok", memory_size=len(memory.all()))
+    return jsonify({"status": "ok", "memory": len(memory.all())})
+
 
 @app.route("/static/<path:filename>")
 def static_files(filename):
     return send_from_directory(os.path.join(os.path.dirname(__file__), "static"), filename)
 
-if __name__ == "__main__":
+
+def main() -> None:
+    config.setup_logging()
+    host, port = config.web_host(), config.web_port()
     print("🐺 BÖRÜ AI Web Arayüzü")
-    print("📍 http://127.0.0.1:8000")
+    print(f"📍 http://{host}:{port}")
+    print(f"🔐 Kullanıcı: {BORU_USER}")
+    if host not in ("127.0.0.1", "localhost"):
+        print("⚠️  Ağdan erişime açık: aynı ağdaki herkes BÖRÜ'yü kullanabilir.")
     print("Durdurmak için: Ctrl+C\n")
-    app.run(host="0.0.0.0", port=8000, debug=False)
+    app.run(host=host, port=port, debug=False)
+
+
+if __name__ == "__main__":
+    main()

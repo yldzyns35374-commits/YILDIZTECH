@@ -1,0 +1,106 @@
+import pytest
+
+from server.ai.boru.personality import Personality
+from server.ai.core import boru_brain
+from server.ai.core.boru_brain import UNKNOWN_REPLY, BoruBrain
+from server.ai.core.intent import IntentClassifier
+from server.ai.core.memory_sqlite import SqliteMemory
+
+
+@pytest.fixture
+def brain(tmp_path, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setattr(boru_brain, "get_weather", lambda city: f"hava:{city}")
+    monkeypatch.setattr(boru_brain, "translate", lambda t, lang: f"çeviri:{t}:{lang}")
+    return BoruBrain(
+        SqliteMemory(tmp_path / "m.db"),
+        classifier=IntentClassifier.load(),
+        personality=Personality(tmp_path / "p.json"),
+    )
+
+
+def test_empty_message(brain):
+    assert brain.handle("   ").text == "Boş mesaj gönderdin."
+
+
+def test_rules_and_math(brain):
+    assert "BÖRÜ" in brain.handle("merhaba").text
+    assert brain.handle("5 + 3").text == "5 + 3 = 8"
+    assert brain.handle("4 / 0").text == "4 / 0 = Sıfıra bölünemez!"
+    assert brain.handle("saat kaç").text.startswith("Şu an saat")
+
+
+def test_exit_variants(brain):
+    assert brain.handle("çık").exit
+    assert brain.handle("hadi çıkıyorum").exit  # sinir ağı
+
+
+def test_teach_then_answer(brain):
+    assert "kaydettim" in brain.handle("öğret: kurucun kim = Yunus").text
+    assert brain.handle("kurucun kim").text == "Yunus"
+
+
+def test_neural_paraphrase_and_city(brain):
+    assert brain.handle("bugün ayın kaçında").text.startswith("Bugün")
+    assert brain.handle("ankara hava nasıl").text == "hava:ankara"
+
+
+def test_translate_rule_and_empty(brain):
+    assert brain.handle("'hello' ne demek?").text == "çeviri:hello:tr"
+    assert "anlayamadım" in brain.handle("çevir").text
+
+
+def test_unknown_without_cloud(brain):
+    assert brain.handle("zzz qqq bilinmeyen").text == UNKNOWN_REPLY
+
+
+def test_mode_commands(brain):
+    assert brain.handle("mod: yerel").text == "Mod: yerel. 🐺"
+    assert brain.mode == "yerel"
+    assert "Geçerli modlar" in brain.handle("mod: foo").text
+
+
+def test_cloud_answer_and_kaydet(brain, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(boru_brain, "is_online", lambda: True)
+    monkeypatch.setattr(boru_brain, "ask_cloud", lambda h, f, **kw: ("Paris.", None))
+
+    r = brain.handle("fransa'nın başkenti neresi")
+    assert r.text == "Paris." and "kaydet" in r.hint
+    assert "kaydet" not in brain.history[-1][1]  # ipucu geçmişe girmez
+
+    assert "kaydettim" in brain.handle("kaydet").text
+    assert brain.memory.get("fransa'nın başkenti neresi") == "Paris."
+    assert "yok" in brain.handle("kaydet").text
+
+
+def test_cloud_failure_falls_back(brain, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setattr(boru_brain, "is_online", lambda: True)
+    monkeypatch.setattr(boru_brain, "ask_cloud", lambda h, f, **kw: (None, "API hatası 500"))
+    assert "Buluta ulaşamadım (API hatası 500)" in brain.handle("bilinmeyen şey xyz").text
+
+
+def test_fix_invalid_intent_and_niyetler(brain):
+    assert "Bilmediğim niyet" in brain.handle("düzelt: foo = uzay").text
+    assert "saat" in brain.handle("niyetler").text
+
+
+def test_web_ask_uses_brain(tmp_path, monkeypatch):
+    from server.ai.interfaces import web
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    web.brain = BoruBrain(
+        SqliteMemory(tmp_path / "w.db"),
+        classifier=IntentClassifier.load(),
+        personality=Personality(tmp_path / "p.json"),
+    )
+    client = web.app.test_client()
+    assert client.post("/ask", json={"q": "5 * 5"}).get_json()["answer"] == "5 * 5 = 25"
+    assert (
+        client.post("/ask", json={"q": "şimdi saati söylesene"})
+        .get_json()["answer"]
+        .startswith("Şu an saat")
+    )
+    assert client.post("/ask", json={"q": ""}).get_json()["answer"] == "Boş mesaj gönderdin."
+    assert client.get("/health").get_json()["status"] == "ok"

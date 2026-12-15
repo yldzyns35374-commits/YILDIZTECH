@@ -1,8 +1,68 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "yildiztech-ai"
-version = "0.1.0"
+version = "0.5.0"
+description = "BÖRÜ AI: Türkçe konuşan, öğrenen, yerel + bulut hibrit yapay zeka asistanı"
+readme = "README.md"
 requires-python = ">=3.10"
+dependencies = [
+    "flask>=3.0.0",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+prod = ["gunicorn>=22.0"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "black>=24.0",
+]
+
+[project.scripts]
+boru = "server.ai.boru.cli:run"
+boru-web = "server.ai.interfaces.web:main"
+boru-train = "server.ai.training.train:main"
+
+[tool.setuptools.packages.find]
+include = ["server*"]
+
+[tool.setuptools.package-data]
+"server.ai.training" = ["intents.json"]
+"server.ai.interfaces" = ["static/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["server/ai/tests"]
+filterwarnings = ["error::ResourceWarning"]
+
+[tool.coverage.run]
+source = ["server"]
+omit = ["server/ai/tests/*"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:"]
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = [".venv", "database"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "PIE", "C4", "RUF"]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Türkçe karakterler bilerek kullanılıyor
+    "E501",                        # satır uzunluğunu black yönetir (metinler uzun olabilir)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"server/ai/tests/*" = ["B011"]

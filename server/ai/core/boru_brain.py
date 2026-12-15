@@ -1,0 +1,297 @@
+"""BÖRÜ - Ortak beyin. Terminal, web ve Termux aynı mantığı kullanır.
+
+Karar sırası (ilk cevap veren kazanır):
+1. Komutlar      (öğret, düzelt, kaydet, yeniden eğit, mod, niyetler, sesle, alışkanlıklarım, ne yapmalıyım)
+2. Kurallar      (selam, kimlik, yardım, saat, tarih, matematik, çeviri, hava...)
+2.5. Araç        (araba çalıştır, ilerle, sağa dön, fren yap...)
+2.6. Cihaz       (pil, wifi, konum, ses, fener, titreşim, bildirim)
+3. Sinir ağı     (V5: niyet tanıma, güven eşiği altında pas geçer)
+4. Hafıza / bulut (V6: vektör hafıza, yoksa Claude)
+"""
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from server.ai.boru.learning import add_example, known_intents, retrain
+from server.ai.boru.personality import TONES, Personality
+from server.ai.boru.router import HELP_TEXT, classify, respond
+from server.ai.core import cihaz
+from server.ai.core.arac import Arac
+from server.ai.core.cloud import ask_cloud, get_api_key, is_online
+from server.ai.core.entities import extract_city, extract_number
+from server.ai.core.habit import get_patterns, predict
+from server.ai.core.hybrid import MODES, pick_engine
+from server.ai.core.intent import IntentClassifier
+from server.ai.core.matcher import find_best, normalize
+from server.ai.core.memory_sqlite import SqliteMemory
+from server.ai.core.sensor_log import log_event
+from server.ai.core.ses import dinle
+from server.ai.core.translator import translate
+from server.ai.core.vector_memory import search as vector_search
+from server.ai.core.weather import get_weather
+
+TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
+FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
+MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
+MATH_PATTERN = re.compile(r"(\d+)\s*([\+\-\*/])\s*(\d+)")
+QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
+EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
+UNKNOWN_REPLY = "Bunu henüz bilmiyorum. Bana 'öğret: soru = cevap' şeklinde öğretebilirsin."
+NAME_SET_PATTERN = re.compile(
+    r"^(?:benim\s+)?(?:adım|ismim)\s+(?!ne\b|nedir\b)(\w+)$", re.IGNORECASE
+)
+TONE_PATTERN = re.compile(r"^ton\s*:\s*(\w+)$", re.IGNORECASE)
+
+
+@dataclass
+class Reply:
+    text: str
+    exit: bool = False
+    hint: str = ""
+
+    @property
+    def full(self) -> str:
+        return f"{self.text}\n\n{self.hint}" if self.hint else self.text
+
+
+class BoruBrain:
+    def __init__(self, memory=None, classifier="auto", mode: str = "otomatik", personality=None):
+        self.memory = memory if memory is not None else SqliteMemory()
+        self.persona = personality if personality is not None else Personality()
+        self.classifier = IntentClassifier.load() if classifier == "auto" else classifier
+        self.mode = mode
+        self.history: list[tuple[str, str]] = []
+        self.last_cloud: tuple[str, str] | None = None
+        self._status: Callable[[str], None] = lambda _msg: None
+        self.arac = Arac()
+
+    def handle(self, text: str, on_status: Callable[[str], None] | None = None) -> Reply:
+        text = text.strip()
+        if not text:
+            return Reply("Boş mesaj gönderdin.")
+        self._status = on_status or (lambda _msg: None)
+        self.history.append(("Sen", text))
+        log_event("message", {"text": text})
+
+        reply = None
+        for step in (self._commands, self._rules, self._arac, self._cihaz, self._neural, self._hybrid):
+            reply = step(text, text.lower())
+            if reply:
+                break
+        reply = reply or Reply(self.persona.unknown())
+        if not reply.exit:
+            self.history.append(("BÖRÜ", reply.text))
+        return reply
+
+    # --- 1. Komutlar ---
+    def _commands(self, text: str, low: str) -> Reply | None:
+        if low in EXIT_WORDS:
+            return Reply(self.persona.goodbye(), exit=True)
+
+        if low == "sesle":
+            self._status("🎤 Dinliyorum...")
+            ok, text = dinle()
+            if not ok:
+                return Reply(f"Ses tanınamadı: {text}")
+            self._status(f"Ses: {text}")
+            return self.handle(text, on_status=self._status)
+
+        if m := FIX_PATTERN.match(text):
+            sonuc = add_example(m.group(1), m.group(2))
+            return Reply(
+                {
+                    "eklendi": "Düzeltmeyi öğrendim! Etkili olması için 'yeniden eğit' yaz. 🧠",
+                    "zaten_var": "Bu örneği zaten biliyorum.",
+                    "gecersiz_niyet": f"Bilmediğim niyet. Seçenekler: {', '.join(known_intents())}",
+                    "bos": "Cümle boş olamaz.",
+                }[sonuc]
+            )
+
+        if low in ("niyetler", "niyet listesi"):
+            return Reply(f"Bildiğim niyetler: {', '.join(known_intents())}")
+
+        if low in ("yeniden eğit", "yeniden egit", "kendini eğit"):
+            self._status("Yeniden eğitiliyorum... ⏳")
+            self.classifier, st = retrain(list(self.memory.all().keys()))
+            return Reply(
+                f"Bitti! {st['examples']} örnek ({st['learned']} öğrenilmiş), "
+                f"doğruluk %{st['accuracy'] * 100:.0f}. 🐺"
+            )
+
+        if m := MODE_PATTERN.match(text):
+            yeni = m.group(1).lower()
+            if yeni in MODES:
+                self.mode = yeni
+                return Reply(f"Mod: {yeni}. 🐺")
+            return Reply(f"Geçerli modlar: {', '.join(MODES)}")
+
+        if low == "mod":
+            net = "bağlı" if is_online() else "yok"
+            key = "var" if get_api_key() else "yok"
+            return Reply(f"Mod: {self.mode} | İnternet: {net} | API anahtarı: {key}")
+
+        if m := NAME_SET_PATTERN.match(text):
+            ad = self.persona.set_name(m.group(1))
+            return Reply(
+                f"Memnun oldum {ad}! Adını hatırlayacağım. 🐺"
+                if not self.persona.formal
+                else f"Memnun oldum {ad}. Adınızı hatırlayacağım."
+            )
+
+        if low in ("adımı unut", "adimi unut"):
+            self.persona.forget_name()
+            return Reply("Tamam, adını unuttum.")
+
+        if low in ("adım ne", "benim adım ne", "beni tanıyor musun", "ben kimim"):
+            return Reply(self.persona.name_reply())
+
+        if m := TONE_PATTERN.match(text):
+            yeni = m.group(1).lower()
+            if self.persona.set_tone(yeni):
+                return Reply(f"Ton: {yeni}." + (" 🐺" if not self.persona.formal else ""))
+            return Reply(f"Geçerli tonlar: {', '.join(TONES)}")
+
+        if low == "ton":
+            return Reply(f"Ton: {self.persona.tone}")
+
+        if low in ("alışkanlıklarım", "aliskanliklarim", "alışkanlıklar"):
+            patterns = get_patterns()
+            if not patterns:
+                return Reply("Henüz yeterli veri yok. Biraz daha kayıt biriktirelim.")
+            lines = "\n".join(f"  • {p['text']}" for p in patterns)
+            return Reply(f"📊 Alışkanlıkların:\n{lines}")
+
+        if low in ("ne yapmalıyım", "ne yapmaliyim", "öneri"):
+            return Reply(f"🤔 {predict()}")
+
+        if low == "kaydet":
+            if not self.last_cloud:
+                return Reply("Kaydedilecek bir bulut cevabı yok.")
+            q, a = self.last_cloud
+            self.memory.set(q, a)
+            self.last_cloud = None
+            return Reply("Bulut cevabını hafızama kaydettim, artık internetsiz de bilirim! 🧠")
+
+        if m := TEACH_PATTERN.match(text):
+            self.memory.set(m.group(1).strip(), m.group(2).strip())
+            return Reply("Yeni bilgiyi hafızama kaydettim! 🧠")
+
+        return None
+
+    # --- 2. Kurallar ---
+    def _rules(self, text: str, low: str) -> Reply | None:
+        if low in ("merhaba", "selam"):
+            return Reply(self.persona.greet())
+        if low in ("sen kimsin", "kimsin"):
+            return Reply(self.persona.identity())
+        if low == "yardım":
+            return Reply(HELP_TEXT)
+        if low == "hafıza sayısı":
+            return Reply(f"Hafızamda {len(self.memory.all())} adet bilgi var.")
+        if low in ("ne konuştuk", "geçmiş"):
+            return Reply(respond("gecmis", text, 0, self.history)[0])
+        if "saat kaç" in low:
+            return Reply(respond("saat", text, 0, [])[0])
+        if "bugün günlerden" in low or "tarih" in low:
+            return Reply(respond("tarih", text, 0, [])[0])
+
+        if m := MATH_PATTERN.search(text):
+            a, op, b = int(m.group(1)), m.group(2), int(m.group(3))
+            if op == "+":
+                sonuc = a + b
+            elif op == "-":
+                sonuc = a - b
+            elif op == "*":
+                sonuc = a * b
+            else:
+                sonuc = a / b if b != 0 else "Sıfıra bölünemez!"
+            return Reply(f"{a} {op} {b} = {sonuc}")
+
+        if "çevir" in low or "ne demek" in low or "nasıl denir" in low:
+            target = "tr" if "türkçe" in low or "ne demek" in low else "en"
+            q = QUOTED_PATTERN.search(text)
+            metin = (
+                q.group(1)
+                if q
+                else text.split("çevir")[0].split("ne demek")[0].split("nasıl denir")[0].strip()
+            )
+            if not metin:
+                return Reply("Neyi çevirmemi istediğini anlayamadım. Örnek: 'hello ne demek?'")
+            self._status("Çeviriyorum... ⏳")
+            return Reply(translate(metin, target))
+
+        if "hava" in low and ("nasıl" in low or "durumu" in low):
+            self._status("Hava durumunu kontrol ediyorum... ⏳")
+            return Reply(get_weather(extract_city(text)))
+
+        return None
+
+    # --- 2.5. Araç simülasyonu ---
+    def _arac(self, text: str, low: str) -> Reply | None:
+        intent, conf = classify(self.classifier, text)
+        if conf < 0.92 or not intent.startswith("arac_"):
+            return None
+        return Reply(self.arac.handle(intent, text))
+
+    # --- 2.6. Cihaz kontrolü ---
+    def _cihaz(self, text: str, low: str) -> Reply | None:
+        intent, conf = classify(self.classifier, text)
+        if conf < 0.92 or not intent.startswith("cihaz_"):
+            return None
+        if intent == "cihaz_pil":
+            return Reply(cihaz.pil_durumu())
+        if intent == "cihaz_wifi":
+            return Reply(cihaz.wifi_bilgisi())
+        if intent == "cihaz_konum":
+            return Reply(cihaz.konum())
+        if intent == "cihaz_ses":
+            seviye = extract_number(text, default=8)
+            return Reply(cihaz.ses_ayarla(seviye))
+        if intent == "cihaz_fener":
+            norm = normalize(text)
+            ac = "ac" in norm or "yak" in norm or "on" in norm
+            return Reply(cihaz.fener(ac))
+        if intent == "cihaz_titresim":
+            sure = extract_number(text, default=500)
+            return Reply(cihaz.titresim(sure))
+        if intent == "cihaz_bildirim":
+            return Reply(cihaz.bildirim("BÖRÜ", text))
+        return None
+
+    # --- 3. Sinir ağı (V3) ---
+    def _neural(self, text: str, low: str) -> Reply | None:
+        intent, _conf = classify(self.classifier, text)
+        if intent == "selam":
+            return Reply(self.persona.greet())
+        if intent == "kimlik":
+            return Reply(self.persona.identity())
+        if intent == "cikis":
+            return Reply(self.persona.goodbye(), exit=True)
+        result = respond(intent, text, len(self.memory.all()), self.history)
+        return Reply(result[0], exit=result[1]) if result else None
+
+    # --- 4. Hafıza + bulut (V4) ---
+    def _hybrid(self, text: str, low: str) -> Reply | None:
+        results = vector_search(text, self.memory.all(), top_k=3, threshold=0.3)
+        answer = results[0][2] if results else None
+        has_key = get_api_key() is not None
+        need_cloud = self.mode != "yerel" and has_key and (self.mode == "bulut" or not answer)
+        engine = pick_engine(answer, self.mode, is_online() if need_cloud else False, has_key)
+
+        if engine == "bulut":
+            self._status("Buluttan düşünüyorum... ☁️")
+            cloud_answer, err = ask_cloud(
+                self.history, self.memory.all(), system=self.persona.system_prompt()
+            )
+            if cloud_answer:
+                self.last_cloud = (text, cloud_answer)
+                return Reply(cloud_answer, hint="(Hafızama almamı istersen: kaydet)")
+            engine = "yerel" if answer else "yok"
+
+        if engine == "yok":
+            return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+
+        if engine == "yerel":
+            return Reply(answer)
+        return None

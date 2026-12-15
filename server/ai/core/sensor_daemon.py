@@ -1,0 +1,32 @@
+"""BÖRÜ V6 - Sensör arka plan döngüsü.
+
+Belirli aralıklarla Wi-Fi ve konum kaydeder.
+Kullanım:
+    python -m server.ai.core.sensor_daemon
+Durdurmak için: Ctrl+C
+"""
+
+import time
+
+from server.ai.core.sensor_log import log_location, log_wifi
+
+
+def run(interval: int = 300) -> None:
+    print(f"🐺 Sensör döngüsü başladı (her {interval} saniyede bir)")
+    print("Durdurmak için: Ctrl+C\n")
+    while True:
+        try:
+            wifi = log_wifi()
+            print(f"[WiFi] {wifi['ts']} -> kaydedildi")
+            loc = log_location()
+            print(f"[Konum] {loc['ts']} -> kaydedildi")
+        except KeyboardInterrupt:
+            print("\n🛑 Durduruldu.")
+            break
+        except Exception as e:
+            print(f"⚠️ Hata: {e}")
+        time.sleep(interval)
+
+
+if __name__ == "__main__":
+    run()
