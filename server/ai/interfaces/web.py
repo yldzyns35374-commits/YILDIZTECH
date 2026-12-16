@@ -237,7 +237,7 @@ def ask():
         depo().denetle("yetki_reddedildi", k.cihaz_id, kapsam=kapsam.HAFIZA_YAZ, yol=request.path)
         return _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
     with brain_lock:
-        reply = brain.handle(text)
+        reply = brain.handle(text, kapsamlar=k.kapsamlar, cihaz_id=k.cihaz_id)
     return _answer(reply.full)
 
 

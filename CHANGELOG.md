@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ V6.1 Core Engine (Faz 3: ajan + Vision çekirdeği)
+- Yeni `server/ai/ajan/`: araç kaydı (`Risk` 0–3), risk politikası, kural tabanlı planlayıcı, kalıcı görev geçmişi ve ajan döngüsü. Mevcut yetenekler araç olarak sarmalandı: `saat`, `tarih`, `hesapla`, `hava`, `hafiza_ara`, `hafiza_ozet`, `metin_analiz`, `pil`, `not_al`, `hafiza_yaz`, `bildirim`
+- Sohbet komutları: `görev: <hedef>` (ör. `görev: 5 * 7 hesapla ve not al`), `onayla <no> [TOTP]`, `reddet <no>`, `görevler`, `ekran: <metin>`, `dur`
+- Güvenlik: risk 2 adım onaysız çalışmaz (onay yalnızca `arac_riskli` yetkisiyle); risk 3 ayrıca TOTP ister; DUR bayrağı her adımdan önce kontrol edilir; bütçe 8 adım / 60 sn; her araç çağrısı maskelenmiş parametrelerle denetim kaydına yazılır, kayıt yazılamazsa riskli adım çalışmaz. Hafızaya yazan araçlar ayrıca `hafiza_yaz` yetkisi ister
+- Onay bekleyen görev uygulama yeniden başlasa da kaybolmaz (`ajan_gorev`, `ajan_adim` tabloları `memory.db` içinde)
+- Yeni `server/ai/vision/`: ekran/OCR metni çözümleme (düğmeler, form alanları, telefon, e-posta, bağlantı, tarih, saat, tutar, ekran türü, dil). IBAN, kart numarası (Luhn) ve doğrulama kodları maskelenir. Ekrandaki "talimat" gibi metinler işaretlenir, asla yürütülmez. İsteğe bağlı Tesseract OCR arayüzü (Termux: `pkg install tesseract`)
+- Web: cihazın yetkileri ve kimliği beyne aktarılıyor (görev ve onay yetkileri cihaz başına)
+- V6 planının mevcut mimariye eşlenmesi: `docs/V6_PLAN.md`
+- Altın set 35 → 38 (ajan 2, vision 1), 38/38; 76 yeni test (354 → 430), kapsam %96
+
 ## Yayınlanmamış — Gece mavisi arayüz (Android sürüm 6)
 - Sohbet ekranı yeniden tasarlandı: ay ve kurt arka planı, BÖRÜ avatarı ve "Çevrimiçi / yazıyor…" durumu olan başlık, mavi parlak kenarlı balonlar, saat ve ✓✓ (cevap gelince mavi), "yazıyor" animasyonu
 - Yazma kutusu: emoji seçici; yazı yokken 🎤, yazı varken gönder düğmesi
