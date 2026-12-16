@@ -69,7 +69,29 @@ curl -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"q":"sa
 curl localhost:8000/health        # parolasız: yalnızca {"status":"ok"}
 ```
 
-`400` boş mesaj · `413` çok uzun · `429` hız sınırı.
+`400` boş mesaj · `401` giriş yok · `403` yetki yok · `413` çok uzun · `429` hız sınırı.
+
+### Cihaz eşleştirme (token ile erişim)
+
+```bash
+boru-guvenlik eslestir --ad Tablet            # 6 haneli, 5 dk geçerli kod
+boru-guvenlik eslestir --kapsam sohbet        # yalnızca soru sorabilen cihaz
+boru-guvenlik cihazlar                        # eşleşen cihazlar
+boru-guvenlik iptal 3                         # erişimi hemen kes
+boru-guvenlik denetim                         # silinemez denetim kaydı
+boru-guvenlik totp-kur                        # iki adımlı doğrulama
+boru-guvenlik dur / devam                     # acil durdurma bayrağı
+```
+
+Yeni cihazda `http://SUNUCU:8000/c` aç, kodu gir; token cihazda saklanır. API ile:
+
+```bash
+curl -X POST SUNUCU:8000/v1/eslestir -H 'content-type: application/json' -d '{"kod":"123456","ad":"Laptop"}'
+# {"token":"boru_…","cihaz_id":1,"kapsamlar":["sohbet","hafiza_yaz"]}
+curl -X POST SUNUCU:8000/ask -H 'authorization: Bearer boru_…' -H 'content-type: application/json' -d '{"q":"saat kaç"}'
+```
+
+Yetkiler: `sohbet` (soru sor), `hafiza_yaz` (öğret/unut/düzelt), `arac`, `arac_riskli`, `yonetim` (cihaz eşleştirme/iptal). Parola ile giriş sahiptir ve tüm yetkilere sahiptir.
 
 ## Docker
 
@@ -94,9 +116,9 @@ Hedef mimari (1.0 yol haritası): [docs/HEDEF_MIMARI.md](docs/HEDEF_MIMARI.md) �
 
 ## Güvenlik ve gizlilik
 
-- Web arayüzü varsayılan olarak **yalnızca bu cihazdan** erişilebilir. `BORU_HOST=0.0.0.0` ile ağa açarsanız aynı ağdaki herkes `/ask` üzerinden BÖRÜ'yü ve API kredinizi kullanabilir; hız sınırı bunu azaltır ama kimlik doğrulama yoktur.
-- `.env` (API anahtarı), `database/profile.json` (adınız) ve hafıza veritabanı sürüm kontrolüne girmez.
-- Bulut modundayken mesajlarınız ve hafıza içeriği Anthropic API'sine gönderilir. Tamamen yerel çalışmak için `mod: yerel` kullanın veya anahtarı boş bırakın.
+- Web arayüzü varsayılan olarak **yalnızca bu cihazdan** erişilebilir. Her istek ya sahip parolası (`BORU_PASS`) ya da eşleştirilmiş bir cihazın token'ı ister; `BORU_PASS` yoksa sunucu açılmaz. Ağa açacaksanız (`BORU_HOST=0.0.0.0`) bunu Tailscale gibi özel bir ağ üzerinden yapın: bağlantı HTTPS değildir.
+- `.env` (API anahtarı) ve `database/guvenlik/` (cihazlar, denetim kaydı) sürüm kontrolüne girmez. Token'lar yalnızca özet olarak saklanır.
+- Bulut modundayken mesajlarınız ve hafıza içeriği Groq API'sine gönderilir. Tamamen yerel çalışmak için `mod: yerel` kullanın veya anahtarı boş bırakın.
 - Çeviri özelliği Google'ın **resmi olmayan** ücretsiz uç noktasını kullanır; haber verilmeden değişebilir.
 
 ## Bilinen sınırlar

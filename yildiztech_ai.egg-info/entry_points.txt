@@ -1,0 +1,6 @@
+[console_scripts]
+boru = server.ai.boru.cli:run
+boru-eval = server.ai.ols.degerlendirme.cli:main
+boru-guvenlik = server.ai.guvenlik.cli:main
+boru-train = server.ai.training.train:main
+boru-web = server.ai.interfaces.web:main

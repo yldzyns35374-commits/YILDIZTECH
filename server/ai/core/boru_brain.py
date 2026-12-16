@@ -60,6 +60,37 @@ NAME_SET_PATTERN = re.compile(
 )
 TONE_PATTERN = re.compile(r"^ton\s*:\s*(\w+)$", re.IGNORECASE)
 
+# Hafızayı, kişiliği veya modeli kalıcı olarak değiştiren komutlar (yetki: hafiza_yaz)
+_YAZAN_KALIPLAR = (
+    TEACH_PATTERN,
+    FIX_PATTERN,
+    FORGET_PATTERN,
+    WRONG_PATTERN,
+    NAME_SET_PATTERN,
+    TONE_PATTERN,
+)
+_YAZAN_KOMUTLAR = {
+    "kaydet",
+    "onayla",
+    "adımı unut",
+    "adimi unut",
+    "yeniden eğit",
+    "yeniden egit",
+    "kendini eğit",
+    "hafıza dışa aktar",
+    "hafiza disa aktar",
+}
+
+
+def hafizaya_yazar_mi(text: str) -> bool:
+    """Mesaj kalıcı bir değişiklik yapan bir komut mu? (öğret, unut, düzelt, geri bildirim…)"""
+    text = text.strip()
+    low = text.lower()
+    if low in _YAZAN_KOMUTLAR or any(p.match(text) for p in _YAZAN_KALIPLAR):
+        return True
+    key = text if text in ("👍", "👎") else normalize(text)
+    return key in POSITIVE or key in NEGATIVE
+
 
 @dataclass
 class Reply:

@@ -1,6 +1,6 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.10.0 · **Testler:** 264 geçiyor, 1 bilinen (xfail) · **Kapsam:** %92,9 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
+**Sürüm:** 0.10.0 · **Testler:** 311 geçiyor, 1 bilinen (xfail) · **Kapsam:** %94,2 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
@@ -24,5 +24,5 @@
 ## Sıradaki
 Hedef mimari ve 1.0 yol haritası: **docs/HEDEF_MIMARI.md**
 - [x] Faz 0 · Temel: bağımlılık, testlerin gerçek veriden yalıtılması, varsayılan parolanın kaldırılması, temizlik
-- Faz 1 · 🔐 Güvenlik: anayasa, cihaz eşleştirme, token, TOTP
+- [x] Faz 1 · 🔐 Güvenlik: anayasa, cihaz eşleştirme, token + yetki kapsamları, TOTP, denetim kaydı, `boru-guvenlik` (APK'da eşleştirme ekranı sonraki adım)
 - Faz 2 · 🧠 Karar çekirdeği: aday tabanlı yönlendirici (V5), `neden` komutu, dil modeli soyutlaması
