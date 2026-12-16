@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Faz 1: APK'da eşleştirme ekranı (Android sürüm 4)
+- Yeni `/cihazlar` sayfası (yalnızca sahip parolasıyla): yetki seçerek eşleştirme kodu üret (geri sayımlı), eşleşmiş cihazları gör ve tek dokunuşla iptal et, son güvenlik olaylarını izle. Riskli yetki (`arac_riskli`, `yonetim`) vermeden önce onay ister; TOTP kuruluysa `yonetim` için kod ister
+- APK menüsüne "Cihazlar ve eşleştirme"; sohbet başlığına 🔐 bağlantısı (yalnızca sahip görünümünde)
+- Düzeltme (APK): WebView'de `WebChromeClient` yoktu; `alert()`/`confirm()` pencereleri hiç açılmıyor, `confirm()` sessizce "hayır" dönüyordu
+- Cihaz adları sayfaya yalnızca kaçışlı yazılır (XSS testi eklendi); 4 yeni test (315 geçer)
+
 ## Yayınlanmamış — Faz 1: Güvenlik
 - Yeni: cihaz eşleştirme. Sahip `boru-guvenlik eslestir` ile 6 haneli, 5 dakikalık, tek kullanımlık bir kod üretir; yeni cihaz `/c` sayfasında kodu girip kendine özel bir token alır. 5 hatalı denemede kod geçersiz olur; IP başına 10 dakikada en fazla 5 eşleştirme denemesi
 - Token'lar (`boru_…`) veritabanında yalnızca SHA-256 özeti olarak saklanır; iptal edilen cihaz bir sonraki istekte düşer (`boru-guvenlik iptal ID`)

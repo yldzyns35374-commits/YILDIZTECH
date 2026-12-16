@@ -4,6 +4,7 @@
     <string name="loading">BÖRÜ uyanıyor…</string>
     <string name="menu_key">Bulut anahtarı (Groq)</string>
     <string name="menu_reload">Yenile</string>
+    <string name="menu_devices">Cihazlar ve eşleştirme</string>
     <string name="key_title">Groq API anahtarı</string>
     <string name="key_message">Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan BÖRÜ tamamen yerel çalışır.</string>
     <string name="save">Kaydet</string>

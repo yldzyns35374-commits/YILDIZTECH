@@ -83,7 +83,7 @@ boru-guvenlik totp-kur                        # iki adımlı doğrulama
 boru-guvenlik dur / devam                     # acil durdurma bayrağı
 ```
 
-Yeni cihazda `http://SUNUCU:8000/c` aç, kodu gir; token cihazda saklanır. API ile:
+Kod, tarayıcıdan da üretilebilir: sahip olarak `http://SUNUCU:8000/cihazlar` (sohbetteki 🔐) sayfası kod üretir, cihazları listeler ve iptal eder. Yeni cihazda `http://SUNUCU:8000/c` aç, kodu gir; token cihazda saklanır. API ile:
 
 ```bash
 curl -X POST SUNUCU:8000/v1/eslestir -H 'content-type: application/json' -d '{"kod":"123456","ad":"Laptop"}'
