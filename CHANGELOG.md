@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## 0.8.0 — OLS-2: Araştırma
+- `araştır: konu` → Vikipedi (tr) üzerinden kaynaklı özet; sonuç önce gösterilir, hafızaya yalnızca `onayla` ile girer (`reddet` vazgeçer)
+- Kaynak adresi olmayan veya Vikipedi dışı adresli bilgi asla kaydedilmez; kayıtlar `kaynak=arastirma`, güven 0.6, cevabın sonunda `(Kaynak: url)`
+- İnternetten gelen metin temizlenir (kontrol karakterleri) ve 600 karakterle sınırlanır; belirsiz (disambiguation) sayfalar reddedilir
+- Yeni paket: `server/ai/ols/arastirma/`; 17 yeni test (148 → 165, 164 geçer + 1 xfail)
+
 ## 0.7.0 — OLS-1: Kalıcı hafıza
 - Hafıza şeması genişledi: tür, kaynak, güven, kullanım sayısı, son kullanım, güncelleme tarihi (eski veritabanı otomatik yedeklenir ve bozulmadan taşınır)
 - Güncelleme artık kaydın id'sini, oluşturma tarihini ve kullanım sayısını korur

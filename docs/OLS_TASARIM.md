@@ -45,7 +45,7 @@ YILDIZTECH/
 | Aşama | Hedef | Ana çıktı | Başarı ölçütü |
 |---|---|---|---|
 | **OLS-1** ✅ | Kalıcı hafıza | Tür/kaynak/güven/kullanım izi, `unut`, `hafıza ara/özeti/dışa aktar`, olay günlüğü, güvenli geçiş | Eski veri bozulmadan taşınır; 10 yeni test |
-| **OLS-2** | Araştırma ve bilgi toplama | `araştır: konu` → kaynaklı özet, kullanıcı onayıyla hafızaya `kaynak=arastirma` | Kaynak URL'siz bilgi kaydedilmez |
+| **OLS-2** ✅ | Araştırma ve bilgi toplama | `araştır: konu` → Vikipedi'den kaynaklı özet; `onayla` ile hafızaya `kaynak=arastirma` (güven 0.6) | Kaynak URL'siz bilgi kaydedilmez; 17 test |
 | **OLS-3** | Deneyim ve geri bildirim | `👍/👎`, `yanlış: ...`; hangi cevabın hangi kayıttan geldiği izlenir; güven puanı güncellenir | Düşük puanlı kayıt cevaplarda geriye düşer |
 | **OLS-4** | Otomatik test ve değerlendirme | `boru-eval`: altın soru seti, doğruluk/gecikme raporu, gerileme uyarısı | Her değişiklikte skor karşılaştırılır |
 | **OLS-5** | Onaylı kendini geliştirme | BÖRÜ yama **önerir**; yedek + test + fark gösterir; yalnız onayla uygular | Test kırılırsa otomatik geri alınır |
@@ -72,3 +72,8 @@ Geçiş: eski veritabanı ilk açılışta `memory.db.bak_ols1` olarak yedekleni
 
 ## Bilinen risk
 Sinir ağı katmanı hafızadan önce çalıştığı için, hafızaya öğretilmiş bazı kısa sorular (ör. `adın ne`) niyet olarak yakalanıp gölgelenebilir. OLS-3 güven puanı bunu ölçmeye başlayacak; çözüm OLS-4 değerlendirme setiyle doğrulanacak.
+
+## OLS-2 notları
+- Kaynak: Türkçe Vikipedi (anahtarsız). Başka kaynaklar (haber, belge) ileride aynı `Finding` yapısıyla eklenebilir.
+- Güvenlik: Araştırılan metin **güvenilmez veridir**. Hafızaya kaydedilen cevaplar bulut modeline "bilinen bilgi" olarak gönderildiği için, kayıt yalnızca kullanıcı onayıyla ve temizlenmiş metinle yapılır.
+- Sınır: Tek kaynak, ilk arama sonucu. Yanlış sayfa gelirse `reddet` yazılır; OLS-3 geri bildirimi bunu öğrenmeye başlayacak.

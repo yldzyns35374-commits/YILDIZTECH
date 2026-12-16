@@ -31,18 +31,25 @@ from server.ai.core.ses import dinle
 from server.ai.core.translator import translate
 from server.ai.core.vector_memory import search as vector_search
 from server.ai.core.weather import get_weather
+from server.ai.ols.arastirma import research, save_finding
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
 FORGET_PATTERN = re.compile(r"^unut\s*:\s*(.+)$", re.IGNORECASE)
 MEMSEARCH_PATTERN = re.compile(r"^hafıza ara\s*:\s*(.+)$", re.IGNORECASE)
+RESEARCH_PATTERN = re.compile(r"^ara[sş]t[ıi]r\s*:\s*(.+)$", re.IGNORECASE)
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
 TIME_PHRASES = {"saat kac", "saat kactir", "su an saat kac", "saat ne"}
 DATE_PHRASES = {
-    "bugun gunlerden ne", "bugun ne gun", "bugunun tarihi", "tarih ne", "tarih",
-    "bugun tarih ne", "bugun ayin kaci",
+    "bugun gunlerden ne",
+    "bugun ne gun",
+    "bugunun tarihi",
+    "tarih ne",
+    "tarih",
+    "bugun tarih ne",
+    "bugun ayin kaci",
 }
 UNKNOWN_REPLY = "Bunu henüz bilmiyorum. Bana 'öğret: soru = cevap' şeklinde öğretebilirsin."
 NAME_SET_PATTERN = re.compile(
@@ -70,6 +77,7 @@ class BoruBrain:
         self.mode = mode
         self.history: list[tuple[str, str]] = []
         self.last_cloud: tuple[str, str] | None = None
+        self.pending_research = None
         self._status: Callable[[str], None] = lambda _msg: None
         self.arac = Arac()
 
@@ -82,7 +90,14 @@ class BoruBrain:
         log_event("message", {"text": text})
 
         reply = None
-        for step in (self._commands, self._rules, self._arac, self._cihaz, self._neural, self._hybrid):
+        for step in (
+            self._commands,
+            self._rules,
+            self._arac,
+            self._cihaz,
+            self._neural,
+            self._hybrid,
+        ):
             reply = step(text, text.lower())
             if reply:
                 break
@@ -179,6 +194,31 @@ class BoruBrain:
             self.memory.set(q, a, source="bulut", confidence=0.7)
             self.last_cloud = None
             return Reply("Bulut cevabını hafızama kaydettim, artık internetsiz de bilirim! 🧠")
+
+        if m := RESEARCH_PATTERN.match(text):
+            self._status("Araştırıyorum... 🔎")
+            finding, err = research(m.group(1))
+            if not finding:
+                return Reply(err)
+            self.pending_research = finding
+            return Reply(
+                f"📚 {finding.title}\n{finding.summary}\nKaynak: {finding.url}",
+                hint="(Hafızaya almak için: onayla — vazgeçmek için: reddet)",
+            )
+
+        if low == "onayla":
+            if not self.pending_research:
+                return Reply("Onaylanacak bir araştırma yok.")
+            finding, self.pending_research = self.pending_research, None
+            updated = save_finding(self.memory, finding)
+            verb = "güncelledim" if updated else "kaydettim"
+            return Reply(f"'{finding.topic}' bilgisini kaynağıyla birlikte hafızama {verb}. 🧠")
+
+        if low == "reddet":
+            if not self.pending_research:
+                return Reply("Reddedilecek bir araştırma yok.")
+            self.pending_research = None
+            return Reply("Tamam, bu araştırmayı kaydetmedim.")
 
         if m := FORGET_PATTERN.match(text):
             q = m.group(1).strip()
