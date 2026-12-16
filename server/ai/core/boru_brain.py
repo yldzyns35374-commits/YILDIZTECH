@@ -233,6 +233,10 @@ class BoruBrain:
         self._ajan = ajan  # None ise ilk görevde kurulur
         self._gelisim = gelisim  # None ise ilk kullanımda kurulur
         self._ogrenme: OgrenmeMotoru | None = None
+        # Akan cevap: handle() çağrısı boyunca geçerli (parça geri çağrısı, iptal)
+        self._akis_istegi: tuple = (None, None)
+        self._parca: Callable[[str], None] | None = None
+        self._iptal: Callable[[], bool] | None = None
         self.gelisim_arka_plan = True  # 'kendini onar' testleri uzun sürer: ayrı iş parçacığında
         self.son_onarim = None
 
@@ -437,18 +441,26 @@ class BoruBrain:
         on_status: Callable[[str], None] | None = None,
         kapsamlar: frozenset[str] | None = None,
         cihaz_id: int | None = None,
+        on_parca: Callable[[str], None] | None = None,
+        iptal: Callable[[], bool] | None = None,
     ) -> Reply:
         """kapsamlar: isteği yapan cihazın yetkileri (None = sahip, ör. terminal).
+
+        on_parca: bulut cevabı akarken her parça için çağrılır (arayüzde kelime kelime
+        yazmak için); iptal() True olursa akış durur.
 
         Beklenmeyen bir hata BÖRÜ'yü çökertmez: kaydedilir (OLS-5 ham maddesi) ve
         kullanıcıya nazik bir cevap döner.
         """
         try:
+            self._akis_istegi = (on_parca, iptal)
             return self._handle(text, on_status, kapsamlar, cihaz_id)
         except Exception as e:
             logging.getLogger(__name__).exception("Mesaj işlenirken hata")
             self._hata_kaydet(e)
             return Reply(HATA_CEVABI)
+        finally:
+            self._akis_istegi = (None, None)
 
     def _handle(
         self,
@@ -461,6 +473,7 @@ class BoruBrain:
         if not text:
             return Reply("Boş mesaj gönderdin.")
         self._status = on_status or (lambda _msg: None)
+        self._parca, self._iptal = self._akis_istegi
         self._kapsamlar = kapsam.SAHIP if kapsamlar is None else frozenset(kapsamlar)
         self._cihaz_id = cihaz_id
         self._turn_key, self._turn_source, self._feedback_turn = None, "diger", False
@@ -601,7 +614,8 @@ class BoruBrain:
             return None
         self._status("Buluttan düşünüyorum... ☁️")
         reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
-        cevap, err = ask_cloud(self.history, reliable, system=self.persona.system_prompt())
+        akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
+        cevap, err = ask_cloud(self.history, reliable, system=self.persona.system_prompt(), **akis)
         if not cevap:
             self._bulut_hatasi = err or ""
             return None

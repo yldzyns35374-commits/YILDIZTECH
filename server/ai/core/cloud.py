@@ -12,7 +12,7 @@ from server.ai.dil.groq import API_HOST, API_URL, DEFAULT_MODEL, api_anahtari  #
 SYSTEM_PROMPT = (
     "Senin adın BÖRÜ'sün. YILDIZTECH projesinin Türkçe yapay zeka asistanısın. "
     "Kullanıcıya 'sen' diye hitap et. Kendinden bahsederken 'BÖRÜ' de, 'Sen' deme. "
-    "Kısa, net ve samimi cevap ver; cevapların en fazla birkaç cümle olsun. "
+    "Soruya uygun uzunlukta, net ve samimi cevap ver; gerektiğinde Markdown kullan. "
     "Emin olmadığında uydurma, bilmediğini söyle."
 )
 
@@ -29,7 +29,10 @@ def is_online(timeout: float = 1.5) -> bool:
         return False
 
 
-def build_messages(history: list[tuple[str, str]], limit: int = 8) -> list[dict]:
+GECMIS_LIMITI = 24  # modele gönderilen son mesaj sayısı (sohbet bağlamı)
+
+
+def build_messages(history: list[tuple[str, str]], limit: int = GECMIS_LIMITI) -> list[dict]:
     messages: list[dict] = []
     for who, text in history[-limit:]:
         role = "user" if who in ("Sen", "Kullanıcı") else "assistant"
@@ -47,7 +50,10 @@ def ask_cloud(
     facts: dict[str, str] | None = None,
     system: str | None = None,
     timeout: float = 30.0,
+    parca=None,
+    iptal=None,
 ) -> tuple[str | None, str]:
+    """Bulut cevabı. parca verilirse ve model destekliyorsa cevap akarak gelir."""
     key = get_api_key()
     if not key:
         return None, "GROQ_API_KEY yok"
@@ -59,5 +65,9 @@ def ask_cloud(
             messages.append({"role": "system", "content": f"Hafızadaki bilgiler:\n{fact_text}"})
     messages.extend(build_messages(history))
 
-    cevap = dil.sec().tamamla(messages, zaman_asimi=timeout)
+    model = dil.sec()
+    if parca is not None and hasattr(model, "akis"):
+        cevap = model.akis(messages, parca, iptal or (lambda: False), zaman_asimi=max(timeout, 60))
+    else:
+        cevap = model.tamamla(messages, zaman_asimi=timeout)
     return cevap.metin, cevap.hata

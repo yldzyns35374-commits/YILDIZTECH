@@ -1,7 +1,9 @@
 import html as html_lib
 import ipaddress
+import json
 import logging
 import os
+import queue
 import re
 import secrets
 import threading
@@ -10,7 +12,7 @@ from collections import defaultdict, deque
 from dataclasses import dataclass
 from functools import wraps
 
-from flask import Flask, jsonify, render_template_string, request, send_from_directory
+from flask import Flask, Response, jsonify, render_template_string, request, send_from_directory
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -18,6 +20,7 @@ from server.ai.core import config
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
+from server.ai.core.sohbet_deposu import SohbetDeposu
 from server.ai.guvenlik import EslestirmeHatasi, GuvenlikDeposu, kapsam
 from server.ai.guvenlik.depo import KOD_SURESI_SN
 from server.ai.interfaces.sohbet_sayfasi import SOHBET_HTML
@@ -224,27 +227,153 @@ def _answer(text: str, status: int = 200):
     return jsonify({"reply": text, "answer": text}), status
 
 
-@app.route("/ask", methods=["POST"])
-@kapsam_gerekli(kapsam.SOHBET)
-def ask():
+class _IstekHatasi(Exception):
+    def __init__(self, cevap):
+        super().__init__("istek reddedildi")
+        self.cevap = cevap
+
+
+@dataclass
+class _Soru:
+    metin: str
+    kimlik: Kimlik
+    sohbet_id: int | None  # None: sohbet kaydı tutulmuyor (eski istemci)
+
+
+def _soru_al() -> _Soru:
+    """/ask ve /ask/akis için ortak denetim. Hata varsa _IstekHatasi (hazır cevapla)."""
     ip = request.remote_addr or "unknown"
     if rate_limited(ip):
-        return _answer("Çok fazla mesaj gönderdin. Biraz bekle.", 429)
+        raise _IstekHatasi(_answer("Çok fazla mesaj gönderdin. Biraz bekle.", 429))
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return _answer("Geçersiz istek: JSON gövde bekleniyor.", 400)
+        raise _IstekHatasi(_answer("Geçersiz istek: JSON gövde bekleniyor.", 400))
     text = str(data.get("text") or data.get("q") or "").strip()
     if not text:
-        return _answer("Boş mesaj gönderdin.", 400)
+        raise _IstekHatasi(_answer("Boş mesaj gönderdin.", 400))
     if len(text) > config.max_message_length():
-        return _answer("Mesajın çok uzun, biraz kısalt.", 413)
+        raise _IstekHatasi(_answer("Mesajın çok uzun, biraz kısalt.", 413))
     k = kimlik()
     if kapsam.HAFIZA_YAZ not in k.kapsamlar and hafizaya_yazar_mi(text):
         depo().denetle("yetki_reddedildi", k.cihaz_id, kapsam=kapsam.HAFIZA_YAZ, yol=request.path)
-        return _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
+        raise _IstekHatasi(
+            _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
+        )
+    return _Soru(text, k, _sohbet_coz(data, k, text))
+
+
+def _sohbet_coz(data: dict, k: Kimlik, ilk_metin: str) -> int | None:
+    """'sohbet' anahtarı yoksa None (kayıt yok); null ise yeni sohbet; sayıysa o sohbet."""
+    if "sohbet" not in data:
+        return None
+    sd = SohbetDeposu()
+    istenen = data.get("sohbet")
+    if istenen is None:
+        return sd.olustur(k.cihaz_id, ilk_metin)
+    if (
+        isinstance(istenen, int)
+        and not isinstance(istenen, bool)
+        and sd.sahibi_mi(istenen, k.cihaz_id)
+    ):
+        return istenen
+    raise _IstekHatasi((jsonify({"hata": "Sohbet bulunamadı."}), 404))
+
+
+def _sor(s: _Soru, **akis):
+    """Beyne sorar; sohbet varsa geçmişi oradan yükler ve iki mesajı kaydeder."""
+    sd = SohbetDeposu() if s.sohbet_id is not None else None
     with brain_lock:
-        reply = brain.handle(text, kapsamlar=k.kapsamlar, cihaz_id=k.cihaz_id)
-    return _answer(reply.full)
+        if sd is not None:
+            brain.history = sd.gecmis(s.sohbet_id)
+        reply = brain.handle(
+            s.metin, kapsamlar=s.kimlik.kapsamlar, cihaz_id=s.kimlik.cihaz_id, **akis
+        )
+        if sd is not None:
+            sd.ekle(s.sohbet_id, "Sen", s.metin)
+            sd.ekle(s.sohbet_id, "BÖRÜ", reply.full)
+    return reply
+
+
+@app.route("/ask", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def ask():
+    try:
+        s = _soru_al()
+    except _IstekHatasi as e:
+        return e.cevap
+    reply = _sor(s)
+    govde = {"reply": reply.full, "answer": reply.full}
+    if s.sohbet_id is not None:
+        govde["sohbet"] = s.sohbet_id
+    return jsonify(govde)
+
+
+@app.route("/ask/akis", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def ask_akis():
+    """Akan cevap: her satır bir JSON olayı (NDJSON).
+
+    {"tur": "durum", "metin": ...}  ara durum ("Buluttan düşünüyorum…")
+    {"tur": "parca", "metin": ...}  bulut cevabının yeni parçası
+    {"tur": "son", "reply": ..., "sohbet": id}  tam cevap (her zaman en sonda)
+    İstemci bağlantıyı keserse (⏹ Durdur) üretim durdurulur.
+    """
+    try:
+        s = _soru_al()
+    except _IstekHatasi as e:
+        return e.cevap
+    olaylar: queue.Queue = queue.Queue()
+    iptal = threading.Event()
+
+    def uret():
+        try:
+            reply = _sor(
+                s,
+                on_status=lambda m: olaylar.put({"tur": "durum", "metin": m}),
+                on_parca=lambda p: olaylar.put({"tur": "parca", "metin": p}),
+                iptal=iptal.is_set,
+            )
+            son = {"tur": "son", "reply": reply.full}
+        except Exception:  # beyin hatayı zaten yakalar; bu son savunma hattı
+            log.exception("Akan cevap üretilemedi")
+            son = {"tur": "son", "reply": "Bir sorun oldu, tekrar dener misin?"}
+        if s.sohbet_id is not None:
+            son["sohbet"] = s.sohbet_id
+        olaylar.put(son)
+        olaylar.put(None)
+
+    threading.Thread(target=uret, name="boru-akis", daemon=True).start()
+
+    def akis():
+        try:
+            while (olay := olaylar.get()) is not None:
+                yield json.dumps(olay, ensure_ascii=False) + "\n"
+        finally:
+            iptal.set()  # istemci gitti ya da akış bitti
+
+    return Response(
+        akis(),
+        mimetype="application/x-ndjson",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.route("/v1/sohbetler", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def sohbetler():
+    return jsonify({"sohbetler": SohbetDeposu().liste(kimlik().cihaz_id)})
+
+
+@app.route("/v1/sohbetler/<int:sohbet_id>", methods=["GET", "DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def sohbet(sohbet_id: int):
+    sd = SohbetDeposu()
+    if not sd.sahibi_mi(sohbet_id, kimlik().cihaz_id):
+        return jsonify({"hata": "Sohbet bulunamadı."}), 404
+    if request.method == "DELETE":
+        sd.sil(sohbet_id)
+        return jsonify({"tamam": True})
+    return jsonify({"id": sohbet_id, "mesajlar": sd.mesajlar(sohbet_id)})
 
 
 @app.route("/v1/gorsel", methods=["POST"])
@@ -263,9 +392,24 @@ def gorsel_analizi():
         resimler = gorsel.dogrula(data.get("resimler"), tur)
     except gorsel.GorselHatasi as e:
         return _answer(str(e), 400)
+    k = kimlik()
+    etiket = ("📷 Fotoğraf" if tur == "foto" else "🎬 Video") + (f": {soru}" if soru else "")
+    try:
+        sohbet_id = _sohbet_coz(data, k, etiket)
+    except _IstekHatasi as e:
+        return e.cevap
+    sd = SohbetDeposu() if sohbet_id is not None else None
     with brain_lock:
+        if sd is not None:
+            brain.history = sd.gecmis(sohbet_id)
         reply = brain.gorsel_analiz(resimler, soru, tur)
-    return _answer(reply.full)
+        if sd is not None:
+            sd.ekle(sohbet_id, "Sen", f"[{etiket}]")
+            sd.ekle(sohbet_id, "BÖRÜ", reply.full)
+    govde = {"reply": reply.full, "answer": reply.full}
+    if sohbet_id is not None:
+        govde["sohbet"] = sohbet_id
+    return jsonify(govde)
 
 
 def _json() -> dict:

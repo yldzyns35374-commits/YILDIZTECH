@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Sohbet deneyimi (Android sürüm 12)
+- **Akan cevap:** Groq'tan gelen cevap yazıldıkça ekrana akar (`POST /ask/akis`, NDJSON: `durum`/`parca`/`son`). Gönder düğmesi cevap akarken kırmızı ⏹ olur; basınca durur, yarım cevap "(⏹ Durduruldu)" notuyla kalır ve Groq isteği kesilir
+- **Biçimli yazı:** başlık, **kalın**, *eğik*, `kod`, madde/numara listeleri, ayraç ve kod blokları. Her kod bloğunda "📋 Kopyala", her cevapta 📋 cevabı kopyala (Android'de panoya `BoruAndroid.kopyala` ile). Biçimlendirme yalnızca DOM düğümleriyle yapılır; modelin yazdığı HTML çalışmaz
+- **Sohbet geçmişi:** üstteki ✎ ile yeni sohbet, ⋮ → 💬 Sohbetler ile eski sohbetlerin listesi (aç/sil). Sohbetler telefonda `memory/sohbetler.db`'de tutulur; her cihaz yalnızca kendi sohbetlerini görür (`GET /v1/sohbetler`, `GET/DELETE /v1/sohbetler/<id>`). Uygulama yeniden açılınca kaldığın sohbet yüklenir. Fotoğraf/video soruları da sohbete yazılır (görselin kendisi değil)
+- **Daha iyi cevaplar:** kişilik talimatı bugünün tarihini/saatini bilir, cevap uzunluğunu soruya göre ayarlar, Markdown kullanır, emin olmadığını söyler; buluta giden bağlam 24 mesaja, cevap sınırı 2048 token'a çıktı (`BORU_MAX_TOKENS`)
+- Eski `/ask` uç noktası aynen çalışır (isteğe bağlı `sohbet` alanı); 13 yeni test (572 → 585)
+
 ## Yayınlanmamış — Fotoğraf ve video analizi (Android sürüm 11)
 - Yazma kutusunda 📎 düğmesi: **Fotoğraf ekle** / **Video ekle**. Yazdığın metin görsele soru olarak gider
 - Fotoğraf telefonda en fazla 1280 px JPEG'e küçültülür; videodan başı, ortası ve sonundan 3 kare alınır (ses analiz edilmez). Dosyanın kendisi gönderilmez

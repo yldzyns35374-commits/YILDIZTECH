@@ -2,6 +2,8 @@ package tech.yildiz.boru;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -231,6 +233,19 @@ public class MainActivity extends Activity {
             + "if(r&&r.onerror)r.onerror({error:e});};})();";
 
     private class VoiceBridge {
+        /** Cevap ya da kod bloğunu panoya kopyalar (WebView'da navigator.clipboard güvenilir değil). */
+        @JavascriptInterface
+        public void kopyala(String metin) {
+            runOnUiThread(() -> {
+                ClipboardManager pano = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (pano == null) return;
+                pano.setPrimaryClip(ClipData.newPlainText("BÖRÜ", metin == null ? "" : metin));
+                if (Build.VERSION.SDK_INT < 33) {
+                    Toast.makeText(MainActivity.this, R.string.kopyalandi, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
         /** Web başlığındaki ⋮ menüsünden: Android ayarları (sunucu modu, Groq, sürüm). */
         @JavascriptInterface
         public void menu() {
