@@ -7,6 +7,7 @@
 - Güvenlik: araştırmadaki talimatlar asla komut sayılmaz; talimat bulunan, tek kaynaklı ya da çelişkili bilgi onaysız kaydedilmez; yazma yetkisi olmayan cihaz kaydedemez; otomatik kayıtlar denetim kaydına yazılır; `yerel` modda ve `BORU_OGRENME=kapali` iken ağa çıkılmaz
 - `wikipedia.research` artık dil alır; `Finding` doğrulamadan gelen güveni ve ek kaynakları taşır
 - 39 yeni test (492 → 531); ağ tamamen taklit edildi
+- Android sürüm 7: V6.1 ajan/Vision, OLS-5 ve öğrenme motoru APK'ya girdi
 
 ## Yayınlanmamış — Kendini geliştirme motoru (OLS-5, hibrit mod)
 - Yeni `server/ai/ols/gelisim/` (BÖRÜ Self-Evolution Engine): kod tarayıcı ve hata dedektörü, yama üretici, değişiklik politikası, yalıtılmış deneme (sandbox), yedek ve geri alma, öneri/onay deposu, motor, `boru-gelisim` komutu
