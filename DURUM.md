@@ -11,7 +11,6 @@
 ## Doğrulanmadı / dikkat
 - Dockerfile gerçek bir Docker ortamında derlenmedi (geliştirme ortamında Docker servisi yoktu)
 - Claude API çağrısı gerçek anahtarla denenmedi; istek/hata yönetimi sahte yanıtlarla test edildi
-- CI matrisi (Python 3.10/3.12/3.13) GitHub'da henüz çalıştırılmadı; yerelde 3.13 ile test edildi
 - Çeviri, Google'ın resmi olmayan uç noktasını kullanır
 
 ## OLS yol haritası
