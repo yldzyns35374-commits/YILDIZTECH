@@ -172,6 +172,12 @@ def test_bildir_endpoint_form_ile(ortam, monkeypatch):
     c, _, _ = ortam
     monkeypatch.setenv("BORU_BILDIRIM_FORMU", FORM)
     monkeypatch.setattr(ib, "ilet", lambda kayit, ayar: True)
+    # İletim iş parçacığı test bitmeden, sahte ilet() yerindeyken çalışsın (ağa çıkmasın)
+    monkeypatch.setattr(
+        ib.threading,
+        "Thread",
+        lambda target, **k: type("T", (), {"start": lambda self: target()})(),
+    )
     r = c.post(
         "/v1/bildir", json={"neden": "diger", "cevap": "a"}, headers={"Authorization": BASIC}
     )

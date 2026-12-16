@@ -386,8 +386,7 @@ SOHBET_HTML = """
       scrollBottom();
     }
 
-    addBubble('Merhaba! Ben BÖRÜ 🐺\\nBana bir şey öğretmek için "öğret: soru = cevap" yaz. ' +
-              'Sesli konuşmak için mikrofona bas.', 'ai');
+    addBubble('Merhaba\\nBen BÖRÜ', 'ai');
 
     // Yazı varken gönder, yokken mikrofon
     function dugmeyiGuncelle() {
