@@ -47,6 +47,11 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `benim adım ...` / `adım ne` / `adımı unut` | Kullanıcıyı tanıma |
 | `neden` | Son cevabın nereden geldiğini ve diğer adayları gösterir |
 | `karar özeti` | 👍/👎'den öğrenilen başarı oranları (motor / niyet) |
+| `görev: <hedef>` | Çok adımlı iş: `görev: 5 * 7 hesapla ve not al`, `görev: pil durumu sonra bildirim gönder` |
+| `onayla <no>` / `reddet <no>` | Onay bekleyen görev adımı (dış etkili işler her zaman onay ister) |
+| `görevler` | Son görevler ve durumları |
+| `ekran: <metin>` | Ekran/OCR metnini çözümler: düğmeler, alanlar, varlıklar; hassas bilgiyi maskeler |
+| `dur` | Acil durdurma: ajan ve otonom işler durur (`boru-guvenlik devam` ile kalkar) |
 | `yardım`, `hafıza sayısı`, `ne konuştuk`, `çık` | Genel |
 
 ## Ayarlar (ortam değişkenleri)

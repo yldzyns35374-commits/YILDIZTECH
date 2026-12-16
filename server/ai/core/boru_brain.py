@@ -13,6 +13,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from server.ai import anayasa
+from server.ai.ajan import Ajan, AjanDeposu, varsayilan_kayit
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
@@ -31,8 +33,10 @@ from server.ai.core.ses import dinle
 from server.ai.core.translator import translate
 from server.ai.core.vector_memory import search as vector_search
 from server.ai.core.weather import get_weather
+from server.ai.guvenlik import kapsam
 from server.ai.karar import BILINMEYEN_NIYET, Aday, Algi, KararDeposu, Yonlendirici
 from server.ai.ols.arastirma import research, save_finding
+from server.ai.vision import analiz_et
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
@@ -60,6 +64,15 @@ NAME_SET_PATTERN = re.compile(
     r"^(?:benim\s+)?(?:adım|ismim)\s+(?!ne\b|nedir\b)(\w+)$", re.IGNORECASE
 )
 TONE_PATTERN = re.compile(r"^ton\s*:\s*(\w+)$", re.IGNORECASE)
+# --- V6.1: ajan ve görme ---
+GOREV_PATTERN = re.compile(r"^(?:görev|gorev|ajan)\s*:\s*(.+)$", re.IGNORECASE | re.DOTALL)
+GOREV_ONAY_PATTERN = re.compile(r"^onayla\s+#?(\d+)(?:\s+(\d{6}))?$", re.IGNORECASE)
+GOREV_RET_PATTERN = re.compile(r"^reddet\s+#?(\d+)$", re.IGNORECASE)
+EKRAN_PATTERN = re.compile(
+    r"^(?:ekran|ekran metni|metin analiz|metni analiz et)\s*:\s*(.+)$", re.IGNORECASE | re.DOTALL
+)
+GOREV_LISTESI = {"görevler", "gorevler", "görev geçmişi", "gorev gecmisi"}
+DUR_KOMUTLARI = {"dur", "acil dur", "hepsini durdur"}
 WHY_WORDS = {
     "neden",
     "niye",
@@ -108,6 +121,18 @@ _YAZAN_KOMUTLAR = {
 }
 
 
+GOREV_DURUM_ADI = {
+    "planlandi": "planlandı",
+    "calisiyor": "çalışıyor",
+    "onay_bekliyor": "onay bekliyor",
+    "tamamlandi": "tamam",
+    "hata": "hata",
+    "reddedildi": "reddedildi",
+    "durduruldu": "durduruldu",
+    "butce_asildi": "bütçe aşıldı",
+}
+
+
 def hafizaya_yazar_mi(text: str) -> bool:
     """Mesaj kalıcı bir değişiklik yapan bir komut mu? (öğret, unut, düzelt, geri bildirim…)"""
     text = text.strip()
@@ -145,6 +170,7 @@ class BoruBrain:
         mode: str = "otomatik",
         personality=None,
         karar_deposu: KararDeposu | None = None,
+        ajan: Ajan | None = None,
     ):
         self.memory = memory if memory is not None else SqliteMemory()
         self.persona = personality if personality is not None else Personality()
@@ -169,12 +195,83 @@ class BoruBrain:
         self.son_karar = None  # son cevabın kararı ('neden' gösterir)
         self._son_secim: tuple[str, str] | None = None  # (motor, niyet): geri bildirim için
         self._bulut_hatasi = ""
+        self._kapsamlar: frozenset[str] = kapsam.SAHIP
+        self._cihaz_id: int | None = None
+        self._ajan = ajan  # None ise ilk görevde kurulur
 
-    def handle(self, text: str, on_status: Callable[[str], None] | None = None) -> Reply:
+    # --- V6.1: ajan ---
+    @property
+    def ajan(self) -> Ajan:
+        if self._ajan is None:
+            self._ajan = Ajan(
+                varsayilan_kayit(self.memory),
+                AjanDeposu(getattr(self.memory, "path", None)),
+                denetci=self._denetle,
+                ikinci_dogrulayici=self._totp_dogrula,
+            )
+        return self._ajan
+
+    def _denetle(self, olay: str, **ayrinti) -> None:
+        # Geç içe aktarma: güvenlik veritabanı yalnızca ajan çalışınca açılır
+        from server.ai.guvenlik.depo import GuvenlikDeposu
+
+        GuvenlikDeposu().denetle(olay, self._cihaz_id, **ayrinti)
+
+    @staticmethod
+    def _totp_dogrula(kod: str | None) -> bool:
+        from server.ai.guvenlik.depo import GuvenlikDeposu
+
+        gd = GuvenlikDeposu()
+        return bool(kod) and gd.totp_var() and gd.totp_dogrula(kod)
+
+    def _ajan_komutlari(self, text: str, low: str) -> Reply | None:
+        if low in DUR_KOMUTLARI:
+            anayasa.durdur("sohbetten 'dur' komutu")
+            self._denetle("dur", kaynak="sohbet")
+            return Reply(
+                "⛔ Durdum. Ajan ve otonom işler duruyor. "
+                "Yeniden başlatmak için sahip: boru-guvenlik devam"
+            )
+        if m := GOREV_PATTERN.match(text):
+            self._status("Görevi planlıyorum... 🤖")
+            return Reply(self.ajan.calistir(m.group(1), self._kapsamlar).metin)
+        if m := GOREV_ONAY_PATTERN.match(text):
+            sonuc = self.ajan.onayla(
+                int(m.group(1)),
+                self._kapsamlar,
+                onaylayan="sahip" if self._cihaz_id is None else f"cihaz#{self._cihaz_id}",
+                dogrulama_kodu=m.group(2),
+            )
+            return Reply(sonuc.metin)
+        if m := GOREV_RET_PATTERN.match(text):
+            return Reply(self.ajan.reddet(int(m.group(1))).metin)
+        if low in GOREV_LISTESI:
+            gorevler = self.ajan.depo.gorevler(10)
+            if not gorevler:
+                return Reply("Henüz görev yok. Örnek: görev: saat kaç sonra not al")
+            satirlar = "\n".join(
+                f"  #{g['id']} [{GOREV_DURUM_ADI.get(g['durum'], g['durum'])}] {g['hedef'][:60]}"
+                for g in gorevler
+            )
+            return Reply(f"🤖 Son görevler:\n{satirlar}")
+        if m := EKRAN_PATTERN.match(text):
+            return Reply(analiz_et(m.group(1)).ozet())
+        return None
+
+    def handle(
+        self,
+        text: str,
+        on_status: Callable[[str], None] | None = None,
+        kapsamlar: frozenset[str] | None = None,
+        cihaz_id: int | None = None,
+    ) -> Reply:
+        """kapsamlar: isteği yapan cihazın yetkileri (None = sahip, ör. terminal)."""
         text = text.strip()
         if not text:
             return Reply("Boş mesaj gönderdin.")
         self._status = on_status or (lambda _msg: None)
+        self._kapsamlar = kapsam.SAHIP if kapsamlar is None else frozenset(kapsamlar)
+        self._cihaz_id = cihaz_id
         self._turn_key, self._turn_source, self._feedback_turn = None, "diger", False
         self.history.append(("Sen", text))
         log_event("message", {"text": text})
@@ -388,6 +485,9 @@ class BoruBrain:
     def _commands(self, text: str, low: str) -> Reply | None:
         if low in EXIT_WORDS:
             return Reply(self.persona.goodbye(), exit=True)
+
+        if reply := self._ajan_komutlari(text, low):
+            return reply
 
         if low == "sesle":
             self._status("🎤 Dinliyorum...")

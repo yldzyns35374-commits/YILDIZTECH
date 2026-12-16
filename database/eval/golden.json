@@ -246,6 +246,24 @@
         "öğret: renk ne = mavi"
       ],
       "contains": "komut"
+    },
+    {
+      "id": "ajan-cok-adimli-gorev",
+      "category": "ajan",
+      "input": "görev: 3 + 4 sonra 10 / 2",
+      "contains": "10 / 2 = 5"
+    },
+    {
+      "id": "ajan-riskli-adim-onay-ister",
+      "category": "ajan",
+      "input": "görev: 2 + 2 sonra bildirim gönder",
+      "contains": "onay istiyor"
+    },
+    {
+      "id": "vision-giris-ekrani",
+      "category": "vision",
+      "input": "ekran: Giriş Yap\nKullanıcı adı\nŞifre\nTamam",
+      "contains": "giriş ekranı"
     }
   ]
 }

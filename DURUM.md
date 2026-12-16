@@ -1,11 +1,13 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.10.0 · **Testler:** 353 geçiyor · **Kapsam:** %95,6 · **Altın set:** 35/35 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
+**Sürüm:** 0.10.0 · **Testler:** 430 geçiyor · **Kapsam:** %96 · **Altın set:** 38/38 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
 - Ortak çekirdek (`core/boru_brain.py`): terminal ve web aynı beyin
 - Karar çekirdeği (`karar/`): motorlar aday önerir, yönlendirici puanlar; `neden` her cevabın izini gösterir; başarı oranları 👍/👎'den öğrenilir
+- Ajan (`ajan/`, V6.1): `görev:` ile çok adımlı işler; risk politikası, onay akışı, DUR, bütçe, denetim kaydı
+- Vision (`vision/`, V6.1): ekran/OCR metni çözümleme, hassas bilgi maskeleme
 - Paketleme (`boru`, `boru-web`, `boru-train`), Docker, CI, güvenli varsayılanlar
 - Dokümantasyon: README.md, docs/MIMARI.md, docs/TERMUX.md, CHANGELOG.md
 
@@ -27,3 +29,4 @@ Hedef mimari ve 1.0 yol haritası: **docs/HEDEF_MIMARI.md**
 - [x] Faz 0 · Temel: bağımlılık, testlerin gerçek veriden yalıtılması, varsayılan parolanın kaldırılması, temizlik
 - [x] Faz 1 · 🔐 Güvenlik: anayasa, cihaz eşleştirme, token + yetki kapsamları, TOTP, denetim kaydı, `boru-guvenlik` ve APK'da eşleştirme ekranı (`/cihazlar`), telefon sunucu modu (Tailscale, Android sürüm 5)
 - [x] Faz 2 · 🧠 Karar çekirdeği: aday tabanlı yönlendirici (V5), öğrenen başarı oranları, karar izi + `neden`, dil modeli soyutlaması (`dil/`). `adın ne` gölgelenmesi çözüldü
+- [x] Faz 3 · 🤖 Ajan (BÖRÜ V6.1 Core Engine): araç kaydı, risk politikası, planlayıcı, onay akışı, ilk araç seti, Vision metin analizi (bkz. docs/V6_PLAN.md)

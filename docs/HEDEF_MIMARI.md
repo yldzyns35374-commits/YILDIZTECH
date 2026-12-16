@@ -307,6 +307,14 @@ bütçe: en fazla 8 adım · 60 sn · maliyet sınırı · DUR bayrağı her ad�
 - Her çağrı `denetim` tablosuna yazılır: zaman, araç, parametreler (sırlar maskeli), sonuç,
   süre, onaylayan.
 
+### Uygulama (Faz 3 / V6.1, yapıldı)
+`server/ai/ajan/`: `kayit.py` (Risk, Arac, AracKaydi), `politika.py` (onay, ikinci doğrulama,
+bütçe, denetim maskesi), `planlayici.py` (kural tabanlı; "sonra", "ardından", ";" ve iki
+tarafı da araca uyan "ve" ile böler, çok satırlı ekran metnini bölmez), `depo.py` (görev
+geçmişi, `memory.db`), `dongu.py` (Ajan), `araclar.py` (ilk araç seti). Dil modeliyle
+planlama, araç çağırabilen bir `DilModeli` geldiğinde aynı `Plan` yapısıyla eklenecek.
+Ayrıntı ve V6 planı eşlemesi: [V6_PLAN.md](V6_PLAN.md).
+
 ### İlk araç seti
 
 | Araç | Risk | Not |
