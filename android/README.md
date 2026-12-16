@@ -11,6 +11,7 @@ içinde taşır. Uygulama açılınca BÖRÜ'nün web sunucusu telefonda yalnız
 |---|---|
 | İnternetsiz | Kurallar, sinir ağı ve hafıza telefonda çalışır |
 | Bulut | Menü → **Bulut anahtarı (Groq)**. Anahtar yalnızca telefonda saklanır |
+| Cihazlar | Menü → **Cihazlar ve eşleştirme**: kod üret, cihazları listele/iptal et. Uzak cihazlar sunucu modu (Tailscale) gelince bağlanabilir |
 | Hafıza | `database/` uygulamanın özel klasöründedir; güncellemede korunur |
 | Güvenlik | Yerel sunucu her kurulumda rastgele şifre kullanır, diğer uygulamalar erişemez |
 | Ses | 🎤 düğmesi Android'in konuşma tanıma ekranını açar (Türkçe) |

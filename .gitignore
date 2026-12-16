@@ -9,5 +9,7 @@ database/sensors.jsonl
 .pytest_cache/
 .coverage
 database/eval/history.jsonl
+database/guvenlik/
 *.apk
 *.zip
+*.egg-info/

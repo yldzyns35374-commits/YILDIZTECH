@@ -1,5 +1,22 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Faz 1: APK'da eşleştirme ekranı (Android sürüm 4)
+- Yeni `/cihazlar` sayfası (yalnızca sahip parolasıyla): yetki seçerek eşleştirme kodu üret (geri sayımlı), eşleşmiş cihazları gör ve tek dokunuşla iptal et, son güvenlik olaylarını izle. Riskli yetki (`arac_riskli`, `yonetim`) vermeden önce onay ister; TOTP kuruluysa `yonetim` için kod ister
+- APK menüsüne "Cihazlar ve eşleştirme"; sohbet başlığına 🔐 bağlantısı (yalnızca sahip görünümünde)
+- Düzeltme (APK): WebView'de `WebChromeClient` yoktu; `alert()`/`confirm()` pencereleri hiç açılmıyor, `confirm()` sessizce "hayır" dönüyordu
+- Cihaz adları sayfaya yalnızca kaçışlı yazılır (XSS testi eklendi); 4 yeni test (315 geçer)
+
+## Yayınlanmamış — Faz 1: Güvenlik
+- Yeni: cihaz eşleştirme. Sahip `boru-guvenlik eslestir` ile 6 haneli, 5 dakikalık, tek kullanımlık bir kod üretir; yeni cihaz `/c` sayfasında kodu girip kendine özel bir token alır. 5 hatalı denemede kod geçersiz olur; IP başına 10 dakikada en fazla 5 eşleştirme denemesi
+- Token'lar (`boru_…`) veritabanında yalnızca SHA-256 özeti olarak saklanır; iptal edilen cihaz bir sonraki istekte düşer (`boru-guvenlik iptal ID`)
+- Yetki kapsamları: `sohbet`, `hafiza_yaz`, `arac`, `arac_riskli`, `yonetim`. Varsayılan cihaz yalnızca `sohbet` + `hafiza_yaz` alır. `hafiza_yaz` yetkisi olmayan cihaz `öğret`, `unut`, `düzelt`, `kaydet`, geri bildirim gibi kalıcı değişiklik yapan komutları kullanamaz (403)
+- TOTP (RFC 6238, iki adımlı doğrulama; harici bağımlılık yok, tekrar saldırısına karşı korumalı): kuruluysa `yonetim` yetkisi vermek ve DUR bayrağını kaldırmak kod ister (`boru-guvenlik totp-kur`)
+- Denetim kaydı: eşleştirme, iptal, reddedilen yetki ve TOTP olayları silinemez/değiştirilemez bir tabloya yazılır (SQLite tetikleyicileri); `boru-guvenlik denetim`
+- Anayasa (`server/ai/anayasa.py`): değişmez kurallar, BÖRÜ'nün kendi kendine değiştiremeyeceği korunan yollar ve acil durdurma bayrağı (`boru-guvenlik dur` / `devam`)
+- Web API: `POST /v1/eslestir`, `GET /v1/ben`, `GET /v1/cihazlar`, `DELETE /v1/cihazlar/ID`, `POST /v1/eslestirme-kodu`. Parola ile giriş (sahip, APK) aynen çalışır ve tüm yetkilere sahiptir
+- Güvenlik veritabanı `database/guvenlik/guvenlik.db` (izinler 0600, git dışı)
+- 47 yeni test (264 → 311 geçer + 1 xfail), kapsam %94,2
+
 ## Yayınlanmamış — Android uygulaması
 - `android/`: BÖRÜ'yü Termux olmadan çalıştıran APK (Chaquopy + WebView). Sunucu yalnızca telefonda `127.0.0.1` üzerinde, cihaza özgü rastgele şifreyle açılır; hafıza güncellemelerde korunur
 - Menüden Groq anahtarı girme; 🎤 düğmesi Android konuşma tanımaya bağlandı
