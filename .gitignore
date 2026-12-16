@@ -12,3 +12,4 @@ database/eval/history.jsonl
 database/guvenlik/
 *.apk
 *.zip
+*.egg-info/
