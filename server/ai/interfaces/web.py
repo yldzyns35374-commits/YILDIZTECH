@@ -327,6 +327,63 @@ def eslestirme_kodu():
     )
 
 
+# --- OLS-5: kendini geliştirme API'si (yalnızca yönetim yetkisi) ---
+def _oneri_ozeti(o: dict) -> dict:
+    return {k: o[k] for k in ("id", "ts", "durum", "sinif", "tur", "dosya", "aciklama", "nedenler")}
+
+
+@app.route("/v1/gelisim", methods=["GET"])
+@kapsam_gerekli(kapsam.YONETIM)
+def gelisim_listesi():
+    g = brain.gelisim
+    return jsonify(
+        {
+            "mod": g.mod,
+            "oneriler": [_oneri_ozeti(o) for o in g.depo.oneriler(50)],
+            "hatalar": [
+                {k: h[k] for k in ("parmak_izi", "tur", "mesaj", "sayi", "son")}
+                for h in g.depo.hatalar(20)
+            ],
+        }
+    )
+
+
+@app.route("/v1/gelisim/<int:oneri_id>", methods=["GET"])
+@kapsam_gerekli(kapsam.YONETIM)
+def gelisim_oneri(oneri_id):
+    o = brain.gelisim.depo.oneri(oneri_id)
+    if o is None:
+        return jsonify({"hata": "Böyle bir öneri yok."}), 404
+    return jsonify({**_oneri_ozeti(o), "fark": o["fark"], "deneme": o["deneme"],
+                    "yedek": o["yedek"], "rapor": brain.gelisim.rapor(oneri_id, fark=False)})  # fmt: skip
+
+
+@app.route("/v1/gelisim/onar", methods=["POST"])
+@kapsam_gerekli(kapsam.YONETIM)
+def gelisim_onar():
+    with brain_lock:
+        cevap = brain._onarimi_baslat()
+    return jsonify({"mesaj": cevap.text}), 202
+
+
+@app.route("/v1/gelisim/<int:oneri_id>/<islem>", methods=["POST"])
+@kapsam_gerekli(kapsam.YONETIM)
+def gelisim_islem(oneri_id, islem):
+    k, data, g = kimlik(), _json(), brain.gelisim
+    onaylayan = "sahip" if k.sahip else f"cihaz#{k.cihaz_id}"
+    with brain_lock:
+        if islem == "onayla":
+            mesaj = g.onayla(oneri_id, str(data.get("totp") or "") or None, onaylayan)
+        elif islem == "reddet":
+            mesaj = g.reddet(oneri_id)
+        elif islem == "geri-al":
+            mesaj = g.geri_al(oneri_id, zorla=bool(data.get("zorla")))
+        else:
+            return jsonify({"hata": "Geçersiz işlem."}), 404
+    o = g.depo.oneri(oneri_id)
+    return jsonify({"mesaj": mesaj, "durum": o["durum"] if o else None})
+
+
 @app.route("/health")
 @auth.login_required(optional=True)
 def health():

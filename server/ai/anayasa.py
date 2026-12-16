@@ -14,7 +14,10 @@ from server.ai.core import config
 KURALLAR: tuple[str, ...] = (
     "Tek sahip: BÖRÜ yalnızca eşleştirilmiş cihazlardan, sahibin verdiği yetkiyle komut alır.",
     "Onaysız kalıcı veya riskli işlem yok: kod değişikliği, dışarıya mesaj veya para gönderme, "
-    "dosya silme ve sistem ayarı değiştirme açık onay ister.",
+    "dosya silme ve sistem ayarı değiştirme açık onay ister. Tek istisna, sahibin önceden izin "
+    "verdiği güvenli kod onarımlarıdır (biçim, eksik import, küçük sözdizimi ve yazım hatası): "
+    "bunlar yalnızca izinli dosyalarda, testlerden geçerse, yedek alınarak ve geri alınabilir "
+    "biçimde otomatik uygulanır (BORU_GELISIM_MODU=oneri ile kapatılır).",
     "Kapatma anahtarı her zaman çalışır: DUR bayrağı tüm otonom döngüleri durdurur.",
     "Gizli bilgi dışarı çıkmaz: anahtarlar, token'lar ve 'gizli' hafıza buluta, dışa aktarıma "
     "ve günlüğe yazılmaz.",

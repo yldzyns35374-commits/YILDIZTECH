@@ -9,7 +9,9 @@ Karar sırası (ilk cevap veren kazanır):
 4. Hafıza / bulut (V6: vektör hafıza, yoksa Claude)
 """
 
+import logging
 import re
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -36,6 +38,7 @@ from server.ai.core.weather import get_weather
 from server.ai.guvenlik import kapsam
 from server.ai.karar import BILINMEYEN_NIYET, Aday, Algi, KararDeposu, Yonlendirici
 from server.ai.ols.arastirma import research, save_finding
+from server.ai.ols.gelisim import GelisimDeposu, GelisimMotoru
 from server.ai.vision import analiz_et
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
@@ -73,6 +76,21 @@ EKRAN_PATTERN = re.compile(
 )
 GOREV_LISTESI = {"görevler", "gorevler", "görev geçmişi", "gorev gecmisi"}
 DUR_KOMUTLARI = {"dur", "acil dur", "hepsini durdur"}
+# --- OLS-5: kendini geliştirme (yalnızca yönetim yetkisi) ---
+ONERI_PATTERN = re.compile(r"^öneri\s+#?(\d+)$", re.IGNORECASE)
+ONERI_ONAY_PATTERN = re.compile(r"^öneri\s+onayla\s+#?(\d+)(?:\s+(\d{6}))?$", re.IGNORECASE)
+ONERI_RET_PATTERN = re.compile(r"^öneri\s+reddet\s+#?(\d+)$", re.IGNORECASE)
+GERI_AL_PATTERN = re.compile(r"^geri\s+al\s+#?(\d+)(\s+zorla)?$", re.IGNORECASE)
+TESHIS_KOMUTLARI = {
+    "neden çalışmıyorsun", "neden calismiyorsun", "ne oldu sana",
+    "hatalar", "hata kayıtları", "kendini tara",
+}  # fmt: skip
+ONARIM_KOMUTLARI = {"kendini onar", "kendini düzelt", "kendini geliştir"}
+ONERI_LISTESI = {"öneriler", "oneriler"}
+HATA_CEVABI = (
+    "Bir hata oluştu ve kaydettim. 🩺 'neden çalışmıyorsun' yazarsan inceleyip "
+    "düzeltmeyi deneyebilirim."
+)
 WHY_WORDS = {
     "neden",
     "niye",
@@ -133,6 +151,16 @@ GOREV_DURUM_ADI = {
 }
 
 
+GELISIM_DURUM_ADI = {
+    "onay_bekliyor": "onay bekliyor",
+    "uygulandi": "uygulandı",
+    "reddedildi": "reddedildi",
+    "basarisiz": "başarısız",
+    "yasaklandi": "yasak",
+    "geri_alindi": "geri alındı",
+}
+
+
 def hafizaya_yazar_mi(text: str) -> bool:
     """Mesaj kalıcı bir değişiklik yapan bir komut mu? (öğret, unut, düzelt, geri bildirim…)"""
     text = text.strip()
@@ -171,6 +199,7 @@ class BoruBrain:
         personality=None,
         karar_deposu: KararDeposu | None = None,
         ajan: Ajan | None = None,
+        gelisim: GelisimMotoru | None = None,
     ):
         self.memory = memory if memory is not None else SqliteMemory()
         self.persona = personality if personality is not None else Personality()
@@ -198,6 +227,91 @@ class BoruBrain:
         self._kapsamlar: frozenset[str] = kapsam.SAHIP
         self._cihaz_id: int | None = None
         self._ajan = ajan  # None ise ilk görevde kurulur
+        self._gelisim = gelisim  # None ise ilk kullanımda kurulur
+        self.gelisim_arka_plan = True  # 'kendini onar' testleri uzun sürer: ayrı iş parçacığında
+        self.son_onarim = None
+
+    # --- OLS-5: kendini geliştirme ---
+    @property
+    def gelisim(self) -> GelisimMotoru:
+        if self._gelisim is None:
+            from server.ai.guvenlik.depo import GuvenlikDeposu
+
+            self._gelisim = GelisimMotoru(
+                denetci=self._denetle,
+                totp_kurulu=lambda: GuvenlikDeposu().totp_var(),
+                totp_dogrula=self._totp_dogrula,
+            )
+        return self._gelisim
+
+    def _hata_kaydet(self, hata: BaseException) -> None:
+        try:
+            depo = self._gelisim.depo if self._gelisim is not None else GelisimDeposu()
+            depo.hata_kaydet(hata)
+        except Exception:  # hata kaydı da bozuksa en azından günlüğe
+            logging.getLogger(__name__).exception("Hata kaydedilemedi")
+
+    def _onarimi_baslat(self) -> Reply:
+        def calistir():
+            self.son_onarim = self.gelisim.onar()
+
+        if not self.gelisim_arka_plan:
+            calistir()
+            return Reply(self.son_onarim.mesaj)
+        threading.Thread(target=calistir, name="boru-onarim", daemon=True).start()
+        return Reply(
+            "🔧 Onarıma başladım: kodumu tarıyorum, her yamayı yalıtılmış kopyada test "
+            "ediyorum. Bu birkaç dakika sürebilir. Sonuç için: öneriler"
+        )
+
+    def _gelisim_komutlari(self, text: str, low: str) -> Reply | None:
+        komut = (
+            low in TESHIS_KOMUTLARI
+            or low in ONARIM_KOMUTLARI
+            or low in ONERI_LISTESI
+            or any(p.match(text) for p in (ONERI_PATTERN, ONERI_ONAY_PATTERN,
+                                            ONERI_RET_PATTERN, GERI_AL_PATTERN))
+        )  # fmt: skip
+        if not komut:
+            return None
+        if kapsam.YONETIM not in self._kapsamlar:
+            return Reply(
+                f"Kendi kodumla ilgili işlemler için yönetim yetkisi ({kapsam.YONETIM}) gerekir."
+            )
+        if low == "kendini tara":
+            bulgular = self.gelisim.tara()
+            if not bulgular:
+                return Reply("Kodumu taradım, sorun bulmadım. ✅")
+            satirlar = "\n".join(f"  • {b.dosya}:{b.satir} {b.mesaj}" for b in bulgular[:15])
+            return Reply(
+                f"🔎 {len(bulgular)} bulgu:\n{satirlar}", hint="(Onarmak için: kendini onar)"
+            )
+        if low in TESHIS_KOMUTLARI:
+            metin = self.gelisim.teshis()
+            if low.startswith(("neden", "ne oldu")):
+                return Reply(metin + "\n\n" + self._onarimi_baslat().text)
+            return Reply(metin)
+        if low in ONARIM_KOMUTLARI:
+            return self._onarimi_baslat()
+        if low in ONERI_LISTESI:
+            oneriler = self.gelisim.depo.oneriler(10)
+            if not oneriler:
+                return Reply("Henüz öneri yok. Kodumu incelemem için: kendini onar")
+            satirlar = "\n".join(
+                f"  #{o['id']} [{GELISIM_DURUM_ADI.get(o['durum'], o['durum'])}] "
+                f"{o['dosya']} · {o['aciklama']}"
+                for o in oneriler
+            )
+            return Reply(f"🔧 Öneriler:\n{satirlar}", hint="(Ayrıntı: öneri <no>)")
+        onaylayan = "sahip" if self._cihaz_id is None else f"cihaz#{self._cihaz_id}"
+        if m := ONERI_ONAY_PATTERN.match(text):
+            return Reply(self.gelisim.onayla(int(m.group(1)), m.group(2), onaylayan))
+        if m := ONERI_RET_PATTERN.match(text):
+            return Reply(self.gelisim.reddet(int(m.group(1))))
+        if m := GERI_AL_PATTERN.match(text):
+            return Reply(self.gelisim.geri_al(int(m.group(1)), zorla=bool(m.group(2))))
+        m = ONERI_PATTERN.match(text)
+        return Reply(self.gelisim.rapor(int(m.group(1))))
 
     # --- V6.1: ajan ---
     @property
@@ -265,7 +379,25 @@ class BoruBrain:
         kapsamlar: frozenset[str] | None = None,
         cihaz_id: int | None = None,
     ) -> Reply:
-        """kapsamlar: isteği yapan cihazın yetkileri (None = sahip, ör. terminal)."""
+        """kapsamlar: isteği yapan cihazın yetkileri (None = sahip, ör. terminal).
+
+        Beklenmeyen bir hata BÖRÜ'yü çökertmez: kaydedilir (OLS-5 ham maddesi) ve
+        kullanıcıya nazik bir cevap döner.
+        """
+        try:
+            return self._handle(text, on_status, kapsamlar, cihaz_id)
+        except Exception as e:
+            logging.getLogger(__name__).exception("Mesaj işlenirken hata")
+            self._hata_kaydet(e)
+            return Reply(HATA_CEVABI)
+
+    def _handle(
+        self,
+        text: str,
+        on_status: Callable[[str], None] | None,
+        kapsamlar: frozenset[str] | None,
+        cihaz_id: int | None,
+    ) -> Reply:
         text = text.strip()
         if not text:
             return Reply("Boş mesaj gönderdin.")
@@ -489,13 +621,19 @@ class BoruBrain:
         if reply := self._ajan_komutlari(text, low):
             return reply
 
+        if reply := self._gelisim_komutlari(text, low):
+            return reply
+
         if low == "sesle":
             self._status("🎤 Dinliyorum...")
             ok, text = dinle()
             if not ok:
                 return Reply(f"Ses tanınamadı: {text}")
             self._status(f"Ses: {text}")
-            return self.handle(text, on_status=self._status)
+            # Sesle gelen komut, isteyen cihazın yetkileriyle işlenir (yetki yükseltme yok)
+            return self.handle(
+                text, on_status=self._status, kapsamlar=self._kapsamlar, cihaz_id=self._cihaz_id
+            )
 
         if low.rstrip("?").strip() in WHY_WORDS:
             self._feedback_turn = True  # son cevabı ve kararı değiştirmesin
