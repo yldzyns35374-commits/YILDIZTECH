@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## 0.10.0 — OLS-4: Otomatik değerlendirme
+- `boru-eval` (veya `python -m server.ai.ols.degerlendirme`) ve sohbette `değerlendir`: 31 testlik altın soru seti (`database/eval/golden.json`) yalıtılmış bir BÖRÜ ile çalışır (geçici hafıza, bulut/ağ kapalı)
+- Rapor: doğruluk, kategori kırılımı, ortalama/p95 gecikme; bilinen sorunlar doğruluğu etkilemez ama raporda görünür (çözülürse bildirilir)
+- Geçmiş (`database/eval/history.jsonl`) ve gerileme tespiti: önceki çalıştırmada geçen test şimdi kalıyorsa uyarı + çıkış kodu 1; gecikme 2 katına çıkarsa uyarı; `--min-dogruluk` eşiği
+- `--geri-bildirimden-ekle`: 👍 almış hafıza cevaplarını yeni regresyon testine çevirir
+- pytest içinde gerçek altın setin hatasız geçmesi şart (gerilemeye karşı koruma); 179 → 192 test (191 geçer + 1 xfail)
+- `pyproject.toml` sürümü 0.5.0'dan güncel sürüme getirildi
+
 ## 0.9.0 — OLS-3: Geri bildirim
 - Komutlar: `👍` / `beğendim` (güven +0.10), `👎` / `beğenmedim` (güven −0.25), `yanlış: doğru cevap` (kaydı düzeltir veya bulut cevabını kullanıcı bilgisi olarak öğrenir)
 - Güven 0.3'ün altına inen kayıt "karantinaya" alınır: cevaplarda ve bulut bağlamında kullanılmaz (silinmez; düzeltilirse güven 1.0'a döner)

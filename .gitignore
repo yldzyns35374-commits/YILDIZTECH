@@ -8,3 +8,4 @@ database/sensors.jsonl
 .ruff_cache/
 .pytest_cache/
 .coverage
+database/eval/history.jsonl

@@ -47,7 +47,7 @@ YILDIZTECH/
 | **OLS-1** ✅ | Kalıcı hafıza | Tür/kaynak/güven/kullanım izi, `unut`, `hafıza ara/özeti/dışa aktar`, olay günlüğü, güvenli geçiş | Eski veri bozulmadan taşınır; 10 yeni test |
 | **OLS-2** ✅ | Araştırma ve bilgi toplama | `araştır: konu` → Vikipedi'den kaynaklı özet; `onayla` ile hafızaya `kaynak=arastirma` (güven 0.6) | Kaynak URL'siz bilgi kaydedilmez; 17 test |
 | **OLS-3** ✅ | Deneyim ve geri bildirim | `👍/👎`, `yanlış: ...`; hangi cevabın hangi kayıttan geldiği izlenir; güven puanı güncellenir | Güven < 0.3 olan kayıt cevaplarda kullanılmaz; 14 test |
-| **OLS-4** | Otomatik test ve değerlendirme | `boru-eval`: altın soru seti, doğruluk/gecikme raporu, gerileme uyarısı | Her değişiklikte skor karşılaştırılır |
+| **OLS-4** ✅ | Otomatik test ve değerlendirme | `boru-eval` / `değerlendir`: altın soru seti, doğruluk/gecikme raporu, gerileme uyarısı | Her değişiklikte skor karşılaştırılır; 13 test |
 | **OLS-5** | Onaylı kendini geliştirme | BÖRÜ yama **önerir**; yedek + test + fark gösterir; yalnız onayla uygular | Test kırılırsa otomatik geri alınır |
 | **OLS-6** | 7/24 otonom çalışma | Termux servis, watchdog, hız sınırı, kapatma bayrağı | Çökünce yeniden kalkar; `dur` komutu her zaman çalışır |
 
@@ -84,3 +84,10 @@ Sinir ağı katmanı hafızadan önce çalıştığı için, hafızaya öğretil
 - Geri bildirim verisi ayrı klasör yerine hafıza veritabanındaki `feedback` tablosundadır (güven güncellemesiyle aynı işlemde yazılır, tutarsız kalmaz). `database/experience/` ileride dışa aktarım/analiz için ayrılmıştır.
 - Kurallardan ve sinir ağından gelen cevaplara 👍/👎 yalnızca kaydedilir; `yanlış:` onlar için reddedilir (niyet düzeltmesi için `düzelt:` komutu).
 - OLS-4 bu tabloyu altın soru setinin ham maddesi olarak kullanacak.
+
+## OLS-4 notları
+- **Yalıtım:** Değerlendirme gerçek hafızana, internete ve buluta dokunmaz; her test geçici hafızayla yeni bir beyin kullanır. Sonuç yalnızca kodun kalitesini ölçer.
+- **Altın set:** `database/eval/golden.json` — `memory` (her teste tohumlanan bilgi) ve `cases` (girdi, isteğe bağlı önceki mesajlar `turns`, beklenti: `equals` / `contains` / `regex` / `not_contains`, isteğe bağlı `known_issue`).
+- **Gerileme:** Önceki çalıştırmada geçen bir test şimdi başarısızsa hata kodu 1. Yeni eklenen testler gerileme sayılmaz.
+- **Bilinen sorun:** Doğruluğu etkilemez; çözülürse raporda "ÇÖZÜLMÜŞ olabilir" görünür. Şu an: `adın ne` (sinir ağı gölgelemesi).
+- **OLS-5 için kapı:** Kendini geliştirme önerisi ancak `boru-eval` gerilemesiz geçerse uygulanabilir.

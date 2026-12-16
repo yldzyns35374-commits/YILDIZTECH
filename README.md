@@ -84,6 +84,7 @@ Veriler (hafıza, model, profil) `boru-data` volume'unda kalıcıdır.
 ```bash
 pip install -e ".[dev]"
 ruff check server && black --check server
+boru-eval                        # BÖRÜ'yü altın soru setiyle ölç (gerileme uyarısı)
 pytest --cov                     # kapsam eşiği: %90
 python -m server.ai.training.train   # niyet modelini yeniden eğit
 ```

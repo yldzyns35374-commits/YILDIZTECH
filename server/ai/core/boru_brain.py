@@ -208,6 +208,9 @@ class BoruBrain:
         if reply := self._feedback(text):
             return reply
 
+        if low in ("değerlendir", "degerlendir"):
+            return self._evaluate()
+
         if m := RESEARCH_PATTERN.match(text):
             self._status("Araştırıyorum... 🔎")
             finding, err = research(m.group(1))
@@ -267,6 +270,29 @@ class BoruBrain:
             return Reply("Yeni bilgiyi hafızama kaydettim! 🧠")
 
         return None
+
+    # --- OLS-4: değerlendirme ---
+    def _evaluate(self) -> Reply:
+        # Geç içe aktarma: değerlendirme paketi BoruBrain'i kullanır (döngüyü önler)
+        from server.ai.ols.degerlendirme import (
+            detect_regression,
+            format_report,
+            load_golden,
+            load_history,
+            run_eval,
+            save_run,
+        )
+
+        self._status("Kendimi sınıyorum... 🧪")
+        try:
+            golden = load_golden()
+        except (OSError, ValueError, KeyError) as e:
+            return Reply(f"Altın soru setini okuyamadım: {e}")
+        report = run_eval(golden, classifier=self.classifier)
+        history = load_history()
+        regression = detect_regression(report, history[-1] if history else None)
+        save_run(report)
+        return Reply(format_report(report, regression))
 
     # --- OLS-3: geri bildirim ---
     def _feedback(self, text: str) -> Reply | None:
