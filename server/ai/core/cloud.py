@@ -1,14 +1,13 @@
-"""BÖRÜ V6 - Bulut zekâsı: Groq API istemcisi (OpenAI-compatible, saf Python)."""
+"""BÖRÜ V6 - Bulut zekâsı: sohbet geçmişinden mesaj kurar, dil modeline sorar.
 
-import json
-import os
+HTTP ayrıntıları `server/ai/dil/` altındadır (Groq bugün, yerel model ileride).
+"""
+
 import socket
-import urllib.error
-import urllib.request
+import urllib.request  # noqa: F401  (testler urlopen'ı buradan değiştirir)
 
-API_HOST = "api.groq.com"
-API_URL = f"https://{API_HOST}/openai/v1/chat/completions"
-DEFAULT_MODEL = "openai/gpt-oss-120b"
+from server.ai import dil
+from server.ai.dil.groq import API_HOST, API_URL, DEFAULT_MODEL, api_anahtari  # noqa: F401
 
 SYSTEM_PROMPT = (
     "Senin adın BÖRÜ'sün. YILDIZTECH projesinin Türkçe yapay zeka asistanısın. "
@@ -19,7 +18,7 @@ SYSTEM_PROMPT = (
 
 
 def get_api_key() -> str | None:
-    return os.environ.get("GROQ_API_KEY") or None
+    return api_anahtari()
 
 
 def is_online(timeout: float = 1.5) -> bool:
@@ -60,33 +59,5 @@ def ask_cloud(
             messages.append({"role": "system", "content": f"Hafızadaki bilgiler:\n{fact_text}"})
     messages.extend(build_messages(history))
 
-    payload = json.dumps(
-        {
-            "model": os.environ.get("BORU_CLOUD_MODEL") or DEFAULT_MODEL,
-            "messages": messages,
-            "max_tokens": 512,
-            "temperature": 0.7,
-        }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        API_URL,
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {key}",
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
-        },
-        method="POST",
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        content = data["choices"][0]["message"]["content"]
-        return content.strip(), ""
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="ignore")
-        return None, f"HTTP {e.code}: {err_body[:200]}"
-    except Exception as e:
-        return None, f"Hata: {e}"
+    cevap = dil.sec().tamamla(messages, zaman_asimi=timeout)
+    return cevap.metin, cevap.hata

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
-from server.ai.core import cihaz
+from server.ai.core import cihaz, config
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
 from server.ai.core.cloud import ask_cloud, get_api_key, is_online
@@ -31,6 +31,7 @@ from server.ai.core.ses import dinle
 from server.ai.core.translator import translate
 from server.ai.core.vector_memory import search as vector_search
 from server.ai.core.weather import get_weather
+from server.ai.karar import BILINMEYEN_NIYET, Aday, Algi, KararDeposu, Yonlendirici
 from server.ai.ols.arastirma import research, save_finding
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
@@ -59,6 +60,31 @@ NAME_SET_PATTERN = re.compile(
     r"^(?:benim\s+)?(?:adım|ismim)\s+(?!ne\b|nedir\b)(\w+)$", re.IGNORECASE
 )
 TONE_PATTERN = re.compile(r"^ton\s*:\s*(\w+)$", re.IGNORECASE)
+WHY_WORDS = {
+    "neden",
+    "niye",
+    "niçin",
+    "neden böyle dedin",
+    "bunu neden söyledin",
+    "neden öyle dedin",
+}
+DECISION_SUMMARY = {"karar özeti", "karar ozeti"}
+# Sinir ağının doğrudan cevaplayabildiği niyetler (router.respond + selam/kimlik/çıkış)
+NEURAL_INTENTS = {
+    "selam", "kimlik", "cikis", "yardim", "saat", "tarih", "hafiza_sayisi", "gecmis", "hava",
+}  # fmt: skip
+# Karar puanları (bkz. docs/HEDEF_MIMARI.md §4). Sinir ağı yalnızca güven >= 0.92 ile önerir;
+# yaklaşık hafıza eşleşmesi en fazla 0.90 alır, böylece eski "önce sinir ağı" sırası korunur.
+# Tam eşleşen hafıza kaydı ise sinir ağını geçer ("adın ne" gölgelenmesi böyle çözülür).
+KURAL_BONUSU = 0.1
+TAM_ESLESME_BONUSU = 0.05
+GUCLU_KAYIT = 0.9  # bu güvenin üstündeki tam eşleşme sinir ağını geçer
+BULUT_GUVENI = {"otomatik": 0.3, "bulut": 0.91}
+BULUT_MALIYETI = 0.1
+MOTOR_ADLARI = {
+    "kural": "kural", "hafiza": "hafıza", "sinir_agi": "sinir ağı", "bulut": "bulut",
+    "arac": "araç", "cihaz": "cihaz", "bilinmeyen": "bilinmeyen",
+}  # fmt: skip
 
 # Hafızayı, kişiliği veya modeli kalıcı olarak değiştiren komutlar (yetki: hafiza_yaz)
 _YAZAN_KALIPLAR = (
@@ -103,8 +129,23 @@ class Reply:
         return f"{self.text}\n\n{self.hint}" if self.hint else self.text
 
 
+@dataclass
+class _Motor:
+    """Bir beyin yöntemini karar çekirdeğinin Motor arayüzüne bağlar."""
+
+    ad: str
+    oner: Callable[[Algi], Aday | None]
+
+
 class BoruBrain:
-    def __init__(self, memory=None, classifier="auto", mode: str = "otomatik", personality=None):
+    def __init__(
+        self,
+        memory=None,
+        classifier="auto",
+        mode: str = "otomatik",
+        personality=None,
+        karar_deposu: KararDeposu | None = None,
+    ):
         self.memory = memory if memory is not None else SqliteMemory()
         self.persona = personality if personality is not None else Personality()
         self.classifier = IntentClassifier.load() if classifier == "auto" else classifier
@@ -118,6 +159,16 @@ class BoruBrain:
         self._feedback_turn = False
         self._status: Callable[[str], None] = lambda _msg: None
         self.arac = Arac()
+        # Karar izi ve öğrenilen başarı oranları hafıza veritabanında (yoksa bellekte) durur
+        self.karar_deposu = (
+            karar_deposu
+            if karar_deposu is not None
+            else KararDeposu(getattr(self.memory, "path", None))
+        )
+        self.yonlendirici = Yonlendirici(self.karar_deposu)
+        self.son_karar = None  # son cevabın kararı ('neden' gösterir)
+        self._son_secim: tuple[str, str] | None = None  # (motor, niyet): geri bildirim için
+        self._bulut_hatasi = ""
 
     def handle(self, text: str, on_status: Callable[[str], None] | None = None) -> Reply:
         text = text.strip()
@@ -128,24 +179,210 @@ class BoruBrain:
         self.history.append(("Sen", text))
         log_event("message", {"text": text})
 
-        reply = None
-        for step in (
-            self._commands,
-            self._rules,
-            self._arac,
-            self._cihaz,
-            self._neural,
-            self._hybrid,
-        ):
-            reply = step(text, text.lower())
-            if reply:
-                break
+        low = text.lower()
+        # Açık komutlar (öğret, unut, geri bildirim, neden…) puanlamadan önce, kesin çalışır
+        reply = self._commands(text, low)
+        if reply is not None:
+            if not self._feedback_turn:
+                self.son_karar, self._son_secim = None, None
+        elif config.karar_modu() == "eski":
+            reply = self._eski_sira(text, low)
+        else:
+            reply = self._karar(text, low)
         reply = reply or Reply(self.persona.unknown())
         if not reply.exit and not self._feedback_turn:
             self.last_turn = (text, reply.text, self._turn_key, self._turn_source)
         if not reply.exit:
             self.history.append(("BÖRÜ", reply.text))
         return reply
+
+    # --- Karar çekirdeği (Faz 2) ---
+    def _karar(self, text: str, low: str) -> Reply:
+        intent, conf = classify(self.classifier, text)
+        algi = Algi(text, low, normalize(text), intent, conf)
+        self._bulut_hatasi = ""
+        karar = self.yonlendirici.karar_ver(algi, self._motorlar())
+        self.son_karar = karar
+        secilen = karar.secilen.motor if karar.secilen else "bilinmeyen"
+        self._son_secim = (secilen, algi.niyet)
+        return karar.cevap
+
+    def _eski_sira(self, text: str, low: str) -> Reply | None:
+        """Faz 2 öncesi sabit sıra (BORU_KARAR=eski): ilk cevap veren kazanır."""
+        self.son_karar, self._son_secim = None, None
+        for step in (self._rules, self._arac, self._cihaz, self._neural, self._hybrid):
+            if reply := step(text, low):
+                return reply
+        return None
+
+    def _motorlar(self) -> list[_Motor]:
+        # Sıra yalnızca puan eşitliğinde önemlidir (eski sabit sıra)
+        return [
+            _Motor("kural", self._m_kural),
+            _Motor("arac", self._m_arac),
+            _Motor("cihaz", self._m_cihaz),
+            _Motor("sinir_agi", self._m_sinir_agi),
+            _Motor("hafiza", self._m_hafiza),
+            _Motor("bulut", self._m_bulut),
+            _Motor("bilinmeyen", self._m_bilinmeyen),
+        ]
+
+    def _m_kural(self, algi: Algi) -> Aday | None:
+        bulunan = self._kural_bul(algi.metin, algi.kucuk)
+        if bulunan is None:
+            return None
+        ad, calistir = bulunan
+        return Aday("kural", 1.0, calistir, bonus=KURAL_BONUSU, ogrenir=False, gerekce=ad)
+
+    def _m_arac(self, algi: Algi) -> Aday | None:
+        if not algi.niyet.startswith("arac_"):
+            return None
+        return Aday(
+            "arac",
+            algi.niyet_guveni,
+            lambda: Reply(self.arac.handle(algi.niyet, algi.metin)),
+            gerekce=algi.niyet,
+        )
+
+    def _m_cihaz(self, algi: Algi) -> Aday | None:
+        if not algi.niyet.startswith("cihaz_"):
+            return None
+        return Aday(
+            "cihaz",
+            algi.niyet_guveni,
+            lambda: self._cihaz_calistir(algi.niyet, algi.metin),
+            gerekce=algi.niyet,
+        )
+
+    def _m_sinir_agi(self, algi: Algi) -> Aday | None:
+        if algi.niyet not in NEURAL_INTENTS:
+            return None
+        return Aday(
+            "sinir_agi",
+            algi.niyet_guveni,
+            lambda: self._niyet_cevabi(algi.niyet, algi.metin),
+            gerekce=algi.niyet,
+        )
+
+    def _m_hafiza(self, algi: Algi) -> Aday | None:
+        reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
+        if not reliable:
+            return None
+        tam = next((q for q in reliable if normalize(q) == algi.normal), None)
+        if tam is not None:
+            guclu = tam in self.memory.all(min_confidence=GUCLU_KAYIT)
+            return Aday(
+                "hafiza",
+                1.0 if guclu else 0.8,
+                lambda: self._hafiza_cevabi(tam, reliable[tam]),
+                bonus=TAM_ESLESME_BONUSU if guclu else 0.0,
+                gerekce="tam eşleşme",
+                kayit=tam,
+            )
+        results = vector_search(algi.metin, reliable, top_k=1, threshold=0.3)
+        if not results:
+            return None
+        skor, soru, cevap = results[0]
+        return Aday(
+            "hafiza",
+            0.5 + 0.4 * skor,
+            lambda: self._hafiza_cevabi(soru, cevap),
+            gerekce=f"benzerlik {skor:.2f}",
+            kayit=soru,
+        )
+
+    def _hafiza_cevabi(self, soru: str, cevap: str) -> Reply:
+        self.memory.touch(soru)
+        self._turn_key, self._turn_source = soru, "hafiza"
+        return Reply(cevap)
+
+    def _m_bulut(self, algi: Algi) -> Aday | None:
+        if self.mode not in BULUT_GUVENI or get_api_key() is None:
+            return None
+        return Aday(
+            "bulut",
+            BULUT_GUVENI[self.mode],
+            self._bulut_cevabi,
+            maliyet=BULUT_MALIYETI,
+            gerekce=f"mod: {self.mode}",
+        )
+
+    def _bulut_cevabi(self) -> Reply | None:
+        if not is_online():
+            return None
+        self._status("Buluttan düşünüyorum... ☁️")
+        reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
+        cevap, err = ask_cloud(self.history, reliable, system=self.persona.system_prompt())
+        if not cevap:
+            self._bulut_hatasi = err or ""
+            return None
+        self.last_cloud = (self.history[-1][1], cevap)
+        self._turn_source = "bulut"
+        return Reply(cevap, hint="(Hafızama almamı istersen: kaydet)")
+
+    def _m_bilinmeyen(self, algi: Algi) -> Aday:
+        # Her zaman en sonda: başka hiçbir aday cevap veremezse
+        return Aday("bilinmeyen", 0.0, self._bilinmeyen_cevabi, bonus=-1.0, ogrenir=False)
+
+    def _bilinmeyen_cevabi(self) -> Reply:
+        if self._bulut_hatasi:
+            return Reply(f"Buluta ulaşamadım ({self._bulut_hatasi}). {self.persona.unknown()}")
+        return Reply(self.persona.unknown())
+
+    def _neden(self) -> Reply:
+        """Son cevabın karar izi: hangi motor, neden, diğer adaylar."""
+        k = self.son_karar
+        if k is None and config.karar_modu() == "eski":
+            return Reply("Eski karar modu açık (BORU_KARAR=eski): karar izi tutulmuyor.")
+        if k is None:
+            return Reply(
+                "Son cevabım bir komuttu ya da henüz cevap vermedim; karşılaştırılacak aday yok."
+            )
+        sec = k.secilen
+        ayrinti = []
+        if sec.kayit:
+            ayrinti.append(f"kayıt: '{sec.kayit}'")
+        if sec.gerekce:
+            ayrinti.append(sec.gerekce)
+        if sec.motor == "bilinmeyen":
+            ayrinti.append("hiçbir motor yeterince emin değildi")
+        else:
+            ayrinti.append(f"güven {sec.guven:.2f}")
+        ad = MOTOR_ADLARI.get(sec.motor, sec.motor)
+        satirlar = [f"Son cevap: {ad}" + (f" ({', '.join(ayrinti)})" if ayrinti else "")]
+        if k.algi.niyet != BILINMEYEN_NIYET:
+            satirlar.append(f"Niyet: {k.algi.niyet} (%{round(k.algi.niyet_guveni * 100)})")
+        adaylar = []
+        for p in k.siralama:
+            if p.aday.motor == "bilinmeyen":
+                continue
+            etiket = MOTOR_ADLARI.get(p.aday.motor, p.aday.motor)
+            if p.aday.motor in ("sinir_agi", "arac", "cihaz", "kural") and p.aday.gerekce:
+                etiket += f"[{p.aday.gerekce}]"
+            etiket += f" {p.puan:.2f}"
+            if p.aday.motor in k.basarisiz:
+                etiket += " (cevap veremedi)"
+            elif p.aday is not sec:
+                etiket += " (çalıştırılmadı)"
+            adaylar.append(etiket)
+        satirlar.append("Adaylar: " + (" · ".join(adaylar) if adaylar else "yok"))
+        return Reply("\n".join(satirlar))
+
+    def _karar_ozeti(self) -> Reply:
+        rows = self.karar_deposu.ozet()
+        if not rows:
+            return Reply("Henüz geri bildirim yok; bütün motorlar eşit başlıyor (%67).")
+        satirlar = [
+            f"  • {MOTOR_ADLARI.get(r['motor'], r['motor'])} / {r['niyet']}: "
+            f"%{round(r['oran'] * 100)} (👍 {r['basari']:.0f} · 👎 {r['basarisiz']:.0f})"
+            for r in rows[:15]
+        ]
+        return Reply("🧭 Öğrenilen başarı oranları:\n" + "\n".join(satirlar))
+
+    def _ogren(self, basarili: bool) -> None:
+        """Son kararın motoruna geri bildirim: başarı oranı güncellenir."""
+        if self._son_secim and self._son_secim[0] not in ("kural", "bilinmeyen"):
+            self.karar_deposu.guncelle(*self._son_secim, basarili)
 
     # --- 1. Komutlar ---
     def _commands(self, text: str, low: str) -> Reply | None:
@@ -160,7 +397,16 @@ class BoruBrain:
             self._status(f"Ses: {text}")
             return self.handle(text, on_status=self._status)
 
+        if low.rstrip("?").strip() in WHY_WORDS:
+            self._feedback_turn = True  # son cevabı ve kararı değiştirmesin
+            return self._neden()
+
+        if low in DECISION_SUMMARY:
+            return self._karar_ozeti()
+
         if m := FIX_PATTERN.match(text):
+            if self._son_secim and self._son_secim[0] == "sinir_agi":
+                self._ogren(False)  # niyeti yanlış anlamıştı
             sonuc = add_example(m.group(1), m.group(2))
             return Reply(
                 {
@@ -338,6 +584,7 @@ class BoruBrain:
         question, answer, mem_key, source = self.last_turn
 
         if wrong:
+            self._ogren(False)
             fixed = wrong.group(1).strip()
             if mem_key:
                 self.memory.rate(mem_key, -1, question, answer)
@@ -354,6 +601,7 @@ class BoruBrain:
             )
 
         rating = 1 if key in POSITIVE else -1
+        self._ogren(rating > 0)
         if not mem_key:
             self.memory.log_feedback(question, answer, rating)
             if rating > 0:
@@ -374,24 +622,31 @@ class BoruBrain:
 
     # --- 2. Kurallar ---
     def _rules(self, text: str, low: str) -> Reply | None:
+        bulunan = self._kural_bul(text, low)
+        return bulunan[1]() if bulunan else None
+
+    def _kural_bul(self, text: str, low: str) -> tuple[str, Callable[[], Reply]] | None:
+        """Eşleşen kesin kural: (ad, çalıştır). Ağ kullananlar yalnızca çalıştırılınca bağlanır."""
         if low in ("merhaba", "selam"):
-            return Reply(self.persona.greet())
+            return "selam", lambda: Reply(self.persona.greet())
         if low in ("sen kimsin", "kimsin"):
-            return Reply(self.persona.identity())
+            return "kimlik", lambda: Reply(self.persona.identity())
         if low == "yardım":
-            return Reply(HELP_TEXT)
+            return "yardım", lambda: Reply(HELP_TEXT)
         if low == "hafıza sayısı":
-            return Reply(f"Hafızamda {len(self.memory.all())} adet bilgi var.")
+            return "hafıza sayısı", lambda: Reply(
+                f"Hafızamda {len(self.memory.all())} adet bilgi var."
+            )
         if low in ("ne konuştuk", "geçmiş"):
-            return Reply(respond("gecmis", text, 0, self.history)[0])
+            return "geçmiş", lambda: Reply(respond("gecmis", text, 0, self.history)[0])
         norm = normalize(text)
         if norm in TIME_PHRASES:
-            return Reply(respond("saat", text, 0, [])[0])
+            return "saat", lambda: Reply(respond("saat", text, 0, [])[0])
         if norm in DATE_PHRASES:
-            return Reply(respond("tarih", text, 0, [])[0])
+            return "tarih", lambda: Reply(respond("tarih", text, 0, [])[0])
 
         if (sonuc := calculate(text)) is not None:
-            return Reply(sonuc)
+            return "hesap", lambda: Reply(sonuc)
 
         if "çevir" in low or "ne demek" in low or "nasıl denir" in low:
             target = "tr" if "türkçe" in low or "ne demek" in low else "en"
@@ -402,13 +657,23 @@ class BoruBrain:
                 else text.split("çevir")[0].split("ne demek")[0].split("nasıl denir")[0].strip()
             )
             if not metin:
-                return Reply("Neyi çevirmemi istediğini anlayamadım. Örnek: 'hello ne demek?'")
-            self._status("Çeviriyorum... ⏳")
-            return Reply(translate(metin, target))
+                return "çeviri", lambda: Reply(
+                    "Neyi çevirmemi istediğini anlayamadım. Örnek: 'hello ne demek?'"
+                )
+
+            def cevir() -> Reply:
+                self._status("Çeviriyorum... ⏳")
+                return Reply(translate(metin, target))
+
+            return "çeviri", cevir
 
         if "hava" in low and ("nasıl" in low or "durumu" in low):
-            self._status("Hava durumunu kontrol ediyorum... ⏳")
-            return Reply(get_weather(extract_city(text, default="İstanbul")))
+
+            def hava() -> Reply:
+                self._status("Hava durumunu kontrol ediyorum... ⏳")
+                return Reply(get_weather(extract_city(text, default="İstanbul")))
+
+            return "hava", hava
 
         return None
 
@@ -424,6 +689,9 @@ class BoruBrain:
         intent, conf = classify(self.classifier, text)
         if conf < 0.92 or not intent.startswith("cihaz_"):
             return None
+        return self._cihaz_calistir(intent, text)
+
+    def _cihaz_calistir(self, intent: str, text: str) -> Reply | None:
         if intent == "cihaz_pil":
             return Reply(cihaz.pil_durumu())
         if intent == "cihaz_wifi":
@@ -447,6 +715,9 @@ class BoruBrain:
     # --- 3. Sinir ağı (V3) ---
     def _neural(self, text: str, low: str) -> Reply | None:
         intent, _conf = classify(self.classifier, text)
+        return self._niyet_cevabi(intent, text)
+
+    def _niyet_cevabi(self, intent: str, text: str) -> Reply | None:
         if intent == "selam":
             return Reply(self.persona.greet())
         if intent == "kimlik":

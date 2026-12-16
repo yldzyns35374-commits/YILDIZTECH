@@ -130,8 +130,7 @@
       "id": "hafiza-adin-ne",
       "category": "hafiza",
       "input": "adın ne",
-      "equals": "Ben BÖRÜ'yüm, Yunus'un asistanı",
-      "known_issue": "Sinir ağı 'adın ne' cümlesini kimlik niyetine alıyor; hafızadaki cevap gölgeleniyor (bkz. DURUM.md)"
+      "equals": "Ben BÖRÜ'yüm, Yunus'un asistanı"
     },
     {
       "id": "komut-ogret",
@@ -220,6 +219,33 @@
       "category": "geri-bildirim",
       "input": "👍",
       "contains": "Henüz"
+    },
+    {
+      "id": "karar-neden-hafiza",
+      "category": "karar",
+      "input": "neden",
+      "turns": [
+        "adın ne"
+      ],
+      "contains": "Son cevap: hafıza"
+    },
+    {
+      "id": "karar-neden-kural",
+      "category": "karar",
+      "input": "neden",
+      "turns": [
+        "5 + 3"
+      ],
+      "contains": "Son cevap: kural"
+    },
+    {
+      "id": "karar-neden-komuttan-sonra",
+      "category": "karar",
+      "input": "neden",
+      "turns": [
+        "öğret: renk ne = mavi"
+      ],
+      "contains": "komut"
     }
   ]
 }
