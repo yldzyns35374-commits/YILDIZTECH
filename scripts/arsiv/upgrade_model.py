@@ -7,7 +7,6 @@ Kullanım:
     python -m server.ai.training.upgrade_model
 """
 
-import json
 import shutil
 from pathlib import Path
 
@@ -270,7 +269,7 @@ def update_neural():
     shutil.copy(NEURAL_PATH, NEURAL_BACKUP)
     print(f"✅ Yedek alındı: {NEURAL_BACKUP}")
     NEURAL_PATH.write_text(NEW_NEURAL_CODE, encoding="utf-8")
-    print(f"✅ neural.py güncellendi (V4: 2 gizli katman desteği)")
+    print("✅ neural.py güncellendi (V4: 2 gizli katman desteği)")
     return True
 
 

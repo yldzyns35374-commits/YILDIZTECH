@@ -4,12 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "yildiztech-ai"
-version = "0.5.0"
+version = "0.10.0"
 description = "BÖRÜ AI: Türkçe konuşan, öğrenen, yerel + bulut hibrit yapay zeka asistanı"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "flask>=3.0.0",
+    "flask-httpauth>=4.8",
     "python-dotenv>=1.0.0",
 ]
 
@@ -26,6 +27,7 @@ dev = [
 boru = "server.ai.boru.cli:run"
 boru-web = "server.ai.interfaces.web:main"
 boru-train = "server.ai.training.train:main"
+boru-eval = "server.ai.ols.degerlendirme.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["server*"]

@@ -1,0 +1,225 @@
+{
+  "memory": {
+    "başkent neresi": "Ankara",
+    "kurucu kim": "Yunus",
+    "tarih dersi ne zaman": "Salı",
+    "adın ne": "Ben BÖRÜ'yüm, Yunus'un asistanı"
+  },
+  "cases": [
+    {
+      "id": "matematik-toplama",
+      "category": "kural",
+      "input": "5 + 3",
+      "equals": "5 + 3 = 8"
+    },
+    {
+      "id": "matematik-bolme",
+      "category": "kural",
+      "input": "10 / 4",
+      "equals": "10 / 4 = 2.5"
+    },
+    {
+      "id": "matematik-carpma",
+      "category": "kural",
+      "input": "7 x 6",
+      "equals": "7 * 6 = 42"
+    },
+    {
+      "id": "matematik-sifira-bolme",
+      "category": "kural",
+      "input": "4 / 0",
+      "contains": "Sıfıra bölünemez"
+    },
+    {
+      "id": "tarih-metni-matematik-degil",
+      "category": "kural",
+      "input": "tarih 2026-12-13",
+      "not_contains": "="
+    },
+    {
+      "id": "saat",
+      "category": "kural",
+      "input": "saat kaç",
+      "regex": "Şu an saat \\d\\d:\\d\\d"
+    },
+    {
+      "id": "saat-buyuk-harf",
+      "category": "kural",
+      "input": "SAAT KAÇ?",
+      "regex": "Şu an saat \\d\\d:\\d\\d"
+    },
+    {
+      "id": "tarih-turkce",
+      "category": "kural",
+      "input": "bugün günlerden ne",
+      "regex": "Bugün \\d+ (Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık) \\d{4}, "
+    },
+    {
+      "id": "tarih-ne",
+      "category": "kural",
+      "input": "tarih ne",
+      "regex": "Bugün \\d+ (Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık) \\d{4}"
+    },
+    {
+      "id": "yardim",
+      "category": "kural",
+      "input": "yardım",
+      "contains": "Komutlar"
+    },
+    {
+      "id": "hafiza-sayisi",
+      "category": "kural",
+      "input": "hafıza sayısı",
+      "contains": "adet bilgi"
+    },
+    {
+      "id": "bos-mesaj",
+      "category": "dayaniklilik",
+      "input": "   ",
+      "contains": "Boş mesaj"
+    },
+    {
+      "id": "selam",
+      "category": "niyet",
+      "input": "merhaba",
+      "contains": "BÖRÜ"
+    },
+    {
+      "id": "selam-2",
+      "category": "niyet",
+      "input": "selam",
+      "contains": "BÖRÜ"
+    },
+    {
+      "id": "kimlik",
+      "category": "niyet",
+      "input": "sen kimsin",
+      "contains": "BÖRÜ"
+    },
+    {
+      "id": "cikis",
+      "category": "niyet",
+      "input": "çık",
+      "regex": "🐺"
+    },
+    {
+      "id": "hafiza-basit",
+      "category": "hafiza",
+      "input": "başkent neresi",
+      "equals": "Ankara"
+    },
+    {
+      "id": "hafiza-kurucu",
+      "category": "hafiza",
+      "input": "kurucu kim",
+      "equals": "Yunus"
+    },
+    {
+      "id": "hafiza-tarih-kelimesi",
+      "category": "hafiza",
+      "input": "tarih dersi ne zaman",
+      "equals": "Salı"
+    },
+    {
+      "id": "hafiza-bilinmeyen",
+      "category": "hafiza",
+      "input": "xqzw bilinmeyen sohbet cümlesi",
+      "contains": "bilmiyorum"
+    },
+    {
+      "id": "hafiza-adin-ne",
+      "category": "hafiza",
+      "input": "adın ne",
+      "equals": "Ben BÖRÜ'yüm, Yunus'un asistanı",
+      "known_issue": "Sinir ağı 'adın ne' cümlesini kimlik niyetine alıyor; hafızadaki cevap gölgeleniyor (bkz. DURUM.md)"
+    },
+    {
+      "id": "komut-ogret",
+      "category": "komut",
+      "input": "öğret: renk ne = mavi",
+      "contains": "kaydettim"
+    },
+    {
+      "id": "komut-ogret-sonrasi-hatirla",
+      "category": "komut",
+      "input": "renk ne",
+      "turns": [
+        "öğret: renk ne = mavi"
+      ],
+      "equals": "mavi"
+    },
+    {
+      "id": "komut-unut",
+      "category": "komut",
+      "input": "unut: başkent neresi",
+      "contains": "unuttum"
+    },
+    {
+      "id": "komut-unut-sonrasi",
+      "category": "komut",
+      "input": "başkent neresi",
+      "turns": [
+        "unut: başkent neresi"
+      ],
+      "not_contains": "Ankara"
+    },
+    {
+      "id": "komut-hafiza-ozeti",
+      "category": "komut",
+      "input": "hafıza özeti",
+      "contains": "Hafıza:"
+    },
+    {
+      "id": "komut-hafiza-ara",
+      "category": "komut",
+      "input": "hafıza ara: kurucu",
+      "contains": "kurucu kim"
+    },
+    {
+      "id": "gb-begendim",
+      "category": "geri-bildirim",
+      "input": "beğendim",
+      "turns": [
+        "başkent neresi"
+      ],
+      "contains": "arttı"
+    },
+    {
+      "id": "gb-karantina",
+      "category": "geri-bildirim",
+      "input": "👎",
+      "turns": [
+        "başkent neresi",
+        "👎",
+        "başkent neresi",
+        "👎",
+        "başkent neresi"
+      ],
+      "contains": "kullanmayacağım"
+    },
+    {
+      "id": "gb-duzeltme",
+      "category": "geri-bildirim",
+      "input": "yanlış: Ankara'dır",
+      "turns": [
+        "başkent neresi"
+      ],
+      "contains": "Düzelttim"
+    },
+    {
+      "id": "gb-kural-duzeltilemez",
+      "category": "geri-bildirim",
+      "input": "yanlış: 9",
+      "turns": [
+        "5 + 3"
+      ],
+      "contains": "kuraldan"
+    },
+    {
+      "id": "gb-cevap-yokken",
+      "category": "geri-bildirim",
+      "input": "👍",
+      "contains": "Henüz"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ en yakın cevapları döndürür. Kelime eşleşmesinden daha akıllı.
 import math
 from collections import Counter
 
-from server.ai.core.matcher import normalize, tokenize
+from server.ai.core.matcher import normalize
 
 
 def _tf(tokens: list[str]) -> dict[str, float]:

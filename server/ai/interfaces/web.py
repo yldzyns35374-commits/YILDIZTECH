@@ -1,4 +1,6 @@
+import logging
 import os
+import secrets
 import threading
 import time
 from collections import defaultdict, deque
@@ -16,15 +18,29 @@ auth = HTTPBasicAuth()
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
 
-# Kullanıcı adı ve şifre (.env'den okunur, yoksa varsayılan)
-BORU_USER = os.environ.get("BORU_USER", "yunus")
-BORU_PASS = os.environ.get("BORU_PASS", "boru2026")
+log = logging.getLogger(__name__)
 
-users = {BORU_USER: generate_password_hash(BORU_PASS)}
+# Kullanıcı adı ve parola .env'den okunur. Varsayılan parola YOK: herkesçe bilinen
+# bir parola, parolasız olmaktan farksızdır.
+BORU_USER = os.environ.get("BORU_USER", "yunus")
+MIN_PASSWORD_LENGTH = 8
+
+
+def build_users(user: str, password: str) -> dict[str, str]:
+    """Parola boşsa hiçbir kullanıcı tanımlanmaz: her giriş reddedilir."""
+    if not password:
+        return {}
+    return {user: generate_password_hash(password)}
+
+
+users = build_users(BORU_USER, os.environ.get("BORU_PASS", ""))
+if not users:
+    log.error("BORU_PASS tanımlı değil: web girişi kapalı. .env dosyasına BORU_PASS=... ekle.")
 
 memory = SqliteMemory()
 brain = BoruBrain(memory)
@@ -212,24 +228,36 @@ def index():
     return render_template_string(HTML)
 
 
+def _answer(text: str, status: int = 200):
+    """'reply' (arayüz) ve 'answer' (eski istemciler) birlikte döner."""
+    return jsonify({"reply": text, "answer": text}), status
+
+
 @app.route("/ask", methods=["POST"])
 @auth.login_required
 def ask():
     ip = request.remote_addr or "unknown"
     if rate_limited(ip):
-        return jsonify({"reply": "Çok fazla mesaj gönderdin. Biraz bekle."}), 429
-    data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
+        return _answer("Çok fazla mesaj gönderdin. Biraz bekle.", 429)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _answer("Geçersiz istek: JSON gövde bekleniyor.", 400)
+    text = str(data.get("text") or data.get("q") or "").strip()
     if not text:
-        return jsonify({"reply": "Boş mesaj gönderdin."})
+        return _answer("Boş mesaj gönderdin.", 400)
+    if len(text) > config.max_message_length():
+        return _answer("Mesajın çok uzun, biraz kısalt.", 413)
     with brain_lock:
         reply = brain.handle(text)
-    return jsonify({"reply": reply.full})
+    return _answer(reply.full)
 
 
 @app.route("/health")
-@auth.login_required
+@auth.login_required(optional=True)
 def health():
+    """Sağlık kontrolü (Docker) parolasız çalışır; ayrıntı yalnızca girişle görünür."""
+    if auth.current_user() is None:
+        return jsonify({"status": "ok"})
     return jsonify({"status": "ok", "memory": len(memory.all())})
 
 
@@ -238,12 +266,28 @@ def static_files(filename):
     return send_from_directory(os.path.join(os.path.dirname(__file__), "static"), filename)
 
 
+def password_problem(password: str) -> str | None:
+    """Başlamayı engelleyen parola sorunu (yoksa None)."""
+    if not password:
+        return "BORU_PASS tanımlı değil."
+    return None
+
+
 def main() -> None:
     config.setup_logging()
     host, port = config.web_host(), config.web_port()
+    password = os.environ.get("BORU_PASS", "")
+    problem = password_problem(password)
+    if problem:
+        print(f"✗ {problem} Web arayüzü parolasız açılmaz.")
+        print("  .env dosyasına bir parola ekle, örneğin (rastgele üretildi):")
+        print(f"  BORU_PASS={secrets.token_urlsafe(18)}")
+        raise SystemExit(2)
     print("🐺 BÖRÜ AI Web Arayüzü")
     print(f"📍 http://{host}:{port}")
     print(f"🔐 Kullanıcı: {BORU_USER}")
+    if len(password) < MIN_PASSWORD_LENGTH:
+        print(f"⚠️  Parola kısa: en az {MIN_PASSWORD_LENGTH} karakter önerilir.")
     if host not in ("127.0.0.1", "localhost"):
         print("⚠️  Ağdan erişime açık: aynı ağdaki herkes BÖRÜ'yü kullanabilir.")
     print("Durdurmak için: Ctrl+C\n")

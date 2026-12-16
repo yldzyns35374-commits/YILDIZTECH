@@ -2,6 +2,11 @@
 
 import logging
 import os
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parents[3]
+# Projeyle gelen veri (hazır niyet modeli, altın set). Varsayılan veri klasörü de budur.
+BUNDLED_DATA_DIR = BASE_DIR / "database"
 
 
 def _int(name: str, default: int) -> int:
@@ -27,6 +32,20 @@ def max_message_length() -> int:
 def rate_limit_per_minute() -> int:
     """IP başına dakikada en fazla kaç mesaj (0 = sınırsız)."""
     return _int("BORU_RATE_LIMIT", 30)
+
+
+def data_dir() -> Path:
+    """Yazılabilir veri klasörü (hafıza, profil, model, günlükler).
+
+    BORU_DATA_DIR ile değiştirilir: testler geçici klasör, sunucu ve telefon kendi
+    klasörünü kullanır. Her çağrıda okunur, böylece içe aktarma sırası önemli değildir.
+    """
+    custom = os.environ.get("BORU_DATA_DIR")
+    return Path(custom).expanduser() if custom else BUNDLED_DATA_DIR
+
+
+def data_path(*parts: str) -> Path:
+    return data_dir().joinpath(*parts)
 
 
 def setup_logging() -> None:

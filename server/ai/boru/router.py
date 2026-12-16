@@ -11,7 +11,7 @@ CONFIDENCE_THRESHOLD = 0.92
 HELP_TEXT = (
     "Komutlar:\n - öğret: soru = cevap\n - hava durumu: [şehir] hava nasıl?\n"
     " - çeviri: 'hello' ne demek?\n - hafıza sayısı\n - saat kaç?\n - 5 + 3\n"
-    " - ne konuştuk?\n - düzelt: cümle = niyet\n - niyetler\n - yeniden eğit\n - mod: otomatik/yerel/bulut\n - benim adım ...\n - ton: samimi/resmi\n - kaydet (son bulut cevabı)\n - çık"
+    " - ne konuştuk?\n - araştır: konu (sonra onayla / reddet)\n - değerlendir (kendini sına)\n - 👍 / 👎 (beğendim / beğenmedim) / yanlış: doğru cevap\n - unut: soru\n - hafıza özeti / hafıza ara: kelime / hafıza dışa aktar\n - düzelt: cümle = niyet\n - niyetler\n - yeniden eğit\n - mod: otomatik/yerel/bulut\n - benim adım ...\n - ton: samimi/resmi\n - kaydet (son bulut cevabı)\n - çık"
 )
 
 _SKIP_WORDS = {
@@ -56,6 +56,13 @@ def classify(clf: IntentClassifier | None, text: str) -> tuple[str, float]:
     return intent, conf
 
 
+GUNLER = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+AYLAR = [
+    "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+    "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+]  # fmt: skip
+
+
 def respond(intent: str, text: str, memory_count: int, history: list) -> tuple[str, bool] | None:
     """(cevap, çıkılsın_mı) döndürür; niyet tanınmazsa None."""
     now = datetime.datetime.now()
@@ -68,7 +75,7 @@ def respond(intent: str, text: str, memory_count: int, history: list) -> tuple[s
     if intent == "saat":
         return f"Şu an saat {now.strftime('%H:%M')}.", False
     if intent == "tarih":
-        return f"Bugün {now.strftime('%d %B %Y, %A')}.", False
+        return f"Bugün {now.day} {AYLAR[now.month - 1]} {now.year}, {GUNLER[now.weekday()]}.", False
     if intent == "hafiza_sayisi":
         return f"Hafızamda {memory_count} adet bilgi var.", False
     if intent == "gecmis":

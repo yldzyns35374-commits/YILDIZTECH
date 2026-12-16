@@ -65,7 +65,7 @@ def test_system_prompt_reflects_character(p):
 
 @pytest.fixture
 def brain(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     return BoruBrain(
         SqliteMemory(tmp_path / "m.db"),
         classifier=IntentClassifier.load(),
@@ -95,7 +95,7 @@ def test_tone_command_changes_replies(brain):
 
 def test_cloud_gets_persona_prompt(brain, monkeypatch):
     seen = {}
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr(boru_brain, "is_online", lambda: True)
 
     def fake(h, f, system=None):

@@ -29,7 +29,7 @@ boru-web             # web arayüzü: http://127.0.0.1:8000
 Bulut zekâsı isteğe bağlıdır:
 
 ```bash
-cp .env.example .env     # ANTHROPIC_API_KEY=... satırını doldurun
+cp .env.example .env     # BORU_PASS=... (zorunlu) ve isteğe bağlı GROQ_API_KEY=...
 ```
 
 Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağıya bakın.
@@ -51,8 +51,10 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 
 | Değişken | Varsayılan | Açıklama |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | — | Boşsa bulut kapalı |
-| `BORU_CLOUD_MODEL` | `claude-haiku-5-5` | Bulut modeli |
+| `GROQ_API_KEY` | — | Boşsa bulut kapalı |
+| `BORU_CLOUD_MODEL` | `openai/gpt-oss-120b` | Bulut modeli |
+| `BORU_USER` / `BORU_PASS` | `yunus` / — | Web girişi. **`BORU_PASS` zorunlu**: yoksa `boru-web` açılmaz (en az 8 karakter önerilir) |
+| `BORU_DATA_DIR` | `database/` | Veri klasörü (hafıza, profil, model) |
 | `BORU_HOST` | `127.0.0.1` | Web adresi. `0.0.0.0` ağa açar |
 | `BORU_PORT` | `8000` | Web portu |
 | `BORU_MAX_MESSAGE` | `1000` | Mesaj uzunluk sınırı |
@@ -64,7 +66,7 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 ```bash
 curl -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"q":"saat kaç"}'
 # {"answer":"Şu an saat 21:52."}
-curl localhost:8000/health
+curl localhost:8000/health        # parolasız: yalnızca {"status":"ok"}
 ```
 
 `400` boş mesaj · `413` çok uzun · `429` hız sınırı.
@@ -83,11 +85,12 @@ Veriler (hafıza, model, profil) `boru-data` volume'unda kalıcıdır.
 ```bash
 pip install -e ".[dev]"
 ruff check server && black --check server
+boru-eval                        # BÖRÜ'yü altın soru setiyle ölç (gerileme uyarısı)
 pytest --cov                     # kapsam eşiği: %90
 python -m server.ai.training.train   # niyet modelini yeniden eğit
 ```
 
-Mimari ve tasarım kararları: [docs/MIMARI.md](docs/MIMARI.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)
+Hedef mimari (1.0 yol haritası): [docs/HEDEF_MIMARI.md](docs/HEDEF_MIMARI.md) · Mimari ve tasarım kararları: [docs/MIMARI.md](docs/MIMARI.md) · OLS planı: [docs/OLS_TASARIM.md](docs/OLS_TASARIM.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)
 
 ## Güvenlik ve gizlilik
 

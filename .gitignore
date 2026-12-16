@@ -4,3 +4,10 @@ __pycache__/
 *.bak
 *.bak_*
 database/sensors.jsonl
+.venv/
+.ruff_cache/
+.pytest_cache/
+.coverage
+database/eval/history.jsonl
+*.apk
+*.zip

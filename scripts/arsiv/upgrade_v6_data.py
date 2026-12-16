@@ -578,7 +578,8 @@ NEW_DATA = {
 
 
 def add_data():
-    d = json.load(open(INTENTS_PATH, encoding="utf-8"))
+    with open(INTENTS_PATH, encoding="utf-8") as f:
+        d = json.load(f)
     added_total = 0
     for label, examples in NEW_DATA.items():
         existing = set(d.get(label, []))
@@ -586,7 +587,8 @@ def add_data():
         d[label] = d.get(label, []) + added
         added_total += len(added)
         print(f"  {label:18} +{len(added):2} → {len(d[label]):3} örnek")
-    json.dump(d, open(INTENTS_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    with open(INTENTS_PATH, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
     print(f"\n✅ {added_total} yeni örnek eklendi. Toplam: {sum(len(v) for v in d.values())} örnek")
     return d
 

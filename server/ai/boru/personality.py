@@ -8,8 +8,7 @@ import json
 import random
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-PROFILE_PATH = BASE_DIR / "database" / "profile.json"
+from server.ai.core import config
 
 TONES = ("samimi", "resmi")
 
@@ -25,8 +24,8 @@ def tr_capitalize(word: str) -> str:
 
 
 class Personality:
-    def __init__(self, path: Path = PROFILE_PATH, rng: random.Random | None = None):
-        self.path = path
+    def __init__(self, path: Path | None = None, rng: random.Random | None = None):
+        self.path = Path(path) if path is not None else config.data_path("profile.json")
         self.rng = rng or random.Random()
         data = self._load()
         self.name: str | None = data.get("name")

@@ -1,5 +1,62 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Android uygulaması
+- `android/`: BÖRÜ'yü Termux olmadan çalıştıran APK (Chaquopy + WebView). Sunucu yalnızca telefonda `127.0.0.1` üzerinde, cihaza özgü rastgele şifreyle açılır; hafıza güncellemelerde korunur
+- Menüden Groq anahtarı girme; 🎤 düğmesi Android konuşma tanımaya bağlandı
+- Python kodunda değişiklik yok; ayrıntılar: android/README.md
+
+## Yayınlanmamış — Faz 0: Temel
+- Düzeltme: `flask-httpauth` bağımlılıklarda yoktu; temiz kurulumda `boru-web` açılmıyor, web testleri toplanamıyordu (`pyproject.toml`, `requirements.txt`)
+- Düzeltme: testler gerçek `database/` klasörünü değiştiriyordu (`memory.db` şema geçişi, `sensors.jsonl`). Veri yolları artık tanımlama anında değil çalışma anında çözülüyor
+- Yeni: `BORU_DATA_DIR` ile veri klasörü değiştirilebilir (varsayılan: `database/`). Testler geçici klasör kullanır; bir test gerçek veriye dokunursa çalıştırma hatayla biter (`tests/conftest.py`)
+- `yeniden eğit` ile eğitilen model veri klasörüne kaydedilir; yoksa projeyle gelen model yüklenir
+- Güvenlik: varsayılan web parolası (`boru2026`) kaldırıldı. `BORU_PASS` yoksa hiçbir giriş kabul edilmez ve `boru-web` başlamayı reddedip rastgele bir parola önerir
+- Düzeltme: Docker sağlık kontrolü parola isteyen `/health`'e parolasız istek attığı için konteyner hep "sağlıksız" görünüyordu. `/health` artık parolasız `{"status":"ok"}` döner; hafıza sayısı yalnızca girişle görünür
+- `.env.example`: yorumlar değerlerle aynı satırdan ayrıldı (Docker `env_file` yorumu değerin parçası sayabiliyordu)
+- Temizlik: kökteki elle çalıştırılan betikler (`test_v4.py`, `test_entities.py`, `test_vector.py`, `test_sensor.py`, `test_habit.py`) gerçek pytest testlerine çevrilip silindi (`tests/test_v6_moduller.py`). `test_sensor.py` ve `test_habit.py` gerçek `sensors.jsonl` dosyasına yazıyordu
+- Temizlik: tek seferlik veri betikleri (`fix_pendik.py`, `upgrade_*.py`) `scripts/arsiv/` altına taşındı; `upgrade_data.pY` (eski kopya) silindi
+- Test kapsamı %71,6 → %84,1 (arşivlenen betikler paketten çıktı; `habit`, `sensor_log`, `entities` testlendi)
+- Düzeltme: `sensor_daemon` Ctrl+C'yi bekleme (`time.sleep`) sırasında yakalamıyordu; döngü çoğu zaman temiz durmak yerine traceback ile çöküyordu
+- CI yeşil: `arac`, `cihaz`, `ses`, `sensor_daemon` testlendi (Termux komutları sahte cevaplarla); 6 dosya `black` ile biçimlendirildi (yalnızca biçim, AST aynı). Kapsam %92,9
+- 73 yeni test (191 → 264 geçer + 1 xfail)
+
+## 0.10.0 — OLS-4: Otomatik değerlendirme
+- `boru-eval` (veya `python -m server.ai.ols.degerlendirme`) ve sohbette `değerlendir`: 31 testlik altın soru seti (`database/eval/golden.json`) yalıtılmış bir BÖRÜ ile çalışır (geçici hafıza, bulut/ağ kapalı)
+- Rapor: doğruluk, kategori kırılımı, ortalama/p95 gecikme; bilinen sorunlar doğruluğu etkilemez ama raporda görünür (çözülürse bildirilir)
+- Geçmiş (`database/eval/history.jsonl`) ve gerileme tespiti: önceki çalıştırmada geçen test şimdi kalıyorsa uyarı + çıkış kodu 1; gecikme 2 katına çıkarsa uyarı; `--min-dogruluk` eşiği
+- `--geri-bildirimden-ekle`: 👍 almış hafıza cevaplarını yeni regresyon testine çevirir
+- pytest içinde gerçek altın setin hatasız geçmesi şart (gerilemeye karşı koruma); 179 → 192 test (191 geçer + 1 xfail)
+- `pyproject.toml` sürümü 0.5.0'dan güncel sürüme getirildi
+
+## 0.9.0 — OLS-3: Geri bildirim
+- Komutlar: `👍` / `beğendim` (güven +0.10), `👎` / `beğenmedim` (güven −0.25), `yanlış: doğru cevap` (kaydı düzeltir veya bulut cevabını kullanıcı bilgisi olarak öğrenir)
+- Güven 0.3'ün altına inen kayıt "karantinaya" alınır: cevaplarda ve bulut bağlamında kullanılmaz (silinmez; düzeltilirse güven 1.0'a döner)
+- Hangi cevabın hangi hafıza kaydından geldiği izlenir; geri bildirim her kayıtta `up/down` sayacı, `feedback` tablosu ve olay günlüğüne işlenir
+- `hafıza özeti` karantinadaki kayıt sayısını ve toplam 👍/👎'yi gösterir
+- Şema sürüm 2 (eski veritabanı `memory.db.bak_ols3` olarak yedeklenir, veri korunur); 14 yeni test (165 → 179, 178 geçer + 1 xfail)
+
+## 0.8.0 — OLS-2: Araştırma
+- `araştır: konu` → Vikipedi (tr) üzerinden kaynaklı özet; sonuç önce gösterilir, hafızaya yalnızca `onayla` ile girer (`reddet` vazgeçer)
+- Kaynak adresi olmayan veya Vikipedi dışı adresli bilgi asla kaydedilmez; kayıtlar `kaynak=arastirma`, güven 0.6, cevabın sonunda `(Kaynak: url)`
+- İnternetten gelen metin temizlenir (kontrol karakterleri) ve 600 karakterle sınırlanır; belirsiz (disambiguation) sayfalar reddedilir
+- Yeni paket: `server/ai/ols/arastirma/`; 17 yeni test (148 → 165, 164 geçer + 1 xfail)
+
+## 0.7.0 — OLS-1: Kalıcı hafıza
+- Hafıza şeması genişledi: tür, kaynak, güven, kullanım sayısı, son kullanım, güncelleme tarihi (eski veritabanı otomatik yedeklenir ve bozulmadan taşınır)
+- Güncelleme artık kaydın id'sini, oluşturma tarihini ve kullanım sayısını korur
+- `memory_events` olay günlüğü (ekle / güncelle / sil)
+- Yeni komutlar: `unut: soru`, `hafıza özeti`, `hafıza ara: kelime`, `hafıza dışa aktar`; `kaydet` bulut cevabını `kaynak=bulut`, güven 0.7 ile saklar
+- Hafızadan verilen cevap kullanım sayacını artırır
+- Tasarım belgesi: docs/OLS_TASARIM.md; 138 → 148 test (147 geçer, 1 bilinen xfail)
+
+## 0.6.1 — Düzeltmeler
+- Düzeltme: API anahtarı yokken bilinmeyen soruda `UnboundLocalError` çökmesi (`err`)
+- Düzeltme: "eskişehir/ısparta hava nasıl" şehri bulunamıyor, "bugün hava nasıl" hava modülünü çökertiyordu; şehir artık tam kelime olarak aranıyor ('devam' içindeki 'van' sayılmaz)
+- Düzeltme: matematik yalnızca metnin tamamı işlemse çalışır (`tarih 2026-12-13` artık hesap sanılmaz); "tarih" kelimesi geçen her cümle artık tarih cevabı vermez; tarih Türkçe yazılır
+- Web: boş/JSON olmayan istek 400, çok uzun mesaj 413; cevap hem `reply` hem `answer` anahtarıyla döner; varsayılan şifre uyarısı
+- `BORU_CLOUD_MODEL` artık gerçekten okunuyor
+- Testler Groq ve web girişine göre güncellendi; 118 → 138 test
+
 ## 0.5.0 — Profesyonel sürüm
 - Paketleme: `pip install -e .`, komutlar `boru`, `boru-web`, `boru-train`; `pyproject.toml` bağımlılıklar ve araç ayarlarıyla
 - Docker, docker-compose, GitHub Actions CI (ruff, black, pytest, kapsam %90)

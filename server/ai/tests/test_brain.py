@@ -9,7 +9,7 @@ from server.ai.core.memory_sqlite import SqliteMemory
 
 @pytest.fixture
 def brain(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setattr(boru_brain, "get_weather", lambda city: f"hava:{city}")
     monkeypatch.setattr(boru_brain, "translate", lambda t, lang: f"çeviri:{t}:{lang}")
     return BoruBrain(
@@ -61,7 +61,7 @@ def test_mode_commands(brain):
 
 
 def test_cloud_answer_and_kaydet(brain, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr(boru_brain, "is_online", lambda: True)
     monkeypatch.setattr(boru_brain, "ask_cloud", lambda h, f, **kw: ("Paris.", None))
 
@@ -75,7 +75,7 @@ def test_cloud_answer_and_kaydet(brain, monkeypatch):
 
 
 def test_cloud_failure_falls_back(brain, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr(boru_brain, "is_online", lambda: True)
     monkeypatch.setattr(boru_brain, "ask_cloud", lambda h, f, **kw: (None, "API hatası 500"))
     assert "Buluta ulaşamadım (API hatası 500)" in brain.handle("bilinmeyen şey xyz").text
@@ -87,20 +87,46 @@ def test_fix_invalid_intent_and_niyetler(brain):
 
 
 def test_web_ask_uses_brain(tmp_path, monkeypatch):
+    import base64
+
     from server.ai.interfaces import web
 
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    web.brain = BoruBrain(
-        SqliteMemory(tmp_path / "w.db"),
-        classifier=IntentClassifier.load(),
-        personality=Personality(tmp_path / "p.json"),
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setattr(
+        web,
+        "brain",
+        BoruBrain(
+            SqliteMemory(tmp_path / "w.db"),
+            classifier=IntentClassifier.load(),
+            personality=Personality(tmp_path / "p.json"),
+        ),
     )
+    monkeypatch.setattr(web, "users", {"t": web.generate_password_hash("s")})
+    web._hits.clear()
     client = web.app.test_client()
+    client.environ_base["HTTP_AUTHORIZATION"] = "Basic " + base64.b64encode(b"t:s").decode()
+    assert client.post("/ask", json={"text": "5 * 5"}).get_json()["reply"] == "5 * 5 = 25"
     assert client.post("/ask", json={"q": "5 * 5"}).get_json()["answer"] == "5 * 5 = 25"
     assert (
-        client.post("/ask", json={"q": "şimdi saati söylesene"})
-        .get_json()["answer"]
+        client.post("/ask", json={"text": "şimdi saati söylesene"})
+        .get_json()["reply"]
         .startswith("Şu an saat")
     )
-    assert client.post("/ask", json={"q": ""}).get_json()["answer"] == "Boş mesaj gönderdin."
     assert client.get("/health").get_json()["status"] == "ok"
+
+
+def test_unknown_question_without_cloud_key_does_not_crash(brain):
+    # Regresyon: API anahtarı yokken 'err' tanımsız kalıp UnboundLocalError veriyordu
+    r = brain.handle("xqzw bilinmeyen sohbet cümlesi")
+    assert r.text and "Buluta ulaşamadım" not in r.text
+
+
+def test_date_like_text_is_not_math_and_tarih_word_not_hijacked(brain):
+    brain.handle("öğret: tarih dersi ne zaman = Salı")
+    assert brain.handle("tarih dersi ne zaman").text == "Salı"
+    assert brain.handle("bugün günlerden ne").text.startswith("Bugün")
+
+
+def test_math_only_full_expressions(brain):
+    assert brain.handle("10 / 4").text == "10 / 4 = 2.5"
+    assert brain.handle("4 / 0").text == "4 / 0 = Sıfıra bölünemez!"

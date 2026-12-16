@@ -5,12 +5,14 @@ Aşama 5 (alışkanlık öğrenme) için veri toplar.
 """
 
 import json
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-SENSOR_PATH = BASE_DIR / "database" / "sensors.jsonl"
+from server.ai.core import config
+
+
+def sensor_path() -> Path:
+    return config.data_path("sensors.jsonl")
 
 
 def _now() -> str:
@@ -18,8 +20,9 @@ def _now() -> str:
 
 
 def _append(record: dict) -> None:
-    SENSOR_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(SENSOR_PATH, "a", encoding="utf-8") as f:
+    path = sensor_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
@@ -27,6 +30,7 @@ def log_wifi() -> dict:
     """Wi-Fi durumunu kaydeder."""
     try:
         from server.ai.core import cihaz
+
         info = cihaz.wifi_bilgisi()
     except Exception as e:
         info = f"Hata: {e}"
@@ -43,6 +47,7 @@ def log_location() -> dict:
     """Konumu kaydeder."""
     try:
         from server.ai.core import cihaz
+
         info = cihaz.konum()
     except Exception as e:
         info = f"Hata: {e}"
@@ -68,11 +73,12 @@ def log_event(event_type: str, data: dict) -> dict:
 
 def get_recent(hours: int = 24) -> list[dict]:
     """Son N saatin olaylarını döndürür."""
-    if not SENSOR_PATH.exists():
+    path = sensor_path()
+    if not path.exists():
         return []
     cutoff = datetime.now() - timedelta(hours=hours)
     records = []
-    with open(SENSOR_PATH, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:
@@ -89,11 +95,12 @@ def get_recent(hours: int = 24) -> list[dict]:
 
 def stats() -> dict:
     """Sensör kayıt istatistikleri."""
-    if not SENSOR_PATH.exists():
+    path = sensor_path()
+    if not path.exists():
         return {"total": 0, "by_type": {}}
     total = 0
     by_type: dict[str, int] = {}
-    with open(SENSOR_PATH, encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if not line:

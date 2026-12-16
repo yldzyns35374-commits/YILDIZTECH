@@ -1,7 +1,7 @@
-"""BÖRÜ V4 - Tek komutla veri artırımı + eğitim + test.
+"""BÖRÜ V5 - Veri patlaması + model büyütme.
 
 Kullanım:
-    python -m server.ai.training.upgrade_data
+    python -m server.ai.training.upgrade_v5
 """
 
 import json
@@ -10,7 +10,7 @@ from server.ai.core.intent import IntentClassifier, load_training_data
 
 INTENTS_PATH = "server/ai/training/intents.json"
 
-# Tüm sınıflar için maksimum varyasyonlar
+# Her sınıfa eklenecek yeni örnekler (tekrarsız)
 NEW_DATA = {
     "selam": [
         "merhaba", "selam", "selamlar", "slm", "mrb", "hey", "hi",
@@ -24,6 +24,15 @@ NEW_DATA = {
         "selam canım", "günaydınlar", "merhaba canım",
         "hey dostum", "selam arkadaş", "merhaba arkadaş",
         "selamlar efendim", "merhaba efendim", "hoş geldiniz",
+        "iyi günler dilerim", "selamlar canım", "merhaba canım benim",
+        "günaydın canım", "iyi akşamlar canım", "selamlar dostum",
+        "merhaba dostum nasılsın", "hey nasılsın", "selam nasılsın",
+        "günaydın nasılsın", "iyi günler nasılsın",
+        "merhaba iyi günler", "selam iyi akşamlar",
+        "hoş geldin canım", "merhaba hoş geldin",
+        "selam hoş geldin", "günaydın hoş geldin",
+        "iyi günler hoş geldin", "merhaba tekrar",
+        "selam tekrar", "yeniden merhaba", "tekrar selam",
     ],
     "kimlik": [
         "sen kimsin", "kimsin", "adın ne", "ismin ne",
@@ -39,6 +48,14 @@ NEW_DATA = {
         "bana kendini tanıt", "kimsiniz", "siz kimsiniz",
         "adınız nedir", "isminiz nedir", "hangi yapay zekasın",
         "hangi botsun", "yapay zeka mısın sen", "robot musun sen",
+        "insan mısın sen", "sen bir yapay zeka mısın",
+        "sen bir robot musun", "sen bir insan mısın",
+        "sen ne tür bir yapay zekasın", "sen hangi yapay zekasın",
+        "börü sen nesin", "börü sen kimsin", "börü adın ne",
+        "börü ismin ne", "börü kendini tanıt", "börü kendinden bahset",
+        "senin adın nedir", "senin ismin nedir", "adın neydi",
+        "ismin neydi", "sen kimsiniz", "siz kimsiniz",
+        "siz nesiniz", "kendinizi tanıtır mısınız",
     ],
     "cikis": [
         "çık", "çıkış", "exit", "quit", "kapat", "bitir", "q",
@@ -52,6 +69,12 @@ NEW_DATA = {
         "artık kapat", "sistemden çık", "uygulamayı kapat",
         "sohbeti bitir", "konuşmayı bitir", "artık yeter çıkayım",
         "ben gidiyorum görüşürüz", "hadi hoşça kal",
+        "görüşmek üzere hoşça kal", "kendine iyi bak görüşürüz",
+        "bay bay görüşürüz", "hoşça kal canım", "güle güle canım",
+        "kendine iyi bak canım", "hadi bye bye", "görüşürüz canım",
+        "artık çıkıyorum", "ben artık gidiyorum", "kapatabilir misin",
+        "sohbeti kapat", "konuşmayı kapat", "uygulamayı kapatır mısın",
+        "sistemden çıkabilir miyim", "artık yeter gideyim",
     ],
     "saat": [
         "saat kaç", "saat kaç oldu", "şu an saat kaç",
@@ -66,6 +89,12 @@ NEW_DATA = {
         "saat kaç göster", "kaç oldu saat", "zaman kaç",
         "saat kaç söyle", "saat kaç bakalım", "saati söyle",
         "şimdi kaç", "saat kaçtır acaba", "zaman ne durumda",
+        "saat kaç oldu söyler misin", "şu an saat kaç acaba",
+        "saat kaç öğrenebilir miyim", "saat kaç bakabilir miyim",
+        "saat kaç gösterir misin", "şimdi saat kaç oldu",
+        "zaman ne alemde", "saat ne durumda", "saat durumu ne",
+        "saat göstergesi ne", "şu anki zaman", "güncel zaman",
+        "zaman bilgisi", "zamanı öğrenebilir miyim",
     ],
     "tarih": [
         "bugün ne", "bugün hangi gün", "tarih ne",
@@ -77,8 +106,16 @@ NEW_DATA = {
         "günlerden ne", "ayın kaçı bugün", "yıl kaç oldu",
         "bugün ayın kaçı acaba", "hangi gün bugün", "ne tarih",
         "şu anki tarih", "güncel tarih", "tarih bilgisi",
-        "bugünün tarihi", "tarihi göster",
-        "hangi yıldayız", "hangi aymış", "bugün ayın kaçıymış",
+        "bugünün tarihi", "tarihi göster", "hangi yıldayız",
+        "hangi aymış", "bugün ayın kaçıymış",
+        "bugün günlerden ne acaba", "tarih ne durumda",
+        "tarih göstergesi", "bugünün tarihini söyler misin",
+        "şu an hangi gündeyiz", "hangi gündeyiz acaba",
+        "bugün ne tarih", "bugün hangi tarih", "tarih kaç oldu",
+        "ayın kaçı oldu", "yıl ne", "hangi yıldayız acaba",
+        "hangi aymış acaba", "günlerden ne acaba",
+        "tarih bilgisi verir misin", "tarihi öğrenebilir miyim",
+        "bugünün tarihini öğrenebilir miyim",
     ],
     "hava": [
         "hava nasıl", "hava durumu", "bugün hava nasıl",
@@ -97,6 +134,12 @@ NEW_DATA = {
         "hava raporu göster", "şu an hava nasıl",
         "hava ne durumda", "konyada hava nasıl",
         "bursa hava nasıl", "antalya hava nasıl",
+        "hava durumu ne durumda", "hava nasıl olacak",
+        "yarın hava nasıl olacak", "bugün yağmur var mı",
+        "hava tahmini ne diyor", "hava raporu ne diyor",
+        "şemsiye gerekli mi", "dışarısı nasıl acaba",
+        "hava kaç derece oldu", "sıcaklık kaç derece",
+        "hava nasıl gidiyor bugün", "hava durumu nasıl gidiyor",
     ],
     "yardim": [
         "yardım", "yardım et", "ne yapabilirsin",
@@ -115,6 +158,13 @@ NEW_DATA = {
         "ne işe yararsın", "komutların neler",
         "yardım bilgisi", "kullanım bilgisi",
         "nasıl çalışırsın", "özellikler neler",
+        "yardım edebilir misin", "bana yardım edebilir misin",
+        "yardımcı olur musun", "yardımcı olabilir misin",
+        "neler yapabilirsin acaba", "hangi komutları biliyorsun",
+        "komutlar hakkında bilgi", "kullanım hakkında bilgi",
+        "özellikler hakkında bilgi", "yetenekler hakkında bilgi",
+        "nasıl kullanılır bu", "nasıl çalışır bu",
+        "bana kullanımı anlat", "bana özellikleri anlat",
     ],
     "hafiza_sayisi": [
         "hafıza sayısı", "kaç bilgi biliyorsun",
@@ -131,6 +181,15 @@ NEW_DATA = {
         "kaç kayıt biliyorsun", "hafızanda ne kadar bilgi var",
         "bilgi sayısı kaç", "kayıt sayısı",
         "hafıza istatistiği", "kaç tane bilgi var",
+        "hafıza sayısını söyle", "hafıza sayısını göster",
+        "kaç bilgi kaydettin acaba", "hafıza ne durumda",
+        "hafıza bilgisi ver", "hafıza raporu göster",
+        "kaç kayıt var acaba", "kaç bilgi var acaba",
+        "hafızanda ne kadar veri var", "kaç öğe var acaba",
+        "hafıza doluluk ne", "hafıza boyutu ne",
+        "kaç şey biliyorsun acaba", "ne kadar şey öğrendin acaba",
+        "hafıza istatistiği ne", "hafıza sayısı kaç",
+        "kayıt sayısı kaç", "bilgi sayısı ne",
     ],
     "gecmis": [
         "ne konuştuk", "önceki konuşmalar", "sohbet geçmişi",
@@ -149,6 +208,15 @@ NEW_DATA = {
         "ne konuştuğumuzu hatırlıyor musun",
         "son sohbetimiz neydi", "biraz önce ne konuşuyorduk",
         "geçmişi hatırla", "sohbet geçmişini göster",
+        "ne konuştuk söyler misin", "önceki konuşmaları söyle",
+        "son mesajları göster", "konuşma geçmişini söyle",
+        "ne konuşmuştuk söyler misin", "geçmişi özetle",
+        "sohbeti özetler misin", "önceki sohbeti özetle",
+        "son konuşmaları özetle", "geçmiş konuşmaları özetle",
+        "ne konuştuk özetle", "konuşma geçmişini özetle",
+        "biraz önce ne konuşuyorduk acaba", "son sohbetimiz neydi acaba",
+        "daha önce ne konuştuk acaba", "önceki mesajları göster",
+        "son mesajları listele", "konuşma geçmişini listele",
     ],
     "arac_calistir": [
         "araba çalıştır", "motoru çalıştır", "aracı başlat",
@@ -163,7 +231,16 @@ NEW_DATA = {
         "araba çalıştırır mısın", "aracı çalıştır lütfen",
         "motoru başlatır mısın", "araba başlasın",
         "kontak aç artık", "motoru çalıştır artık",
-        "araba çalıştır artık",
+        "araba çalıştır artık", "motoru çalıştırır mısın",
+        "aracı başlatır mısın", "kontak açar mısın",
+        "motoru ateşler misin", "araba hazırlar mısın",
+        "aracı hazırlar mısın", "motoru açar mısın",
+        "araba başlatır mısın", "çalıştırır mısın arabayı",
+        "motoru devreye alır mısın", "kontak açar mısın lütfen",
+        "araba çalışsın lütfen", "motor çalışsın lütfen",
+        "aracı çalıştırır mısın", "motoru başlatır mısın lütfen",
+        "araba hazır olsun lütfen", "kontak açalım mı",
+        "motoru çalıştıralım mı", "araba başlasın lütfen",
     ],
     "arac_durdur": [
         "araba durdur", "aracı durdur", "araba dursun",
@@ -176,8 +253,18 @@ NEW_DATA = {
         "motoru durdur lütfen", "kontak kapat lütfen",
         "motor kapansın", "araba dursun artık",
         "aracı kapat lütfen", "kontak kapatır mısın",
-        "arabayı durdur lütfen", "motoru kapat artık lütfen",
+        "arabayı durdur lütfen", "motoru kapatır mısın lütfen",
         "araba artık çalışmasın", "motoru durdur artık",
+        "arabayı durdurur musun", "aracı durdurur musun",
+        "motoru durdurur musun", "kontak kapatır mısın lütfen",
+        "araba dursun lütfen", "motor kapansın lütfen",
+        "arabayı kapatır mısın", "aracı kapatır mısın",
+        "motoru kapatabilir misin", "araba durdurabilir misin",
+        "aracı durdurabilir misin", "motoru durdurabilir misin",
+        "kontak kapatabilir misin", "araba kapansın artık",
+        "motor kapansın artık", "arabayı kapatır mısın lütfen",
+        "aracı kapatır mısın lütfen", "motoru kapatır mısın artık",
+        "araba dursun artık lütfen", "motoru durdurur musun lütfen",
     ],
     "arac_hizlan": [
         "ilerle", "gaza bas", "hızlan", "araba ilerle",
@@ -192,7 +279,13 @@ NEW_DATA = {
         "hızlan gidelim", "ilerle artık", "gaza basalım artık",
         "araba ilerlesin artık", "daha hızlı git",
         "hızlan lütfen", "gaza bas lütfen", "ilerle lütfen",
-        "yola çıkalım artık",
+        "yola çıkalım artık", "gaza basar mısın", "hızlanır mısın",
+        "ilerler misin", "sürer misin", "arabayı sürer misin",
+        "gaz verir misin", "hareket eder misin", "yola çıkar mısın",
+        "araba ilerler mi", "aracı hareket ettirir misin",
+        "gaza basabilir misin", "hızlanabilir misin",
+        "ilerleyebilir misin", "sürebilir misin",
+        "arabayı sürebilir misin", "gaz verebilir misin",
     ],
     "arac_fren": [
         "fren yap", "yavaşla", "araba yavaşlasın",
@@ -208,6 +301,14 @@ NEW_DATA = {
         "hız düşür lütfen", "yavaşlat lütfen",
         "biraz yavaşla lütfen", "fren yap artık",
         "yavaşla canım", "hızı azalt lütfen",
+        "fren yapar mısın", "yavaşlar mısın", "hız düşürür müsün",
+        "hızını azaltır mısın", "fren basar mısın",
+        "yavaşlatır mısın", "frenleyebilir misin",
+        "yavaşlayabilir misin", "hızı düşürebilir misin",
+        "hızını azaltabilir misin", "fren basabilir misin",
+        "yavaşlayabilir misin lütfen", "fren yapabilir misin",
+        "araba yavaşlasın artık", "yavaş git artık",
+        "hızı düşür artık", "fren yap lütfen artık",
     ],
     "arac_don": [
         "sağa dön", "sola dön", "sağa kır", "sola kır",
@@ -224,6 +325,15 @@ NEW_DATA = {
         "sağa çevir lütfen", "sola çevir lütfen",
         "sağa dön canım", "sola dön canım",
         "sağ tarafa kır", "sol tarafa kır",
+        "sağa döner misin", "sola döner misin",
+        "sağa kırar mısın", "sola kırar mısın",
+        "sağa çevirir misin", "sola çevirir misin",
+        "sağa dönebilir misin", "sola dönebilir misin",
+        "sağa kırabilir misin", "sola kırabilir misin",
+        "sağa çevirebilir misin", "sola çevirebilir misin",
+        "direksiyonu sağa kırar mısın", "direksiyonu sola kırar mısın",
+        "sağa dönelim mi acaba", "sola dönelim mi acaba",
+        "sağ tarafa döner misin", "sol tarafa döner misin",
     ],
     "arac_durum": [
         "araba durumu", "araç durumu", "hız kaç",
@@ -245,6 +355,13 @@ NEW_DATA = {
         "hızım ne kadar", "kaç km hızla gidiyorum",
         "vites ne", "motor durumu nasıl", "hız durumu ne",
         "araba bilgisi verir misin", "vites kaçtır",
+        "araba durumunu söyler misin", "araç durumunu söyler misin",
+        "motor durumunu söyler misin", "hız durumunu söyler misin",
+        "vites durumunu söyler misin", "araba ne durumda acaba",
+        "motor ne durumda acaba", "hız ne durumda",
+        "vites ne durumda", "araba raporu verir misin",
+        "durum raporu verir misin", "araba kontrol eder misin",
+        "motoru kontrol eder misin", "hızı kontrol eder misin",
     ],
     "cihaz_pil": [
         "pil ne kadar", "pil durumu", "şarj ne kadar",
@@ -261,6 +378,15 @@ NEW_DATA = {
         "pil kaç yüzde", "şarj kaç yüzde",
         "pil göstergesi", "batarya göstergesi",
         "şarj göstergesi", "pil kontrol",
+        "pil durumunu söyler misin", "şarj durumunu söyler misin",
+        "batarya durumunu söyler misin", "pil seviyesini söyler misin",
+        "şarj seviyesini söyler misin", "pil yüzdesini söyler misin",
+        "pil ne kadar dolu acaba", "şarj ne kadar dolu acaba",
+        "pil durumu nasıl", "şarj durumu nasıl",
+        "batarya durumu nasıl", "pil seviyesi nasıl",
+        "şarj seviyesi nasıl", "pil kontrol eder misin",
+        "şarj kontrol eder misin", "batarya kontrol eder misin",
+        "pil bilgisi verir misin", "şarj bilgisi verir misin",
     ],
     "cihaz_wifi": [
         "wifi bilgisi", "wifi durumu", "hangi wifi",
@@ -277,6 +403,14 @@ NEW_DATA = {
         "ağ adı ne", "wifi bağlantı durumu",
         "wifi sinyal durumu", "ağ bağlantısı",
         "ip adresi ne", "ip adresim nedir", "wifi ağ adı",
+        "wifi durumunu söyler misin", "ağ durumunu söyler misin",
+        "ip adresimi söyler misin", "wifi adını söyler misin",
+        "hangi ağda olduğumu söyler misin", "wifi bilgisi verir misin",
+        "ağ bilgisi verir misin", "ip adresi bilgisi",
+        "wifi bağlantı bilgisi", "internet bağlantısı nasıl",
+        "wifi kontrol eder misin", "ağ kontrol eder misin",
+        "wifi sinyali nasıl", "ağ sinyali nasıl",
+        "wifi bağlı mı acaba", "internet var mı acaba",
     ],
     "cihaz_konum": [
         "neredeyim", "konumum ne", "konumumu göster",
@@ -286,13 +420,22 @@ NEW_DATA = {
         "neredeyim ben", "bulunduğum yer neresi",
         "konum bilgisi ver", "gps durumu",
         "konumumu söyle", "şu an neredeyim",
-        "konum ne", "konumum nerede", "neredeyim acaba",
+        "konum ne", "neredeyim acaba",
         "konum bilgisi verir misin", "gps durumu ne",
         "konumum nedir", "şu anki konumum",
         "güncel konumum", "bulunduğum konum",
         "konum raporu", "konum göstergesi",
         "nerede olduğumu söyler misin", "konumumu paylaş",
-        "konum ne alemde",
+        "konum ne alemde", "konumumu söyler misin",
+        "nerede olduğumu söyler misin acaba", "konum bilgisi verir misin acaba",
+        "gps durumunu söyler misin", "gps açık mı acaba",
+        "konumumu gösterebilir misin", "nerede olduğumu gösterebilir misin",
+        "konum raporu verir misin", "konum göstergesi ne",
+        "şu anki konumum ne", "güncel konumum ne",
+        "bulunduğum konum ne", "konumum ne alemde",
+        "neredeyim şu an", "neredeyim acaba ben",
+        "konumumu öğrenebilir miyim", "nerede olduğumu öğrenebilir miyim",
+        "gps durumu nasıl", "konum durumu nasıl",
     ],
     "cihaz_ses": [
         "sesi aç", "sesi kıs", "ses seviyesi", "sesi ayarla",
@@ -311,6 +454,13 @@ NEW_DATA = {
         "sesi ayarlar mısın", "sesi değiştir",
         "ses göstergesi", "ses seviyesi göster",
         "sesi maksimum yap", "sesi minimum yap",
+        "sesi açar mısın", "sesi kısar mısın",
+        "sesi yükseltir misin lütfen", "sesi azaltır mısın lütfen",
+        "ses seviyesini söyler misin", "ses durumunu söyler misin",
+        "ses seviyesini gösterir misin", "ses durumunu gösterir misin",
+        "sesi 15 yap", "sesi 0 yap", "sesi 3 yap",
+        "sesi 7 yap", "sesi 12 yap", "ses seviyesi 5 olsun",
+        "ses seviyesi 10 olsun", "ses seviyesi 15 olsun",
     ],
     "cihaz_fener": [
         "feneri aç", "feneri kapat", "fener yak", "flaş aç",
@@ -326,7 +476,15 @@ NEW_DATA = {
         "fener ne durumda", "fener açık mı",
         "flaş açık mı", "el fenerini aç",
         "el fenerini kapat", "feneri aç artık",
-        "feneri kapat artık",
+        "feneri kapat artık", "feneri açar mısın",
+        "feneri kapatır mısın lütfen", "ışığı yakar mısın",
+        "ışığı kapatır mısın lütfen", "flaşı açar mısın",
+        "flaşı kapatır mısın", "fener durumunu söyler misin",
+        "fener açık mı acaba", "flaş açık mı acaba",
+        "el fenerini açar mısın", "el fenerini kapatır mısın",
+        "feneri yakabilir misin", "feneri söndürebilir misin",
+        "ışığı yakabilir misin", "ışığı söndürebilir misin",
+        "feneri açabilir misin lütfen", "feneri kapatabilir misin lütfen",
     ],
     "cihaz_titresim": [
         "titreşim ver", "titre", "titreşim", "telefonu titret",
@@ -342,6 +500,16 @@ NEW_DATA = {
         "titreşim verir misin lütfen",
         "kısa titreşim verir misin",
         "uzun titreşim verir misin", "titreşim çalışır mı",
+        "titreşim çalıştırır mısın", "titreşim başlatır mısın",
+        "titreşim yapar mısın", "telefonu titretir misin acaba",
+        "cihazı titretir misin", "kısa titreşim verir misin lütfen",
+        "uzun titreşim verir misin lütfen", "titreşim test eder misin",
+        "titreşim modunu açar mısın", "titreşim modunu kapatır mısın",
+        "titreşim çalışır mı acaba", "titreşim verir misin acaba",
+        "telefonu titretir misin acaba", "cihazı titretir misin acaba",
+        "kısa titretir misin", "uzun titretir misin",
+        "titreşim yapabilir misin", "telefonu titretebilir misin",
+        "cihazı titretebilir misin", "titreşim verebilir misin",
     ],
     "cihaz_bildirim": [
         "bildirim gönder", "bildirim at", "notifikasyon gönder",
@@ -355,7 +523,16 @@ NEW_DATA = {
         "bildirim test et", "bildirim testi",
         "uyarı çal", "uyarı ver", "uyarı göster",
         "bildirim gelmiş gibi yap", "sahte bildirim gönder",
-        "test bildirimi gönder",
+        "test bildirimi gönder", "bildirim yollar mısın",
+        "bildirim atabilir misin", "bildirim gönderebilir misin",
+        "uyarı gönderebilir misin", "notifikasyon gönderebilir misin",
+        "bildirim çalabilir misin", "bildirim gösterebilir misin",
+        "bildirim oluşturabilir misin", "bildirim yaratabilir misin",
+        "bildirim test edebilir misin", "uyarı çalabilir misin",
+        "uyarı verebilir misin", "uyarı gösterebilir misin",
+        "sahte bildirim gönderebilir misin", "test bildirimi gönderebilir misin",
+        "bildirim yollar mısın lütfen", "bildirim atar mısın lütfen",
+        "bildirim gönderir misin lütfen", "uyarı gönderir misin lütfen",
     ],
     "diger": [
         "python kodu yaz", "şiir yaz", "hikaye anlat",
@@ -381,14 +558,29 @@ NEW_DATA = {
         "nasılsın", "naber", "ne haber",
         "sohbet eder misin", "muhabbet eder misin",
         "konuşalım mı", "biraz sohbet edelim",
-        "hadi sohbet edelim",
+        "hadi sohbet edelim", "bana bir şey anlat",
+        "ilginç bir şey anlatır mısın", "bana bir hikaye anlat",
+        "şaka yapar mısın", "bir fıkra anlatır mısın",
+        "bana bir şiir oku", "bana bir şarkı sözü yaz",
+        "bana bir mektup yaz", "bana bir alıntı yap",
+        "bana bir motivasyon sözü söyle", "bana ilham verir misin",
+        "bir konuda fikrini söyler misin", "hayat hakkında ne düşünüyorsun acaba",
+        "bilim hakkında konuşalım mı", "sanat hakkında ne düşünüyorsun acaba",
+        "bana bir film öner", "bana bir kitap öner",
+        "bana bir müzik öner", "bana bir yemek tarifi ver",
+        "bana bir bulmaca sor", "bana bir bilmece sor",
+        "oyun oynayalım mı", "sohbet edelim mi",
+        "muhabbet edelim mi", "biraz konuşalım mı",
+        "hadi sohbet edelim mi", "bana bir şey söyler misin",
+        "ilginç bir şey anlatır mısın acaba", "bana bir hikaye anlatır mısın",
     ],
 }
 
 
 def add_data():
     """Tüm sınıflara yeni verileri ekler (tekrarsız)."""
-    d = json.load(open(INTENTS_PATH, encoding="utf-8"))
+    with open(INTENTS_PATH, encoding="utf-8") as f:
+        d = json.load(f)
     added_total = 0
     for label, examples in NEW_DATA.items():
         existing = set(d.get(label, []))
@@ -396,24 +588,30 @@ def add_data():
         d[label] = d.get(label, []) + added
         added_total += len(added)
         print(f"  {label:18} +{len(added):2} → {len(d[label]):3} örnek")
-    json.dump(d, open(INTENTS_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    with open(INTENTS_PATH, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=2)
     print(f"\n✅ {added_total} yeni örnek eklendi. Toplam: {sum(len(v) for v in d.values())} örnek")
     return d
 
 
 def train():
-    """Modeli yeniden eğitir."""
+    """Modeli büyük ağ ile eğitir."""
     data = load_training_data()
+    total = sum(len(v) for v in data.values())
+    print(f"\n🧠 Eğitim başlıyor: {len(data)} sınıf, {total} örnek")
+    print("   n_hidden=128, n_hidden2=64, epochs=100, lr=0.03")
     clf, hist = IntentClassifier.train(
         data,
-        epochs=300,
-        lr=0.05,
+        n_hidden=128,
+        n_hidden2=64,
+        epochs=100,
+        lr=0.03,
         momentum=0.5,
-        dropout=0.1,
+        dropout=0.15,
         l2=1e-4,
     )
     clf.save()
-    print(f"\n✅ Eğitim tamamlandı: loss {hist[0]:.3f} → {hist[-1]:.3f}")
+    print(f"✅ Eğitim tamamlandı: loss {hist[0]:.3f} → {hist[-1]:.3f}")
 
 
 def test():
@@ -428,4 +626,36 @@ def test():
         ("hafıza sayısı", "hafiza_sayisi"), ("ne konuştuk", "gecmis"),
         ("araba çalıştır", "arac_calistir"), ("motoru kapat", "arac_durdur"),
         ("ilerle", "arac_hizlan"), ("yavaşla", "arac_fren"),
-        ("sağa dön", "arac_don"), ("hız kaç", "ar
+        ("sağa dön", "arac_don"), ("hız kaç", "arac_durum"),
+        ("pil ne kadar", "cihaz_pil"), ("wifi bilgisi", "cihaz_wifi"),
+        ("neredeyim", "cihaz_konum"), ("sesi aç", "cihaz_ses"),
+        ("feneri aç", "cihaz_fener"), ("titreşim ver", "cihaz_titresim"),
+        ("bildirim gönder", "cihaz_bildirim"), ("şiir yaz", "diger"),
+    ]
+    passed = 0
+    print("\n📊 Test sonuçları:")
+    for t, expected in tests:
+        intent, conf = m.predict(t)
+        ok = intent == expected and conf >= 0.92
+        if ok:
+            passed += 1
+        mark = "✅" if ok else ("⚠️" if intent == expected else "❌")
+        print(f"  {mark} {t!r:25} -> {intent:18} conf={conf:.4f}")
+    print(f"\n🎯 {passed}/{len(tests)} test geçti")
+    return passed, len(tests)
+
+
+def main():
+    print("🐺 BÖRÜ V5 - Veri Patlaması + Model Büyütme")
+    print("=" * 50)
+    print("\n📦 Veri ekleniyor...")
+    add_data()
+    print("\n🧠 Eğitim başlıyor...")
+    train()
+    print("\n🔍 Test ediliyor...")
+    test()
+    print("\n✅ Tüm işlemler tamamlandı!")
+
+
+if __name__ == "__main__":
+    main()

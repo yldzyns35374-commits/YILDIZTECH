@@ -1,13 +1,12 @@
 import json
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-MEMORY_FILE = BASE_DIR / "database" / "memory" / "memory.json"
+from server.ai.core import config
 
 
 class Memory:
-    def __init__(self, path: Path = MEMORY_FILE):
-        self.path = path
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path is not None else config.data_path("memory", "memory.json")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.data = self._load()
 
