@@ -24,6 +24,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.HttpAuthHandler;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -51,6 +52,7 @@ public class MainActivity extends Activity {
     private static final String TAG = "BORU";
     private static final int REQ_VOICE = 41;
     private static final int REQ_BILDIRIM = 42;
+    private static final int REQ_DOSYA = 43;
     private static final String TAILSCALE_PAKETI = "com.tailscale.ipn";
     /** Google Play sürümü: sunucu modu ve cihaz eşleştirme menüleri yok. */
     static final boolean PLAY = "play".equals(BuildConfig.DAGITIM);
@@ -63,6 +65,8 @@ public class MainActivity extends Activity {
     private String user;
     private String pass;
     private View menuCapasi;
+    /** 📎 ile açılan dosya seçicinin sonucu bekleyen geri çağrısı. */
+    private ValueCallback<Uri[]> dosyaGeriCagrisi;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -136,8 +140,24 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.addJavascriptInterface(new VoiceBridge(), "BoruAndroid");
-        // alert()/confirm() pencereleri için gerekli (yoksa confirm() sessizce false döner)
-        web.setWebChromeClient(new WebChromeClient());
+        // alert()/confirm() pencereleri için gerekli (yoksa confirm() sessizce false döner).
+        // 📎 Fotoğraf/video ekle: <input type=file> WebView'da ancak bu seçiciyle açılır.
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> geri,
+                                             FileChooserParams params) {
+                if (dosyaGeriCagrisi != null) dosyaGeriCagrisi.onReceiveValue(null);
+                dosyaGeriCagrisi = geri;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_DOSYA);
+                } catch (ActivityNotFoundException e) {
+                    dosyaGeriCagrisi = null;
+                    Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_LONG).show();
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
@@ -237,6 +257,14 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_DOSYA) {
+            if (dosyaGeriCagrisi != null) {
+                dosyaGeriCagrisi.onReceiveValue(
+                        WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                dosyaGeriCagrisi = null;
+            }
+            return;
+        }
         if (requestCode != REQ_VOICE) return;
         ArrayList<String> res = data == null ? null
                 : data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);

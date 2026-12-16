@@ -11,7 +11,7 @@ CONFIDENCE_THRESHOLD = 0.92
 HELP_TEXT = (
     "Komutlar:\n - öğret: soru = cevap\n - hava durumu: [şehir] hava nasıl?\n"
     " - çeviri: 'hello' ne demek?\n - hafıza sayısı\n - saat kaç?\n - 5 + 3\n"
-    " - ne konuştuk?\n - araştır: konu (sonra onayla / reddet)\n - öğren: konu (kaynakları karşılaştırır, doğrulananı kaydeder)\n - değerlendir (kendini sına)\n - 👍 / 👎 (beğendim / beğenmedim) / yanlış: doğru cevap\n - unut: soru\n - hafıza özeti / hafıza ara: kelime / hafıza dışa aktar\n - görev: 5 * 7 hesapla ve not al (sonra onayla N / reddet N)\n - görevler / ekran: metin / dur\n - kendini onar / neden çalışmıyorsun / öneriler / geri al N\n - düzelt: cümle = niyet\n - niyetler\n - yeniden eğit\n - mod: otomatik/yerel/bulut\n - benim adım ...\n - ton: samimi/resmi\n - kaydet (son bulut cevabı)\n - çık"
+    " - ne konuştuk?\n - araştır: konu (sonra onayla / reddet)\n - öğren: konu (kaynakları karşılaştırır, doğrulananı kaydeder)\n - değerlendir (kendini sına)\n - 👍 / 👎 (beğendim / beğenmedim) / yanlış: doğru cevap\n - unut: soru\n - hafıza özeti / hafıza ara: kelime / hafıza dışa aktar\n - görev: 5 * 7 hesapla ve not al (sonra onayla N / reddet N)\n - görevler / ekran: metin / dur\n - 📎 fotoğraf / video ekle (bulut anahtarıyla analiz)\n - kendini onar / neden çalışmıyorsun / öneriler / geri al N\n - düzelt: cümle = niyet\n - niyetler\n - yeniden eğit\n - mod: otomatik/yerel/bulut\n - benim adım ...\n - ton: samimi/resmi\n - kaydet (son bulut cevabı)\n - çık"
 )
 
 _SKIP_WORDS = {

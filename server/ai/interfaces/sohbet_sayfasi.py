@@ -179,6 +179,22 @@ SOHBET_HTML = """
     }
     #emojiler button:hover { background: rgba(73, 150, 255, 0.15); }
 
+    #ekle-menu {
+      position: absolute; left: 0.6rem; bottom: calc(100% - 0.2rem); display: none;
+      flex-direction: column; gap: 0.2rem; padding: 0.4rem; min-width: 11rem;
+      background: #0a1631; border: 1px solid rgba(73, 150, 255, 0.4); border-radius: 16px;
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+    }
+    #ekle-menu.acik { display: flex; }
+    #ekle-menu button {
+      background: none; border: none; color: var(--yazi); font-size: 1rem; text-align: left;
+      padding: 0.6rem 0.7rem; border-radius: 10px; cursor: pointer;
+    }
+    #ekle-menu button:hover { background: rgba(73, 150, 255, 0.15); }
+    .balon img.onizleme {
+      display: block; max-width: 220px; max-height: 220px; border-radius: 12px;
+      margin-bottom: 0.35rem; object-fit: cover;
+    }
     .bildir {
       background: none; border: none; color: var(--soluk); cursor: pointer;
       font-size: 0.8rem; padding: 0 0.35rem 0 0; margin-right: auto; opacity: 0.75;
@@ -263,11 +279,20 @@ SOHBET_HTML = """
 
     <div class="alt">
       <div id="emojiler"></div>
+      <div id="ekle-menu" role="menu">
+        <button id="foto-ekle">🖼️ Fotoğraf ekle</button>
+        <button id="video-ekle">🎬 Video ekle</button>
+      </div>
+      <input type="file" id="foto-dosya" accept="image/*" hidden>
+      <input type="file" id="video-dosya" accept="video/*" hidden>
       <div class="kutu">
         <button class="ikon-dugme" id="emoji-dugme" title="Emoji" aria-label="Emoji">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M8 14.2c1 1.5 2.4 2.3 4 2.3s3-.8 4-2.3"/><circle cx="9" cy="9.8" r=".9" fill="currentColor"/><circle cx="15" cy="9.8" r=".9" fill="currentColor"/></svg>
         </button>
         <input id="q" placeholder="Mesaj yaz..." autocomplete="off" enterkeyhint="send">
+        <button class="ikon-dugme" id="ekle-dugme" title="Fotoğraf ya da video ekle" aria-label="Fotoğraf ya da video ekle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg>
+        </button>
       </div>
       <button class="yuvarlak" id="send" title="Sesli konuş" aria-label="Sesli konuş">
         <svg class="mikrofon-ikon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 0 0-7 0v6a3.5 3.5 0 0 0 3.5 3.5z"/><path d="M18.5 11a1 1 0 1 0-2 0 4.5 4.5 0 0 1-9 0 1 1 0 1 0-2 0 6.5 6.5 0 0 0 5.5 6.4V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6.5 6.5 0 0 0 5.5-6.4z"/></svg>
@@ -544,6 +569,104 @@ SOHBET_HTML = """
       }
     });
     if (TOKEN_MODU && !token()) openPair();
+
+    // Fotoğraf ve video ekleme: görsel telefonda küçültülür, videodan 3 kare alınır.
+    // Dosyanın kendisi gönderilmez; yalnızca bu küçük JPEG kareler.
+    const ekleMenu = $('ekle-menu');
+    $('ekle-dugme').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('emojiler').classList.remove('acik');
+      ekleMenu.classList.toggle('acik');
+    });
+    document.addEventListener('click', (e) => {
+      if (!ekleMenu.contains(e.target)) ekleMenu.classList.remove('acik');
+    });
+    $('foto-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('foto-dosya').click(); });
+    $('video-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('video-dosya').click(); });
+
+    function kareAl(kaynak, genislik, yukseklik, enFazla) {
+      const oran = Math.min(1, enFazla / Math.max(genislik, yukseklik));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(genislik * oran));
+      c.height = Math.max(1, Math.round(yukseklik * oran));
+      c.getContext('2d').drawImage(kaynak, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.82);
+    }
+    function fotoKucult(dosya) {
+      return new Promise((tamam, hata) => {
+        const url = URL.createObjectURL(dosya);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); tamam([kareAl(img, img.naturalWidth, img.naturalHeight, 1280)]); };
+        img.onerror = () => { URL.revokeObjectURL(url); hata(new Error('Fotoğraf açılamadı')); };
+        img.src = url;
+      });
+    }
+    function videoKareleri(dosya) {
+      return new Promise((tamam, hata) => {
+        const url = URL.createObjectURL(dosya);
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto';
+        const kareler = [];
+        let anlar = [];
+        const bitir = (e) => { URL.revokeObjectURL(url); e ? hata(e) : tamam(kareler); };
+        v.onerror = () => bitir(new Error('Video açılamadı (biçim desteklenmiyor olabilir)'));
+        v.onloadedmetadata = () => {
+          const s = isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+          anlar = s ? [s * 0.1, s * 0.5, s * 0.9] : [0];
+          v.currentTime = anlar.shift();
+        };
+        v.onseeked = () => {
+          if (!v.videoWidth) { bitir(new Error('Videodan kare alınamadı')); return; }
+          kareler.push(kareAl(v, v.videoWidth, v.videoHeight, 768));
+          if (anlar.length) v.currentTime = anlar.shift(); else bitir();
+        };
+        v.src = url;
+      });
+    }
+    function gorselBalonu(onizleme, etiket) {
+      const balon = addBubble(etiket, 'user');
+      const img = document.createElement('img');
+      img.className = 'onizleme';
+      img.alt = etiket;
+      img.src = onizleme;  // telefondaki küçük kopya (data: adresi)
+      balon.insertBefore(img, balon.firstChild);
+      return balon;
+    }
+    async function gorselGonder(dosya, tur) {
+      if (!dosya) return;
+      const soru = input.value.trim();
+      input.value = '';
+      dugmeyiGuncelle();
+      btn.disabled = true; input.disabled = true;
+      let resimler;
+      try {
+        durumYaz(tur === 'foto' ? 'fotoğraf hazırlanıyor…' : 'videodan kareler alınıyor…', 'yaziyor');
+        resimler = tur === 'foto' ? await fotoKucult(dosya) : await videoKareleri(dosya);
+      } catch (err) {
+        addBubble(err.message, 'ai');
+        btn.disabled = false; input.disabled = false; durumYaz('Çevrimiçi');
+        return;
+      }
+      const etiket = (tur === 'foto' ? '📷 Fotoğraf' : '🎬 Video (' + resimler.length + ' kare)') + (soru ? '\\n' + soru : '');
+      const benim = gorselBalonu(resimler[0], etiket);
+      durumYaz('yazıyor…', 'yaziyor');
+      const balon = yaziyorBalonu();
+      try {
+        const headers = { 'Content-Type': 'application/json' };
+        if (TOKEN_MODU) headers['Authorization'] = 'Bearer ' + (token() || '');
+        const res = await fetch('/v1/gorsel', { method: 'POST', headers, body: JSON.stringify({ tur, resimler, soru }) });
+        const data = await res.json().catch(() => ({ reply: 'Görsel gönderilemedi (HTTP ' + res.status + ').' }));
+        balonuDoldur(balon, data.reply || data.hata, etiket);
+        benim.querySelector('.tik').classList.add('okundu');
+        durumYaz('Çevrimiçi');
+      } catch (err) {
+        balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
+        durumYaz('Bağlantı yok', 'yok');
+      }
+      btn.disabled = false; input.disabled = false;
+    }
+    $('foto-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'foto'); e.target.value = ''; });
+    $('video-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'video'); e.target.value = ''; });
 
     // Yapay zekâ cevabını bildirme
     const bildirPencere = $('bildir-pencere');

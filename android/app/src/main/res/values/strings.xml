@@ -11,6 +11,7 @@
     <string name="cancel">Vazgeç</string>
     <string name="key_saved">Anahtar kaydedildi</string>
     <string name="key_cleared">Bulut kapatıldı, BÖRÜ yerel çalışıyor</string>
+    <string name="no_picker">Bu cihazda dosya seçici bulunamadı.</string>
     <string name="no_voice">Bu cihazda konuşma tanıma bulunamadı.</string>
     <string name="menu_server">Sunucu modu (Tailscale)</string>
     <string name="ok">Tamam</string>

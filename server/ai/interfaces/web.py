@@ -22,8 +22,11 @@ from server.ai.guvenlik import EslestirmeHatasi, GuvenlikDeposu, kapsam
 from server.ai.guvenlik.depo import KOD_SURESI_SN
 from server.ai.interfaces.sohbet_sayfasi import SOHBET_HTML
 from server.ai.interfaces.yonetim_sayfasi import YONETIM_HTML
+from server.ai.vision import gorsel
 
 app = Flask(__name__)
+# Fotoğraf/video karesi gönderimi için (en fazla 3 küçültülmüş görsel)
+app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
 # Sahip (parola, tarayıcı/APK) ve eşleştirilmiş cihazlar (Bearer token) birlikte
 basic = HTTPBasicAuth()
 token_auth = HTTPTokenAuth(scheme="Bearer")
@@ -241,6 +244,27 @@ def ask():
         return _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
     with brain_lock:
         reply = brain.handle(text, kapsamlar=k.kapsamlar, cihaz_id=k.cihaz_id)
+    return _answer(reply.full)
+
+
+@app.route("/v1/gorsel", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def gorsel_analizi():
+    """Fotoğraf ya da video kareleri: {"tur": "foto"|"video", "resimler": [...], "soru": ""}."""
+    ip = request.remote_addr or "unknown"
+    if rate_limited(ip):
+        return _answer("Çok fazla istek gönderdin. Biraz bekle.", 429)
+    data = _json()
+    soru = str(data.get("soru") or "").strip()
+    if len(soru) > config.max_message_length():
+        return _answer("Sorun çok uzun, biraz kısalt.", 413)
+    tur = str(data.get("tur") or "")
+    try:
+        resimler = gorsel.dogrula(data.get("resimler"), tur)
+    except gorsel.GorselHatasi as e:
+        return _answer(str(e), 400)
+    with brain_lock:
+        reply = brain.gorsel_analiz(resimler, soru, tur)
     return _answer(reply.full)
 
 

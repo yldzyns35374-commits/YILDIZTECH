@@ -40,7 +40,7 @@ from server.ai.karar import BILINMEYEN_NIYET, Aday, Algi, KararDeposu, Yonlendir
 from server.ai.ols.arastirma import OgrenmeMotoru, konu_cikar, research, save_finding
 from server.ai.ols.arastirma import ogrenme as ogrenme_modulu
 from server.ai.ols.gelisim import GelisimDeposu, GelisimMotoru
-from server.ai.vision import analiz_et
+from server.ai.vision import analiz_et, gorsel
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
@@ -617,6 +617,34 @@ class BoruBrain:
         if self._bulut_hatasi:
             return Reply(f"Buluta ulaşamadım ({self._bulut_hatasi}). {self.persona.unknown()}")
         return Reply(self.persona.unknown(), hint=self._bilinmeyen_nedeni())
+
+    # --- Fotoğraf ve video analizi ---
+    def gorsel_analiz(self, resimler: list[str], soru: str, tur: str) -> Reply:
+        """Doğrulanmış görselleri (foto ya da video kareleri) görsel modele sorar."""
+        self.son_karar, self._son_secim = None, None
+        etiket = "📷 Fotoğraf" if tur == "foto" else "🎬 Video"
+        self.history.append(("Sen", f"[{etiket}] {soru}".strip()))
+        if self.mode == "yerel":
+            cevap = Reply(
+                "Yerel moddayım: görsel analizi için buluta çıkmam gerekiyor.",
+                hint="(Açmak için: mod: otomatik)",
+            )
+        elif get_api_key() is None:
+            cevap = Reply(
+                "Fotoğraf ve video analizi bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        else:
+            self._status("Görsele bakıyorum... 👀")
+            sonuc = gorsel.analiz(resimler, soru, tur)
+            if sonuc.metin:
+                cevap = Reply(
+                    sonuc.metin, hint="(Görsel kaydedilmedi; yalnızca bu cevap için kullanıldı)"
+                )
+            else:
+                cevap = Reply(f"Görseli analiz edemedim: {sonuc.hata[:160]}")
+        self.history.append(("BÖRÜ", cevap.text))
+        return cevap
 
     def _bilinmeyen_nedeni(self) -> str:
         """Neden cevap veremediğini ve ne yapılabileceğini söyler (sessiz 'bilmiyorum' yok)."""

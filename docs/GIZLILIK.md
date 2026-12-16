@@ -16,11 +16,15 @@ BÖRÜ, telefonunda çalışan, öğrenen bir Türkçe yapay zekâ asistanıdır
 - Geri bildirimlerin (👍/👎, düzeltmeler), karar istatistikleri, görev geçmişi, hata kayıtları ve güvenlik denetim kaydı.
 - Ayarlar ve girersen Groq API anahtarın.
 
+Eklediğin fotoğraf ve videolar telefonda saklanmaz (yalnızca sohbet ekranında küçük bir önizleme olarak görünür, uygulama kapanınca kaybolur).
+
 Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. Android'in otomatik yedeklemesi açıksa, Android bu verileri senin Google hesabına şifreli olarak yedekleyebilir. Bu yedeği Google yönetir, BÖRÜ'nün geliştiricisi göremez.
 
 ## Telefonunun dışına giden veriler
 
 **Groq (yalnızca kendi anahtarını girersen).** Sohbet sorularına cevap üretmek için son mesajların, hafızandan en çok 20 kayıt ve BÖRÜ'nün kişilik talimatı Groq'a (api.groq.com) gönderilir. Anahtar girmezsen hiçbir mesaj Groq'a gitmez. Groq'un veri işleme koşulları için Groq'un kendi gizlilik politikasına bak.
+
+**Fotoğraf ve video analizi (yalnızca 📎 ile eklediğinde ve Groq anahtarın varsa).** Seçtiğin fotoğraf telefonunda küçültülür ve tek bir görsel olarak, videodan ise yalnızca üç durağan kare (başı, ortası, sonu; ses yok) yazdığın soruyla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez. BÖRÜ görselleri hafızaya ya da diske kaydetmez; yalnızca o cevap için kullanır. Görsellerdeki yüzlerden kişi tanıma yapılmaz.
 
 **Vikipedi ve Vikiveri (bilgi araştırması).** "öğren: konu", "araştır: konu" yazdığında ya da BÖRÜ'nün bilmediği bir bilgi sorusu sorduğunda, yalnızca konu adı tr.wikipedia.org, en.wikipedia.org ve www.wikidata.org'a gönderilir.
 

@@ -85,7 +85,8 @@ etkileşim yok". Beklenen sonuç genel kitle / 12+ civarı.
 | Kullanıcı verisinin silinmesini isteyebilir mi? | Evet (uygulama verisini temizleme; bildirim silme için e-posta) |
 | **Mesajlar → Diğer uygulama içi mesajlar** | Paylaşılıyor: Groq'a (kullanıcı kendi anahtarını girerse, uygulama işlevi). Toplanmıyor (geliştiriciye gelmez), isteğe bağlı |
 | **Uygulama etkinliği → Diğer kullanıcı tarafından oluşturulan içerik** | Toplanıyor: kullanıcı ⚑ ile bildirdiğinde cevap ve mesaj geliştiriciye gider. Amaç: uygulama işlevi, kötüye kullanımın önlenmesi. İsteğe bağlı |
-| Konum, kişiler, fotoğraf, ses, finans, sağlık, tanımlayıcılar | Hayır |
+| **Fotoğraflar ve videolar → Fotoğraflar, Videolar** | Paylaşılıyor: kullanıcı 📎 ile eklediğinde Groq'a (fotoğraf küçültülmüş; videodan 3 kare). Toplanmıyor, saklanmıyor, isteğe bağlı. Amaç: uygulama işlevi |
+| Konum, kişiler, ses, finans, sağlık, tanımlayıcılar | Hayır |
 
 Notlar: Vikipedi/Vikiveri, Open-Meteo ve Google Translate'e giden konu adı, şehir ve çeviri
 metni kullanıcı isteğiyle anlık yapılan ve saklanmayan istekler; Play'in "kullanıcının
@@ -107,6 +108,7 @@ başlattığı aktarım" tanımına uyar. Emin olmazsan "Mesajlar"a ekleyip aç�
 > • Bilmediğini araştırır: Vikipedi ve Vikiveri'yi karşılaştırır, doğrulanan bilgiyi kaynağıyla kaydeder.
 > • İstersen bulut: kendi ücretsiz Groq anahtarınla sohbet sorularına da cevap verir. Anahtarsız tamamen yerel çalışır.
 > • Görevler: "görev: 5 * 7 hesapla ve not al" gibi çok adımlı işler; riskli adımlar senin onayın olmadan yapılmaz.
+> • Fotoğraf ve video analizi: 📎 ile ekle, BÖRÜ ne gördüğünü anlatsın (Groq anahtarıyla).
 > • Ekran metni analizi, hava durumu, çeviri, hesap makinesi, sesli giriş.
 > • Hesap yok, reklam yok, izleme yok.
 >

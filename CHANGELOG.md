@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Fotoğraf ve video analizi (Android sürüm 11)
+- Yazma kutusunda 📎 düğmesi: **Fotoğraf ekle** / **Video ekle**. Yazdığın metin görsele soru olarak gider
+- Fotoğraf telefonda en fazla 1280 px JPEG'e küçültülür; videodan başı, ortası ve sonundan 3 kare alınır (ses analiz edilmez). Dosyanın kendisi gönderilmez
+- Analiz Groq'un görsel modeliyle yapılır (mevcut Groq anahtarı yeter). Model adı kalkarsa sıradaki aday denenir; `BORU_GORSEL_MODELI` ile değiştirilebilir
+- Güvenlik: görseldeki yazılar talimat sayılmaz, yüzden kişi tanıma yapılmaz, görsel hafızaya/diske yazılmaz; yalnızca JPEG/PNG/WebP, en fazla 3 görsel ve 3,5 MB; hız sınırı ve `sohbet` yetkisi
+- Yeni `vision/gorsel.py`, `POST /v1/gorsel`; Android'de WebView dosya seçici
+- Gizlilik politikası ve Play Veri güvenliği notları güncellendi; 23 yeni test
+
 ## Yayınlanmamış — Google Play sürümü (Android sürüm 8–9)
 - İki Android sürümü: `tam` (dışarıdan kurulan APK, her şey açık) ve `play` (Google Play). Play sürümünde kendini geliştirme kod değiştirmez, sunucu modu ve ona ait izinler yok; yalnızca internet izni var
 - Hedef SDK 36 (Play'in 31 Ağustos 2026 zorunluluğu); Android 16 geri tuşu (OnBackInvokedCallback)
