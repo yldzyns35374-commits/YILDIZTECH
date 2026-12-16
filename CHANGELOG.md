@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Öğrenme motoru (OLS-2 genişletmesi)
+- BÖRÜ bilmediği bir bilgi sorusunda ("X nedir/kimdir/neresidir/ne demek") önce hafızasına bakar, yoksa birden fazla kaynağı araştırır, karşılaştırır ve doğrulanan bilgiyi kaynaklarıyla kaydeder; sonraki sorularda internetsiz hafızadan cevap verir
+- Yeni `ols/arastirma/kaynaklar.py` (Vikipedi tr/en, Vikiveri; paralel), `dogrulama.py` (talimat/kod cümlelerini atma, olgu karşılaştırma, güven ve çelişki), `ogrenme.py` (`OgrenmeMotoru`)
+- Yeni komut: `öğren: konu`. Karar çekirdeğine `ogrenme` motoru eklendi (buluttan sonra, "bilmiyorum"dan önce)
+- Güvenlik: araştırmadaki talimatlar asla komut sayılmaz; talimat bulunan, tek kaynaklı ya da çelişkili bilgi onaysız kaydedilmez; yazma yetkisi olmayan cihaz kaydedemez; otomatik kayıtlar denetim kaydına yazılır; `yerel` modda ve `BORU_OGRENME=kapali` iken ağa çıkılmaz
+- `wikipedia.research` artık dil alır; `Finding` doğrulamadan gelen güveni ve ek kaynakları taşır
+- 39 yeni test (492 → 531); ağ tamamen taklit edildi
+
 ## Yayınlanmamış — Kendini geliştirme motoru (OLS-5, hibrit mod)
 - Yeni `server/ai/ols/gelisim/` (BÖRÜ Self-Evolution Engine): kod tarayıcı ve hata dedektörü, yama üretici, değişiklik politikası, yalıtılmış deneme (sandbox), yedek ve geri alma, öneri/onay deposu, motor, `boru-gelisim` komutu
 - Hibrit mod: biçim, eksik standart kütüphane importu, `expected ':'` ve tek ad yazım hataları izinli dosyalarda, projenin yalıtılmış kopyasında testler kırılmazsa yedek alınarak **otomatik** uygulanır. Çekirdek, hafıza, karar, dil, ajan, arayüz/API, testler, yeni bağımlılık, şema ve büyük değişiklikler **onay** ister. Korunan yollar ve izinli alan dışı **yasak**

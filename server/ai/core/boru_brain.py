@@ -37,7 +37,8 @@ from server.ai.core.vector_memory import search as vector_search
 from server.ai.core.weather import get_weather
 from server.ai.guvenlik import kapsam
 from server.ai.karar import BILINMEYEN_NIYET, Aday, Algi, KararDeposu, Yonlendirici
-from server.ai.ols.arastirma import research, save_finding
+from server.ai.ols.arastirma import OgrenmeMotoru, konu_cikar, research, save_finding
+from server.ai.ols.arastirma import ogrenme as ogrenme_modulu
 from server.ai.ols.gelisim import GelisimDeposu, GelisimMotoru
 from server.ai.vision import analiz_et
 
@@ -49,6 +50,7 @@ WRONG_PATTERN = re.compile(r"^yanl[ıi][sş]\s*:\s*(.+)$", re.IGNORECASE)
 POSITIVE = {"👍", "begendim", "dogru cevap", "iyi cevap"}
 NEGATIVE = {"👎", "begenmedim", "yanlis cevap", "kotu cevap"}
 RESEARCH_PATTERN = re.compile(r"^ara[sş]t[ıi]r\s*:\s*(.+)$", re.IGNORECASE)
+LEARN_PATTERN = re.compile(r"^(?:öğren|ogren)\s*:\s*(.+)$", re.IGNORECASE)
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
@@ -112,9 +114,11 @@ TAM_ESLESME_BONUSU = 0.05
 GUCLU_KAYIT = 0.9  # bu güvenin üstündeki tam eşleşme sinir ağını geçer
 BULUT_GUVENI = {"otomatik": 0.3, "bulut": 0.91}
 BULUT_MALIYETI = 0.1
+OGRENME_GUVENI = 0.25  # buluttan (0.3) sonra, bilinmeyenden önce denenir
+OGRENME_MALIYETI = 0.05
 MOTOR_ADLARI = {
     "kural": "kural", "hafiza": "hafıza", "sinir_agi": "sinir ağı", "bulut": "bulut",
-    "arac": "araç", "cihaz": "cihaz", "bilinmeyen": "bilinmeyen",
+    "arac": "araç", "cihaz": "cihaz", "ogrenme": "öğrenme", "bilinmeyen": "bilinmeyen",
 }  # fmt: skip
 
 # Hafızayı, kişiliği veya modeli kalıcı olarak değiştiren komutlar (yetki: hafiza_yaz)
@@ -228,8 +232,63 @@ class BoruBrain:
         self._cihaz_id: int | None = None
         self._ajan = ajan  # None ise ilk görevde kurulur
         self._gelisim = gelisim  # None ise ilk kullanımda kurulur
+        self._ogrenme: OgrenmeMotoru | None = None
         self.gelisim_arka_plan = True  # 'kendini onar' testleri uzun sürer: ayrı iş parçacığında
         self.son_onarim = None
+
+    # --- Öğrenme motoru (OLS-2 genişletmesi) ---
+    @property
+    def ogrenme(self) -> OgrenmeMotoru:
+        if self._ogrenme is None:
+            self._ogrenme = OgrenmeMotoru(self.memory, denetci=self._denetle)
+        return self._ogrenme
+
+    def _ogren_komutu(self, konu: str) -> Reply:
+        yazabilir = kapsam.HAFIZA_YAZ in self._kapsamlar
+        self._status("Öğreniyorum: hafızama ve kaynaklara bakıyorum... 🔎")
+        sonuc = self.ogrenme.ogren(konu, kaydedebilir=yazabilir)
+        if sonuc.durum == ogrenme_modulu.BILINIYOR:
+            self._turn_key, self._turn_source = sonuc.kayit, "hafiza"
+            return Reply(f"Bunu zaten biliyorum: {sonuc.cevap}")
+        return self._ogrenme_yaniti(sonuc, yazabilir)
+
+    def _ogrenme_yaniti(self, sonuc, yazabilir: bool) -> Reply:
+        if sonuc.durum == ogrenme_modulu.KAYDEDILDI:
+            self._turn_key, self._turn_source = sonuc.konu, "hafiza"
+            return Reply(sonuc.mesaj, hint="(Yanlışsa: yanlış: doğru bilgi — ya da unut: konu)")
+        if sonuc.durum != ogrenme_modulu.ONAY_BEKLIYOR:
+            return Reply(sonuc.mesaj)
+        if not yazabilir:
+            return Reply(sonuc.mesaj, hint="(Bu cihazın hafızaya yazma yetkisi yok.)")
+        self.pending_research = sonuc.bulgu
+        return Reply(
+            sonuc.mesaj + "\nYeterince doğrulanamadı; onayın olmadan kaydetmiyorum.",
+            hint="(Hafızaya almak için: onayla — vazgeçmek için: reddet)",
+        )
+
+    def _m_ogrenme(self, algi: Algi) -> Aday | None:
+        # Yerel modda internete çıkılmaz; değerlendirme de bu modda çalışır
+        if self.mode == "yerel" or ogrenme_modulu.mod() == "kapali":
+            return None
+        konu = konu_cikar(algi.metin)
+        if konu is None:
+            return None
+        return Aday(
+            "ogrenme",
+            OGRENME_GUVENI,
+            lambda: self._ogrenme_cevabi(konu),
+            maliyet=OGRENME_MALIYETI,
+            gerekce=f"konu: {konu}",
+        )
+
+    def _ogrenme_cevabi(self, konu: str) -> Reply | None:
+        self._status("Bunu bilmiyorum, araştırıp öğreniyorum... 🔎")
+        yazabilir = kapsam.HAFIZA_YAZ in self._kapsamlar
+        # Hafıza motoru zaten önce denendi: doğrudan kaynaklara gidilir
+        sonuc = self.ogrenme.ogren(konu, kaydedebilir=yazabilir, hafizaya_bak=False)
+        if sonuc.durum in (ogrenme_modulu.BULUNAMADI, ogrenme_modulu.KAPALI):
+            return None  # sıradaki aday (bilinmeyen) cevaplar
+        return self._ogrenme_yaniti(sonuc, yazabilir)
 
     # --- OLS-5: kendini geliştirme ---
     @property
@@ -453,6 +512,7 @@ class BoruBrain:
             _Motor("sinir_agi", self._m_sinir_agi),
             _Motor("hafiza", self._m_hafiza),
             _Motor("bulut", self._m_bulut),
+            _Motor("ogrenme", self._m_ogrenme),
             _Motor("bilinmeyen", self._m_bilinmeyen),
         ]
 
@@ -736,6 +796,9 @@ class BoruBrain:
                 f"📚 {finding.title}\n{finding.summary}\nKaynak: {finding.url}",
                 hint="(Hafızaya almak için: onayla — vazgeçmek için: reddet)",
             )
+
+        if m := LEARN_PATTERN.match(text):
+            return self._ogren_komutu(m.group(1))
 
         if low == "onayla":
             if not self.pending_research:

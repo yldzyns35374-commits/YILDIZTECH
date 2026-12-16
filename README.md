@@ -51,6 +51,7 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `onayla <no>` / `reddet <no>` | Onay bekleyen görev adımı (dış etkili işler her zaman onay ister) |
 | `görevler` | Son görevler ve durumları |
 | `ekran: <metin>` | Ekran/OCR metnini çözümler: düğmeler, alanlar, varlıklar; hassas bilgiyi maskeler |
+| `öğren: konu` | Hafızaya bakar, yoksa Vikipedi (tr/en) ve Vikiveri'yi karşılaştırır; doğrulananı kaynağıyla kaydeder, kalanını onaya sunar (`BORU_OGRENME=hibrit/onayli/kapali`) |
 | `kendini onar` / `neden çalışmıyorsun` | Kodunu tarar, güvenli hataları test edip düzeltir, kritik olanları önerir (yönetim yetkisi; bkz. docs/GELISIM.md) |
 | `öneriler` / `öneri onayla N` / `geri al N` | Kod değişikliği önerileri, onay ve geri alma |
 | `dur` | Acil durdurma: ajan ve otonom işler durur (`boru-guvenlik devam` ile kalkar) |
