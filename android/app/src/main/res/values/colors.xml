@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="boru_primary">#667EEA</color>
-    <color name="boru_dark">#764BA2</color>
+    <!-- Gece mavisi tema (web arayüzüyle aynı) -->
+    <color name="boru_gece">#050B1F</color>
+    <color name="boru_ust">#060C1F</color>
+    <color name="boru_mavi">#2F8CFF</color>
 </resources>

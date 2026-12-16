@@ -10,9 +10,9 @@ içinde taşır. Uygulama açılınca BÖRÜ'nün web sunucusu telefonda yalnız
 | Konu | Ayrıntı |
 |---|---|
 | İnternetsiz | Kurallar, sinir ağı ve hafıza telefonda çalışır |
-| Bulut | Menü → **Bulut anahtarı (Groq)**. Anahtar yalnızca telefonda saklanır |
-| Cihazlar | Menü → **Cihazlar ve eşleştirme**: kod üret, cihazları listele/iptal et |
-| Sunucu modu | Menü → **Sunucu modu (Tailscale)**: telefon, eşleştirilmiş diğer cihazlarına BÖRÜ sunucusu olur (aşağıya bak) |
+| Bulut | ⋮ → Uygulama ayarları → **Bulut anahtarı (Groq)**. Anahtar yalnızca telefonda saklanır |
+| Cihazlar | ⋮ → **Cihazlar ve eşleştirme**: kod üret, cihazları listele/iptal et |
+| Sunucu modu | ⋮ → Uygulama ayarları → **Sunucu modu (Tailscale)**: telefon, eşleştirilmiş diğer cihazlarına BÖRÜ sunucusu olur (aşağıya bak) |
 | Hafıza | `database/` uygulamanın özel klasöründedir; güncellemede korunur |
 | Güvenlik | Yerel sunucu her kurulumda rastgele şifre kullanır, diğer uygulamalar erişemez |
 | Ses | 🎤 düğmesi Android'in konuşma tanıma ekranını açar (Türkçe) |
@@ -30,9 +30,9 @@ Telefonu kendi cihazların için 7/24 BÖRÜ sunucusu yapar. Ücretsizdir; port
 açmak, alan adı veya sertifika gerekmez.
 
 1. Telefona ve diğer cihazlarına **Tailscale** kur, hepsinde aynı hesapla bağlan.
-2. BÖRÜ'de Menü → **Sunucu modu (Tailscale)**. Ekrandaki adresi not al
+2. BÖRÜ'de sağ üstteki ⋮ → Uygulama ayarları → **Sunucu modu (Tailscale)**. Ekrandaki adresi not al
    (ör. `http://100.101.102.103:8000/c`).
-3. Menü → **Cihazlar ve eşleştirme** → **Kod üret**.
+3. ⋮ → **Cihazlar ve eşleştirme** → **Kod üret**.
 4. Diğer cihazda adresi aç, 6 haneli kodu gir. Bitti.
 
 Nasıl korunur:

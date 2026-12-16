@@ -99,23 +99,14 @@ def sunucu_adresi() -> str:
     return web.uzak_adres or ""
 
 
-# Telefon düzeni: masaüstü web arayüzü ortada 90vh yüksekliğinde bir kart. Telefonda
-# sayfa ekranı tam doldurur; yükseklik vh yerine %100 olduğu için klavye açılınca
-# WebView ile birlikte küçülür ve yazma alanı klavyenin hemen üstünde kalır.
+# Telefon düzeni: sayfa ekranı tam doldurur; yükseklik görünen alana (visualViewport)
+# sabitlenir, böylece klavye açılınca yazma kutusu klavyenin hemen üstünde kalır.
 MOBILE_HEAD = """
 <style id="boru-mobile">
-  html, body { height: 100%; overflow: hidden; }
-  body { min-height: 0 !important; padding: 0 !important; display: block !important; }
-  .container {
-    height: 100% !important; max-width: none !important;
-    border-radius: 0 !important; box-shadow: none !important;
-  }
-  header { padding: 0.6rem 1rem !important; }
-  header p { display: none; }
-  #log { padding: 1rem !important; }
-  .input-row { padding: 0.5rem !important; align-items: center; }
-  #q { min-width: 0; }
-  #send { padding: 0.75rem 1rem !important; }
+  /* Uygulamada pencere zaten tam ekran: masaüstü gölgesi ve kenar boşlukları gereksiz */
+  html, body { overflow: hidden; }
+  .uygulama { max-width: none !important; box-shadow: none !important; }
+  #log { padding-left: 0.6rem !important; padding-right: 0.6rem !important; }
 </style>
 <script>
   // Sayfayı görünen alanın gerçek yüksekliğine sabitle: klavye nasıl bildirilirse

@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Gece mavisi arayüz (Android sürüm 6)
+- Sohbet ekranı yeniden tasarlandı: ay ve kurt arka planı, BÖRÜ avatarı ve "Çevrimiçi / yazıyor…" durumu olan başlık, mavi parlak kenarlı balonlar, saat ve ✓✓ (cevap gelince mavi), "yazıyor" animasyonu
+- Yazma kutusu: emoji seçici; yazı yokken 🎤, yazı varken gönder düğmesi
+- ⋮ menüsü: Cihazlar ve eşleştirme, "Son cevap neden?", Öğrendiklerim (karar özeti), Hafıza özeti, Komutlar; eşleştirilmiş cihazda "Bu cihazın eşleşmesini unut"
+- `/cihazlar` ve eşleştirme ekranı aynı koyu temaya geçti
+- APK: Android'in mor başlık çubuğu kaldırıldı (başlık artık web arayüzünde); durum çubuğu, alt çubuk ve uygulama simgesi lacivert/mavi. Uygulama ayarları (sunucu modu, Groq anahtarı, sürüm) ⋮ → **Uygulama ayarları** ile açılır
+- PWA simgesi artık dış bir siteden (via.placeholder.com) değil BÖRÜ'nün kendisinden geliyor
+- Arayüz HTML'i `interfaces/sohbet_sayfasi.py` dosyasına taşındı
+
 ## Yayınlanmamış — Faz 2: Karar çekirdeği
 - Yeni `server/ai/karar/`: her motor (kural, araç, cihaz, sinir ağı, hafıza, bulut) bir **aday** cevap önerir; yönlendirici `güven × başarı(motor, niyet) − λ × maliyet + bonus` ile puanlayıp en iyisini çalıştırır. Seçilen cevap veremezse (ör. bulut hatası) sıradakine geçilir
 - Pahalı işler (bulut, hava, çeviri, cihaz komutları) yalnızca seçilirlerse çalışır; niyet artık mesaj başına bir kez hesaplanır (önce 3 kez)

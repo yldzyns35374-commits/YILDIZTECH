@@ -31,6 +31,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
     private String baseUrl;
     private String user;
     private String pass;
+    private View menuCapasi;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,7 +66,7 @@ public class MainActivity extends Activity {
         ensureCredentials();
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#667EEA"));
+        root.setBackgroundColor(Color.parseColor("#060C1F"));
         web = new WebView(this);
         web.setVisibility(View.INVISIBLE);
         status = new TextView(this);
@@ -75,6 +77,9 @@ public class MainActivity extends Activity {
         status.setPadding(48, 48, 48, 48);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         root.addView(status, new FrameLayout.LayoutParams(-1, -1));
+        // Web başlığındaki ⋮ "Uygulama ayarları" menüsü sağ üstten açılır
+        menuCapasi = new View(this);
+        root.addView(menuCapasi, new FrameLayout.LayoutParams(1, 1, Gravity.TOP | Gravity.END));
         applyInsets(root);
         setContentView(root);
 
@@ -173,7 +178,8 @@ public class MainActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             android.graphics.Insets i = insets.getInsets(
                     WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
-            v.setPadding(i.left, 0, i.right, i.bottom);
+            // Üst: durum çubuğu kadar boşluk (arkası başlık rengiyle aynı lacivert)
+            v.setPadding(i.left, i.top, i.right, i.bottom);
             // Tüket: WebView klavye boşluğunu bir kez daha düşmesin (yoksa araya beyaz şerit girer)
             return WindowInsets.CONSUMED;
         });
@@ -198,6 +204,12 @@ public class MainActivity extends Activity {
             + "if(r&&r.onerror)r.onerror({error:e});};})();";
 
     private class VoiceBridge {
+        /** Web başlığındaki ⋮ menüsünden: Android ayarları (sunucu modu, Groq, sürüm). */
+        @JavascriptInterface
+        public void menu() {
+            runOnUiThread(MainActivity.this::ayarMenusunuGoster);
+        }
+
         @JavascriptInterface
         public void startVoice(String lang) {
             new Handler(Looper.getMainLooper()).post(() -> {
@@ -237,6 +249,14 @@ public class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException ignored) {
         }
         return true;
+    }
+
+    private void ayarMenusunuGoster() {
+        PopupMenu p = new PopupMenu(this, menuCapasi, Gravity.END);
+        onCreateOptionsMenu(p.getMenu());
+        onPrepareOptionsMenu(p.getMenu());
+        p.setOnMenuItemClickListener(this::onOptionsItemSelected);
+        p.show();
     }
 
     @Override
