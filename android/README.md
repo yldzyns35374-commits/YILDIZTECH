@@ -11,7 +11,8 @@ içinde taşır. Uygulama açılınca BÖRÜ'nün web sunucusu telefonda yalnız
 |---|---|
 | İnternetsiz | Kurallar, sinir ağı ve hafıza telefonda çalışır |
 | Bulut | Menü → **Bulut anahtarı (Groq)**. Anahtar yalnızca telefonda saklanır |
-| Cihazlar | Menü → **Cihazlar ve eşleştirme**: kod üret, cihazları listele/iptal et. Uzak cihazlar sunucu modu (Tailscale) gelince bağlanabilir |
+| Cihazlar | Menü → **Cihazlar ve eşleştirme**: kod üret, cihazları listele/iptal et |
+| Sunucu modu | Menü → **Sunucu modu (Tailscale)**: telefon, eşleştirilmiş diğer cihazlarına BÖRÜ sunucusu olur (aşağıya bak) |
 | Hafıza | `database/` uygulamanın özel klasöründedir; güncellemede korunur |
 | Güvenlik | Yerel sunucu her kurulumda rastgele şifre kullanır, diğer uygulamalar erişemez |
 | Ses | 🎤 düğmesi Android'in konuşma tanıma ekranını açar (Türkçe) |
@@ -22,6 +23,34 @@ Bilinen sınırlar:
   (BÖRÜ "Termux API kurulu değil" der).
 - APK'ya kişisel veri konmaz (hafıza, profil). Hafızanı taşımak için
   `hafıza dışa aktar` / `öğret:` komutlarını kullan.
+
+## Sunucu modu (Tailscale)
+
+Telefonu kendi cihazların için 7/24 BÖRÜ sunucusu yapar. Ücretsizdir; port
+açmak, alan adı veya sertifika gerekmez.
+
+1. Telefona ve diğer cihazlarına **Tailscale** kur, hepsinde aynı hesapla bağlan.
+2. BÖRÜ'de Menü → **Sunucu modu (Tailscale)**. Ekrandaki adresi not al
+   (ör. `http://100.101.102.103:8000/c`).
+3. Menü → **Cihazlar ve eşleştirme** → **Kod üret**.
+4. Diğer cihazda adresi aç, 6 haneli kodu gir. Bitti.
+
+Nasıl korunur:
+- Sunucu **yalnızca Tailscale arayüzünün** (`tun`) adresine bağlanır: bulunduğun
+  Wi‑Fi ağı ya da internet erişemez. Bağlantıyı Tailscale (WireGuard) şifreler.
+  Bazı operatörlerin mobil veride verdiği `100.64.x.x` adresleri kullanılmaz.
+- Python tarafında ikinci kat: yalnızca `127.0.0.1` ve Tailscale ağlarından
+  (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`) gelen istek kabul edilir.
+- Telefonun kendi şifresi (sahip) **uzaktan geçmez**; uzaktan yalnızca
+  eşleştirilmiş cihazlar kendi token'ı ve yetkileriyle girer.
+- Tailscale kapanırsa uzak erişim de kapanır; açılınca kendiliğinden geri gelir.
+
+Çalışır kalması için:
+- Kalıcı bir bildirim görünür ("BÖRÜ sunucu modu"); **Durdur** ile kapanır.
+- Telefon kilitliyken de cevap vermesi için ilk açılışta **Pil ayarı** ile pil
+  kısıtlamasını kaldır. vivo'da ayrıca: Ayarlar → Pil → Arka planda yüksek güç
+  tüketimi → BÖRÜ'ye izin ver.
+- Telefon yeniden başlarsa veya uygulama güncellenirse sunucu modu kendiliğinden açılır.
 
 ## Derleme
 

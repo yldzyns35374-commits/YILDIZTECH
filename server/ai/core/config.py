@@ -1,5 +1,6 @@
 """Merkezi ayarlar. Hepsi ortam değişkeniyle (veya .env ile) değiştirilebilir."""
 
+import ipaddress
 import logging
 import os
 from pathlib import Path
@@ -23,6 +24,26 @@ def web_host() -> str:
 
 def web_port() -> int:
     return _int("BORU_PORT", 8000)
+
+
+def sahip_yalniz_yerel() -> bool:
+    """Açıksa sahip parolası yalnızca bu cihazdan (127.0.0.1) kabul edilir; uzaktan
+    yalnızca eşleştirilmiş cihazların token'ı geçer (telefon sunucu modu)."""
+    return os.environ.get("BORU_SAHIP_YALNIZ_YEREL", "").strip().lower() in ("1", "true", "evet")
+
+
+def izinli_aglar() -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
+    """BORU_IZINLI_AGLAR='127.0.0.0/8,100.64.0.0/10': yalnızca bu ağlardan istek kabul edilir.
+    Boşsa sınır yok. Hatalı girdiler yok sayılır (ve günlüğe yazılır)."""
+    aglar = []
+    for parca in os.environ.get("BORU_IZINLI_AGLAR", "").split(","):
+        if not (parca := parca.strip()):
+            continue
+        try:
+            aglar.append(ipaddress.ip_network(parca, strict=False))
+        except ValueError:
+            logging.getLogger(__name__).warning("BORU_IZINLI_AGLAR: geçersiz ağ %r", parca)
+    return aglar
 
 
 def max_message_length() -> int:

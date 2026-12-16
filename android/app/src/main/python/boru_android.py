@@ -3,6 +3,10 @@
 MainActivity, BÖRÜ kodunu yazılabilir bir klasöre (base_dir) kopyalar ve
 start() çağırır. Proje dosyalarındaki BASE_DIR / "database" yolları böylece
 o klasörü gösterir; hafıza uygulama güncellense de korunur.
+
+Sunucu modu (sunucu_ac): aynı uygulama ikinci bir adreste, yalnızca Tailscale
+arayüzünün IP'sinde dinlenir. Uzaktan yalnızca eşleştirilmiş cihazlar (token)
+girebilir; sahip parolası yalnızca telefonun kendisinden geçer.
 """
 
 import os
@@ -10,6 +14,13 @@ import sys
 import threading
 
 _server = None
+_uzak = None
+_uzak_istek = None  # istenen (host, port); port 0 olabilir
+_uzak_lock = threading.Lock()
+
+# Uzaktan erişime izin verilen ağlar: telefonun kendisi ve Tailscale (100.64.0.0/10,
+# fd7a:115c:a1e0::/48). Sunucu zaten yalnızca Tailscale IP'sine bağlanır; bu ikinci kat.
+IZINLI_AGLAR = "127.0.0.0/8,::1/128,100.64.0.0/10,fd7a:115c:a1e0::/48"
 
 
 def start(base_dir: str, user: str, password: str, groq_key: str = "") -> int:
@@ -25,7 +36,8 @@ def start(base_dir: str, user: str, password: str, groq_key: str = "") -> int:
     # web.py bunları içe aktarılırken okur: önce ayarla
     os.environ["BORU_USER"] = user
     os.environ["BORU_PASS"] = password
-    os.environ.setdefault("BORU_RATE_LIMIT", "0")  # tek kullanıcı, yerel
+    os.environ["BORU_SAHIP_YALNIZ_YEREL"] = "1"  # sahip parolası uzaktan geçmez
+    os.environ["BORU_IZINLI_AGLAR"] = IZINLI_AGLAR
     set_groq_key(groq_key)
 
     from werkzeug.serving import make_server
@@ -39,6 +51,52 @@ def start(base_dir: str, user: str, password: str, groq_key: str = "") -> int:
     _server = make_server("127.0.0.1", 0, web.app, threaded=True)
     threading.Thread(target=_server.serve_forever, name="boru-web", daemon=True).start()
     return _server.server_port
+
+
+def sunucu_ac(host: str, port: int) -> str:
+    """Uzak erişimi host:port üzerinde açar ve adresi döndürür. Zaten aynı adreste
+    açıksa dokunmaz; farklı adresteyse (Tailscale IP'si değiştiyse) yeniden açar."""
+    global _uzak, _uzak_istek
+    from werkzeug.serving import make_server
+
+    from server.ai.interfaces import web
+
+    with _uzak_lock:
+        if _uzak is not None:
+            if _uzak_istek == (host, port):
+                return web.uzak_adres
+            _kapat()
+        _uzak = make_server(host, port, web.app, threaded=True)
+        _uzak_istek = (host, port)
+        threading.Thread(target=_uzak.serve_forever, name="boru-uzak", daemon=True).start()
+        adres_host = f"[{host}]" if ":" in host else host
+        web.uzak_adres = f"http://{adres_host}:{_uzak.server_port}"
+        return web.uzak_adres
+
+
+def _kapat() -> None:
+    global _uzak, _uzak_istek
+    from server.ai.interfaces import web
+
+    _uzak_istek = None
+    if _uzak is not None:
+        _uzak.shutdown()
+        _uzak.server_close()
+        _uzak = None
+    web.uzak_adres = None
+
+
+def sunucu_kapat() -> None:
+    """Uzak erişimi kapatır (telefondaki arayüz çalışmaya devam eder)."""
+    with _uzak_lock:
+        _kapat()
+
+
+def sunucu_adresi() -> str:
+    """Açıksa uzak adres, değilse boş metin."""
+    from server.ai.interfaces import web
+
+    return web.uzak_adres or ""
 
 
 # Telefon düzeni: masaüstü web arayüzü ortada 90vh yüksekliğinde bir kart. Telefonda

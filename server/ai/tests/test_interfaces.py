@@ -143,8 +143,13 @@ def test_web_non_json_body_is_safe(client):
 
 def test_web_rate_limit(client, monkeypatch):
     monkeypatch.setenv("BORU_RATE_LIMIT", "2")
-    codes = [client.post("/ask", json={"text": "5+5"}).status_code for _ in range(3)]
+    uzak = {"REMOTE_ADDR": "10.0.0.5"}
+    codes = [
+        client.post("/ask", json={"text": "5+5"}, environ_base=uzak).status_code for _ in range(3)
+    ]
     assert codes == [200, 200, 429]
+    # Bu cihazın kendisi (127.0.0.1) sınırlanmaz
+    assert client.post("/ask", json={"text": "5+5"}).status_code == 200
 
 
 def test_rate_limit_window_and_disable(monkeypatch):

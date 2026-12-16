@@ -108,6 +108,7 @@ YONETIM_HTML = """
     const RISKLI = ['arac_riskli', 'yonetim'];
     const TOTP_VAR = {{ 'true' if totp_var else 'false' }};
     const OLAYLAR = {{ olaylar | tojson }};
+    const UZAK_ADRES = {{ uzak_adres | tojson }};
     const $ = (id) => document.getElementById(id);
     let sayac = null;
 
@@ -176,10 +177,11 @@ YONETIM_HTML = """
       $('kod').textContent = kod.slice(0, 3) + ' ' + kod.slice(3);
       $('kod-kutu').style.display = 'block';
       const yerel = ['127.0.0.1', 'localhost'].includes(location.hostname);
-      $('adres-notu').textContent = yerel
-        ? 'Bu sunucu şu an yalnızca bu cihaza açık. Uzak cihazlar, sunucu modu (Tailscale) ' +
-          'açıldığında bu telefonun adresindeki /c sayfasından bağlanabilir.'
-        : 'Yeni cihazda ' + location.origin + '/c adresini aç ve bu kodu gir.';
+      const adres = UZAK_ADRES || (yerel ? null : location.origin);
+      $('adres-notu').textContent = adres
+        ? 'Yeni cihazda ' + adres + '/c adresini aç ve bu kodu gir.'
+        : 'Bu sunucu şu an yalnızca bu cihaza açık. Uzak cihazlar için menüden ' +
+          'sunucu modunu (Tailscale) aç.';
       const bitis = Date.now() + sure * 1000;
       clearInterval(sayac);
       const guncelle = () => {

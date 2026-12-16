@@ -58,7 +58,9 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `BORU_HOST` | `127.0.0.1` | Web adresi. `0.0.0.0` ağa açar |
 | `BORU_PORT` | `8000` | Web portu |
 | `BORU_MAX_MESSAGE` | `1000` | Mesaj uzunluk sınırı |
-| `BORU_RATE_LIMIT` | `30` | IP başına dakikada mesaj (0 = sınırsız) |
+| `BORU_RATE_LIMIT` | `30` | IP başına dakikada mesaj (0 = sınırsız). Bu cihazın kendisi (127.0.0.1) sınırlanmaz |
+| `BORU_SAHIP_YALNIZ_YEREL` | kapalı | `1`: sahip parolası yalnızca bu cihazdan geçer; uzaktan yalnızca eşleştirilmiş cihazlar (token) |
+| `BORU_IZINLI_AGLAR` | — | Yalnızca bu ağlardan istek kabul edilir, ör. `127.0.0.0/8,100.64.0.0/10` (Tailscale) |
 | `BORU_LOG_LEVEL` | `WARNING` | Günlük düzeyi |
 
 ## REST API
