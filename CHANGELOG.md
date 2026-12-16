@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Faz 1: Telefon sunucu modu (Android sürüm 5)
+- APK: Menü → **Sunucu modu (Tailscale)**. Telefon, eşleştirilmiş diğer cihazlara BÖRÜ sunucusu olur: `http://100.x.y.z:8000/c`
+- Sunucu yalnızca Tailscale arayüzünün (`tun`) IPv4 adresine bağlanır; Wi‑Fi ağına ve internete kapalı. Operatörlerin mobil veride verdiği `100.64.x.x` adresleri kullanılmaz
+- Ön plan servisi (bildirimde **Durdur**), ekran kapalıyken uyanık kalma, telefon açılınca ve güncellemeden sonra kendiliğinden başlama; Tailscale kapanıp açılınca uzak erişim kendiliğinden kapanır/açılır
+- Tailscale yoksa kurulum yönergesi ve Tailscale'i açan düğme; pil kısıtlamasını kaldırma kısayolu
+- Sunucu: `BORU_SAHIP_YALNIZ_YEREL` (sahip parolası yalnızca 127.0.0.1'den) ve `BORU_IZINLI_AGLAR` (ağ izin listesi); APK ikisini de açar. Bu cihazın kendisi hız sınırına takılmaz (APK'daki `BORU_RATE_LIMIT=0` kaldırıldı, uzak cihazlar sınırlı)
+- `/cihazlar` sayfası, sunucu modu açıksa eşleştirme adresini gösterir
+- APK başlatma kodu ekran ve servisin ortak kullandığı `BoruCekirdek` sınıfına taşındı
+- 7 yeni test (315 → 322 geçer); Android lint temiz (yalnızca bilinçli: süresiz wake lock)
+
 ## Yayınlanmamış — Faz 1: APK'da eşleştirme ekranı (Android sürüm 4)
 - Yeni `/cihazlar` sayfası (yalnızca sahip parolasıyla): yetki seçerek eşleştirme kodu üret (geri sayımlı), eşleşmiş cihazları gör ve tek dokunuşla iptal et, son güvenlik olaylarını izle. Riskli yetki (`arac_riskli`, `yonetim`) vermeden önce onay ister; TOTP kuruluysa `yonetim` için kod ister
 - APK menüsüne "Cihazlar ve eşleştirme"; sohbet başlığına 🔐 bağlantısı (yalnızca sahip görünümünde)

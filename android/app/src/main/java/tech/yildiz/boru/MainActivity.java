@@ -12,6 +12,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.speech.RecognizerIntent;
 import android.text.InputType;
 import android.util.Log;
@@ -32,23 +34,11 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
-import com.chaquo.python.android.AndroidPlatform;
 
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.List;
 
 /**
  * BÖRÜ'yü telefonda çalıştırır: Python çekirdeği (Chaquopy) yerel bir web
@@ -56,9 +46,9 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final String TAG = "BORU";
-    private static final String PREFS = "boru";
-    private static final String ASSET_ROOT = "boru";
     private static final int REQ_VOICE = 41;
+    private static final int REQ_BILDIRIM = 42;
+    private static final String TAILSCALE_PAKETI = "com.tailscale.ipn";
 
     private SharedPreferences prefs;
     private WebView web;
@@ -70,7 +60,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        prefs = BoruCekirdek.prefs(this);
         ensureCredentials();
 
         FrameLayout root = new FrameLayout(this);
@@ -93,36 +83,22 @@ public class MainActivity extends Activity {
             web.restoreState(savedInstanceState);
         }
         startBoru();
+        // Sunucu modu açık bırakıldıysa (ör. sistem servisi kapattıysa) yeniden başlat
+        if (prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false)) SunucuServisi.baslat(this);
     }
 
     // ------------------------------------------------------------ başlatma
 
-    /** Yerel sunucu için cihaza özgü rastgele şifre: diğer uygulamalar BÖRÜ'ye erişemez. */
     private void ensureCredentials() {
-        user = prefs.getString("user", null);
-        pass = prefs.getString("pass", null);
-        if (user == null || pass == null) {
-            byte[] b = new byte[24];
-            new SecureRandom().nextBytes(b);
-            StringBuilder sb = new StringBuilder();
-            for (byte x : b) sb.append(String.format("%02x", x));
-            user = "boru";
-            pass = sb.toString();
-            prefs.edit().putString("user", user).putString("pass", pass).apply();
-        }
+        String[] k = BoruCekirdek.kimlik(this);
+        user = k[0];
+        pass = k[1];
     }
 
     private void startBoru() {
         new Thread(() -> {
             try {
-                File base = new File(getFilesDir(), ASSET_ROOT);
-                installAssets(base);
-                if (!Python.isStarted()) {
-                    Python.start(new AndroidPlatform(this));
-                }
-                PyObject mod = Python.getInstance().getModule("boru_android");
-                int port = mod.callAttr("start", base.getAbsolutePath(), user, pass,
-                        prefs.getString("groq_key", "")).toInt();
+                int port = BoruCekirdek.baslat(this);
                 baseUrl = "http://127.0.0.1:" + port + "/";
                 runOnUiThread(() -> {
                     if (web.getUrl() == null || !web.getUrl().startsWith(baseUrl)) {
@@ -136,58 +112,6 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> status.setText(getString(R.string.start_error, String.valueOf(t))));
             }
         }, "boru-start").start();
-    }
-
-    /**
-     * BÖRÜ kodunu APK'dan yazılabilir klasöre kopyalar. Kod her güncellemede
-     * yenilenir; database/ içindeki dosyalar yalnızca yoksa yazılır (hafıza korunur).
-     */
-    private void installAssets(File base) throws IOException, PackageManager.NameNotFoundException {
-        long stamp = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
-        if (prefs.getLong("assets_stamp", -1) == stamp && new File(base, "server").isDirectory()) {
-            return;
-        }
-        deleteRecursive(new File(base, "server"));
-        for (String rel : readAssetList()) {
-            File out = new File(base, rel);
-            if (rel.startsWith("database/") && out.exists()) continue;
-            File parent = out.getParentFile();
-            if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-                throw new IOException("Klasör oluşturulamadı: " + parent);
-            }
-            try (InputStream in = getAssets().open(ASSET_ROOT + "/" + rel);
-                 OutputStream os = new FileOutputStream(out)) {
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) os.write(buf, 0, n);
-            }
-        }
-        // Yeni kurulumda boş veri klasörleri
-        for (String d : new String[]{"database/memory", "database/knowledge", "database/model", "database/eval"}) {
-            //noinspection ResultOfMethodCallIgnored
-            new File(base, d).mkdirs();
-        }
-        prefs.edit().putLong("assets_stamp", stamp).apply();
-    }
-
-    private List<String> readAssetList() throws IOException {
-        List<String> list = new ArrayList<>();
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(
-                getAssets().open(ASSET_ROOT + "/files.txt"), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = r.readLine()) != null) {
-                line = line.trim();
-                if (!line.isEmpty()) list.add(line);
-            }
-        }
-        return list;
-    }
-
-    private static void deleteRecursive(File f) {
-        File[] kids = f.listFiles();
-        if (kids != null) for (File k : kids) deleteRecursive(k);
-        //noinspection ResultOfMethodCallIgnored
-        f.delete();
     }
 
     // ------------------------------------------------------------ WebView
@@ -316,8 +240,23 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        MenuItem m = menu.findItem(R.id.menu_server);
+        if (m != null) m.setChecked(prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false));
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
+        if (id == R.id.menu_server) {
+            if (prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false)) {
+                sunucuyuKapat();
+            } else {
+                sunucuyuAc();
+            }
+            return true;
+        }
         if (id == R.id.menu_reload) {
             if (baseUrl != null) web.loadUrl(baseUrl);
             return true;
@@ -355,6 +294,72 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    // ------------------------------------------------------------ sunucu modu
+
+    /** Uzak erişimi Tailscale üzerinden açar. Tailscale yoksa nasıl kurulacağını söyler. */
+    private void sunucuyuAc() {
+        String ip = BoruCekirdek.tailscaleAdresi();
+        if (ip == null) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.ts_missing_title)
+                    .setMessage(R.string.ts_missing_message)
+                    .setPositiveButton(R.string.ts_open, (d, w) -> tailscaleAc())
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_BILDIRIM);
+        }
+        prefs.edit().putBoolean(BoruCekirdek.SUNUCU_MODU, true).apply();
+        SunucuServisi.baslat(this);
+        String adres = "http://" + ip + ":" + BoruCekirdek.SUNUCU_PORTU + "/c";
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(R.string.server_on_title)
+                .setMessage(getString(R.string.server_on_message, adres))
+                .setPositiveButton(R.string.menu_devices, (d, w) -> {
+                    if (baseUrl != null) web.loadUrl(baseUrl + "cihazlar");
+                })
+                .setNegativeButton(R.string.ok, null);
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (!pm.isIgnoringBatteryOptimizations(getPackageName())) {
+            b.setNeutralButton(R.string.battery, (d, w) -> pilKisitlamasiniKaldir());
+        }
+        b.show();
+    }
+
+    private void sunucuyuKapat() {
+        prefs.edit().putBoolean(BoruCekirdek.SUNUCU_MODU, false).apply();
+        SunucuServisi.durdur(this);
+        Toast.makeText(this, R.string.server_off, Toast.LENGTH_SHORT).show();
+    }
+
+    private void tailscaleAc() {
+        Intent i = getPackageManager().getLaunchIntentForPackage(TAILSCALE_PAKETI);
+        if (i == null) {
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + TAILSCALE_PAKETI));
+        }
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=" + TAILSCALE_PAKETI)));
+        }
+    }
+
+    /** Pil tasarrufu, telefon kilitliyken sunucuyu uyutmasın diye istisna ister. */
+    @SuppressWarnings("BatteryLife")
+    private void pilKisitlamasiniKaldir() {
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        }
     }
 
     // ------------------------------------------------------------ yaşam döngüsü

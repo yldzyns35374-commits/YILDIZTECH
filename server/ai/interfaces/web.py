@@ -1,3 +1,4 @@
+import ipaddress
 import logging
 import os
 import secrets
@@ -84,8 +85,38 @@ class Kimlik:
         return self.cihaz_id is None
 
 
+# Telefon sunucu modunda uzaktan erişilen adres (ör. http://100.x.y.z:8000); yoksa None
+uzak_adres: str | None = None
+
+
+def _ip(adres: str | None):
+    try:
+        return ipaddress.ip_address(adres or "")
+    except ValueError:
+        return None
+
+
+def yerel_mi(adres: str | None) -> bool:
+    ip = _ip(adres)
+    return ip is not None and ip.is_loopback
+
+
+@app.before_request
+def ag_denetimi():
+    """BORU_IZINLI_AGLAR tanımlıysa yalnızca o ağlardan gelen istekler kabul edilir."""
+    aglar = config.izinli_aglar()
+    if not aglar:
+        return None
+    ip = _ip(request.remote_addr)
+    if ip is not None and any(ip.version == ag.version and ip in ag for ag in aglar):
+        return None
+    return jsonify({"hata": "Bu ağdan erişim kapalı."}), 403
+
+
 @basic.verify_password
 def verify_password(username, password):
+    if config.sahip_yalniz_yerel() and not yerel_mi(request.remote_addr):
+        return None  # uzaktan yalnızca eşleştirilmiş cihazlar (token)
     if username in users and check_password_hash(users.get(username), password):
         return Kimlik(ad=username, kapsamlar=kapsam.SAHIP)
     return None
@@ -141,6 +172,8 @@ def _limit_asildi(
 
 
 def rate_limited(ip: str, now: float | None = None) -> bool:
+    if yerel_mi(ip):
+        return False  # bu cihazın kendisi (sahip) sınırlanmaz
     return _limit_asildi(_hits, ip, config.rate_limit_per_minute(), 60, now)
 
 
@@ -389,6 +422,7 @@ def yonetim_sayfasi():
         varsayilan=sorted(kapsam.VARSAYILAN),
         totp_var=d.totp_var(),
         olaylar=d.denetim(son=20),
+        uzak_adres=uzak_adres,
     )
     return html, 200, {"Cache-Control": "no-store"}
 
