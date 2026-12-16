@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BÖRÜ</string>
+    <string name="loading">BÖRÜ uyanıyor…</string>
+    <string name="menu_key">Bulut anahtarı (Groq)</string>
+    <string name="menu_reload">Yenile</string>
+    <string name="key_title">Groq API anahtarı</string>
+    <string name="key_message">Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan BÖRÜ tamamen yerel çalışır.</string>
+    <string name="save">Kaydet</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="key_saved">Anahtar kaydedildi</string>
+    <string name="key_cleared">Bulut kapatıldı, BÖRÜ yerel çalışıyor</string>
+    <string name="no_voice">Bu cihazda konuşma tanıma bulunamadı.</string>
+    <string name="start_error">BÖRÜ başlatılamadı:\n%1$s</string>
+</resources>

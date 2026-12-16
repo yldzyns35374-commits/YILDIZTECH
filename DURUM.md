@@ -24,6 +24,7 @@
 - Web için oturum başına beyin yok (tek paylaşılan beyin)
 
 ## Sıradaki
-- V5: karar mekanizması (hangi motorun neden seçildiğini öğrenme)
-- `command_engine` / `response_engine` ayrımı
-- Web için oturum başına beyin (çok kullanıcı)
+Hedef mimari ve 1.0 yol haritası: **docs/HEDEF_MIMARI.md**
+- Faz 0 · Temel: `flask_httpauth` bağımlılığı, varsayılan parolayı kaldırma, `.bak` temizliği
+- Faz 1 · 🔐 Güvenlik: anayasa, cihaz eşleştirme, token, TOTP
+- Faz 2 · 🧠 Karar çekirdeği: aday tabanlı yönlendirici (V5), `neden` komutu, dil modeli soyutlaması

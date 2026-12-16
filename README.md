@@ -89,7 +89,7 @@ pytest --cov                     # kapsam eşiği: %90
 python -m server.ai.training.train   # niyet modelini yeniden eğit
 ```
 
-Mimari ve tasarım kararları: [docs/MIMARI.md](docs/MIMARI.md) · OLS planı: [docs/OLS_TASARIM.md](docs/OLS_TASARIM.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)
+Hedef mimari (1.0 yol haritası): [docs/HEDEF_MIMARI.md](docs/HEDEF_MIMARI.md) · Mimari ve tasarım kararları: [docs/MIMARI.md](docs/MIMARI.md) · OLS planı: [docs/OLS_TASARIM.md](docs/OLS_TASARIM.md) · Değişiklikler: [CHANGELOG.md](CHANGELOG.md)
 
 ## Güvenlik ve gizlilik
 

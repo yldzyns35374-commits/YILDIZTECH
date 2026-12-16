@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- baş -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M33,30 L45,42 L63,42 L75,30 L76,52 L70,64 L54,80 L38,64 L32,52 Z" />
+    <!-- kulak içleri -->
+    <path android:fillColor="#C9CFF7" android:pathData="M37,37 L44,44 L39,48 Z" />
+    <path android:fillColor="#C9CFF7" android:pathData="M71,37 L64,44 L69,48 Z" />
+    <!-- gözler -->
+    <path android:fillColor="#4B3A8F" android:pathData="M41,53 L49,56 L42,58 Z" />
+    <path android:fillColor="#4B3A8F" android:pathData="M67,53 L59,56 L66,58 Z" />
+    <!-- burun -->
+    <path android:fillColor="#4B3A8F" android:pathData="M49,70 L59,70 L54,76 Z" />
+</vector>

@@ -1,0 +1,7 @@
+.gradle/
+build/
+app/build/
+local.properties
+# İmza anahtarı: depoya koyma, ayrıca yedekle
+*.jks
+keystore.properties
