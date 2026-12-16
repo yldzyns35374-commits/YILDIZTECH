@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## 0.7.0 — OLS-1: Kalıcı hafıza
+- Hafıza şeması genişledi: tür, kaynak, güven, kullanım sayısı, son kullanım, güncelleme tarihi (eski veritabanı otomatik yedeklenir ve bozulmadan taşınır)
+- Güncelleme artık kaydın id'sini, oluşturma tarihini ve kullanım sayısını korur
+- `memory_events` olay günlüğü (ekle / güncelle / sil)
+- Yeni komutlar: `unut: soru`, `hafıza özeti`, `hafıza ara: kelime`, `hafıza dışa aktar`; `kaydet` bulut cevabını `kaynak=bulut`, güven 0.7 ile saklar
+- Hafızadan verilen cevap kullanım sayacını artırır
+- Tasarım belgesi: docs/OLS_TASARIM.md; 138 → 148 test (147 geçer, 1 bilinen xfail)
+
 ## 0.6.1 — Düzeltmeler
 - Düzeltme: API anahtarı yokken bilinmeyen soruda `UnboundLocalError` çökmesi (`err`)
 - Düzeltme: "eskişehir/ısparta hava nasıl" şehri bulunamıyor, "bugün hava nasıl" hava modülünü çökertiyordu; şehir artık tam kelime olarak aranıyor ('devam' içindeki 'van' sayılmaz)

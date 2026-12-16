@@ -1,6 +1,6 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.6.1 · **Testler:** 137 geçiyor, 1 bilinen (xfail) · **Lint:** temiz
+**Sürüm:** 0.7.0 · **Testler:** 147 geçiyor, 1 bilinen (xfail) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
@@ -13,6 +13,9 @@
 - Claude API çağrısı gerçek anahtarla denenmedi; istek/hata yönetimi sahte yanıtlarla test edildi
 - CI matrisi (Python 3.10/3.12/3.13) GitHub'da henüz çalıştırılmadı; yerelde 3.13 ile test edildi
 - Çeviri, Google'ın resmi olmayan uç noktasını kullanır
+
+## OLS yol haritası
+- [x] OLS-1 Kalıcı hafıza · [ ] OLS-2 Araştırma · [ ] OLS-3 Deneyim/geri bildirim · [ ] OLS-4 Değerlendirme · [ ] OLS-5 Onaylı gelişim · [ ] OLS-6 7/24 çalışma (bkz. docs/OLS_TASARIM.md)
 
 ## Bilinen sorunlar
 - `adın ne` gibi cümleler sinir ağında `kimlik` niyetine gidiyor ve sinir ağı hafızadan önce çalıştığı için, hafızaya öğretilmiş bu soru gölgelenebilir (testte xfail)

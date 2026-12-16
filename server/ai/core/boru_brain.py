@@ -34,6 +34,8 @@ from server.ai.core.weather import get_weather
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
+FORGET_PATTERN = re.compile(r"^unut\s*:\s*(.+)$", re.IGNORECASE)
+MEMSEARCH_PATTERN = re.compile(r"^hafıza ara\s*:\s*(.+)$", re.IGNORECASE)
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
@@ -174,9 +176,36 @@ class BoruBrain:
             if not self.last_cloud:
                 return Reply("Kaydedilecek bir bulut cevabı yok.")
             q, a = self.last_cloud
-            self.memory.set(q, a)
+            self.memory.set(q, a, source="bulut", confidence=0.7)
             self.last_cloud = None
             return Reply("Bulut cevabını hafızama kaydettim, artık internetsiz de bilirim! 🧠")
+
+        if m := FORGET_PATTERN.match(text):
+            q = m.group(1).strip()
+            if self.memory.delete(q):
+                return Reply(f"'{q}' bilgisini unuttum. (Kayıt günlüğüne işlendi)")
+            return Reply(f"Hafızamda '{q}' diye bir kayıt bulamadım.")
+
+        if m := MEMSEARCH_PATTERN.match(text):
+            hits = self.memory.search(m.group(1))
+            if not hits:
+                return Reply("Hafızamda eşleşen kayıt bulamadım.")
+            lines = "\n".join(f"  • {h['question']} → {h['answer'][:80]}" for h in hits)
+            return Reply(f"Hafızamda bulduklarım:\n{lines}")
+
+        if low in ("hafıza özeti", "hafiza ozeti"):
+            s = self.memory.stats()
+            kinds = ", ".join(f"{k}: {v}" for k, v in s["by_kind"].items()) or "-"
+            srcs = ", ".join(f"{k}: {v}" for k, v in s["by_source"].items()) or "-"
+            top = "; ".join(f"{q} ({n}x)" for q, n in s["top"]) or "henüz kullanılan yok"
+            return Reply(
+                f"🧠 Hafıza: {s['total']} kayıt\n  Türler: {kinds}\n  Kaynaklar: {srcs}\n"
+                f"  Hiç kullanılmayan: {s['never_used']}\n  En çok kullanılan: {top}"
+            )
+
+        if low in ("hafıza dışa aktar", "hafiza disa aktar"):
+            path = self.memory.export_json()
+            return Reply(f"Hafızayı dışa aktardım: {path}")
 
         if m := TEACH_PATTERN.match(text):
             self.memory.set(m.group(1).strip(), m.group(2).strip())
@@ -293,5 +322,6 @@ class BoruBrain:
             return Reply(self.persona.unknown())
 
         if engine == "yerel":
+            self.memory.touch_by_answer(answer)
             return Reply(answer)
         return None
