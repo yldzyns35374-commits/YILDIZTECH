@@ -1,6 +1,7 @@
 """Sohbet arayüzü (sahip: /, eşleştirilmiş cihaz: /c). Gece mavisi tema.
 
-Kullanıcıdan ve BÖRÜ'den gelen metinler her zaman textContent ile yazılır, HTML olarak asla.
+Kullanıcıdan ve BÖRÜ'den gelen metinler her zaman textContent ile yazılır, HTML olarak asla;
+BÖRÜ'nün cevabındaki https adresleri ayrı <a> düğümü olarak eklenir (metniYaz).
 """
 
 SOHBET_HTML = """
@@ -119,6 +120,7 @@ SOHBET_HTML = """
       border-bottom-right-radius: 6px;
       box-shadow: 0 0 12px rgba(47, 140, 255, 0.45), inset 0 0 10px rgba(47, 140, 255, 0.12);
     }
+    .metin a { color: var(--mavi-acik); text-decoration: underline; word-break: break-all; }
     .ipucu { display: block; color: var(--soluk); font-size: 0.85rem; margin-top: 0.35rem; }
     .alt-bilgi {
       display: flex; justify-content: flex-end; align-items: center; gap: 0.25rem;
@@ -315,6 +317,28 @@ SOHBET_HTML = """
     function scrollBottom() { log.scrollTop = log.scrollHeight; }
     function durumYaz(metin, sinif) { durum.textContent = metin; durum.className = sinif || ''; }
 
+    // Metindeki https bağlantılarını tıklanabilir yapar. innerHTML kullanılmaz: metin
+    // düğüm düğüm eklenir, yalnızca https adresleri bağlantı olur (javascript: vb. olamaz).
+    const URL_DESENI = /https:\\/\\/[^\\s<>"'()]+/g;
+    function metniYaz(el, text) {
+      el.textContent = '';
+      let son = 0;
+      for (const m of text.matchAll(URL_DESENI)) {
+        let url = m[0].replace(/[.,;:!?…]+$/, '');
+        el.appendChild(document.createTextNode(text.slice(son, m.index)));
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        let etiket = url.replace(/^https:\\/\\//, '');
+        try { etiket = decodeURI(etiket); } catch (e) { /* bozuk kodlama: olduğu gibi göster */ }
+        a.textContent = etiket;
+        el.appendChild(a);
+        son = m.index + url.length;
+      }
+      el.appendChild(document.createTextNode(text.slice(son)));
+    }
+
     function addBubble(text, who, hint) {
       const msg = document.createElement('div');
       msg.className = 'msg ' + who;
@@ -327,7 +351,7 @@ SOHBET_HTML = """
       balon.className = 'balon';
       const metin = document.createElement('span');
       metin.className = 'metin';
-      metin.textContent = text;
+      if (who === 'ai') metniYaz(metin, text); else metin.textContent = text;
       balon.appendChild(metin);
       const ipucu = document.createElement('span');
       ipucu.className = 'ipucu';
@@ -377,7 +401,7 @@ SOHBET_HTML = """
       const ayir = tam.indexOf('\\n\\n(');  // "(Hafızama almamı istersen: kaydet)" gibi ipuçları
       const m = balon.querySelector('.metin');
       const ip = balon.querySelector('.ipucu');
-      m.textContent = ayir > 0 ? tam.slice(0, ayir) : tam;
+      metniYaz(m, ayir > 0 ? tam.slice(0, ayir) : tam);
       if (ayir > 0) { ip.textContent = tam.slice(ayir + 2); ip.style.display = 'block'; }
       const bilgi = balon.querySelector('.alt-bilgi');
       bilgi.firstChild.textContent = saat();

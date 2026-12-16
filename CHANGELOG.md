@@ -7,6 +7,7 @@
 - İlk açılış ekranı (verilerin nerede durduğu, Groq anahtarı, gizlilik) ve ⋮ → Gizlilik politikası; `docs/GIZLILIK.md` uygulamada `/gizlilik` adresinde
 - "Bilmiyorum" artık nedenini söylüyor: yerel mod, bulut anahtarı yok (nereye girileceğiyle), anahtarsız `öğren:` önerisi
 - Kendini geliştirme kapalıyken bekleyen öneriler de onaylanamaz
+- Cevaplardaki kaynak bağlantıları tıklanabilir (yalnızca https; Android sürüm 10)
 - Sohbet karşılaması sadeleşti: "Merhaba / Ben BÖRÜ" (Android sürüm 9)
 - Yayın rehberi: `docs/PLAY_YAYIN.md` (form kurulumu, Veri güvenliği cevapları, mağaza metni, kapalı test)
 

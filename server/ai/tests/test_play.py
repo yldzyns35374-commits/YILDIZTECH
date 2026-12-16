@@ -188,6 +188,9 @@ def test_sohbet_sayfasinda_bildir_dugmesi(ortam):
     c, _, _ = ortam
     html = c.get("/", headers={"Authorization": BASIC}).get_data(as_text=True)
     assert "bildir-pencere" in html and "/v1/bildir" in html and 'data-neden="tehlikeli"' in html
+    # Kaynak bağlantıları tıklanabilir; yalnızca https, metin HTML olarak yorumlanmaz
+    assert "function metniYaz" in html and "/https:\\/\\//g" not in html
+    assert "const URL_DESENI = /https:" in html
 
 
 # --- bilinmeyen cevabın nedeni ---
