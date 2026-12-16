@@ -254,3 +254,39 @@ def test_cli_totp_soruyu_gizli_sorar(tmp_path, monkeypatch, capsys):
     gizli = capsys.readouterr().out.split("Anahtar: ")[1].split("\n")[0].strip()
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": totp.kod(gizli))
     assert calistir(tmp_path, "devam") == 0
+
+
+# --- sahip için cihaz yönetimi sayfası ---
+def test_yonetim_sayfasi_yalnizca_sahibe(ortam):
+    c, depo, _ = ortam
+    veri = eslestir(c, depo)
+    assert c.get("/cihazlar").status_code == 401
+    # Token'lı cihaz (yönetim yetkisi olsa bile) bu sayfayı açamaz: yalnızca parola
+    assert c.get("/cihazlar", headers=bearer(veri["token"])).status_code == 401
+    r = c.get("/cihazlar", headers={"Authorization": BASIC})
+    assert r.status_code == 200
+    assert r.headers["Cache-Control"] == "no-store"
+    html = r.get_data(as_text=True)
+    assert "const TOTP_VAR = false" in html
+    assert '"yonetim"' in html and "cihaz_eslesti" in html
+
+
+def test_yonetim_sayfasi_cihaz_adini_kacisli_yazar(ortam):
+    c, depo, _ = ortam
+    eslestir(c, depo, ad="</script><img src=x onerror=alert(1)>")
+    html = c.get("/cihazlar", headers={"Authorization": BASIC}).get_data(as_text=True)
+    assert "<img src=x" not in html and "</script><img" not in html
+
+
+def test_yonetim_sayfasi_totp_durumunu_bilir(ortam):
+    c, depo, _ = ortam
+    depo.totp_kur()
+    html = c.get("/cihazlar", headers={"Authorization": BASIC}).get_data(as_text=True)
+    assert "const TOTP_VAR = true" in html
+
+
+def test_sahip_sohbetinde_yonetim_baglantisi(ortam):
+    c, _, _ = ortam
+    sahip = c.get("/", headers={"Authorization": BASIC}).get_data(as_text=True)
+    assert 'href="/cihazlar"' in sahip
+    assert 'href="/cihazlar"' not in c.get("/c").get_data(as_text=True)

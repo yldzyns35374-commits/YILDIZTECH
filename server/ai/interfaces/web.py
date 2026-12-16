@@ -16,6 +16,7 @@ from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.guvenlik import EslestirmeHatasi, GuvenlikDeposu, kapsam
 from server.ai.guvenlik.depo import KOD_SURESI_SN
+from server.ai.interfaces.yonetim_sayfasi import YONETIM_HTML
 
 app = Flask(__name__)
 # Sahip (parola, tarayıcı/APK) ve eşleştirilmiş cihazlar (Bearer token) birlikte
@@ -173,6 +174,11 @@ HTML = """
     }
     header h1 { margin: 0; font-size: 1.5rem; }
     header p { margin: 0.25rem 0 0; opacity: 0.9; font-size: 0.9rem; }
+    header { position: relative; }
+    #yonetim-link {
+      position: absolute; right: 1rem; top: 50%; transform: translateY(-50%);
+      color: white; text-decoration: none; font-size: 1.3rem;
+    }
     #log { flex: 1; overflow-y: auto; padding: 1.5rem; background: #f8f9fa; }
     .msg { margin-bottom: 1rem; display: flex; gap: 0.5rem; }
     .msg.user { justify-content: flex-end; }
@@ -231,6 +237,7 @@ HTML = """
     <header>
       <h1>🐺 BÖRÜ AI</h1>
       <p>YILDIZTECH Yapay Zeka Asistanı</p>
+      {% if not token_modu %}<a id="yonetim-link" href="/cihazlar" title="Cihazlar">🔐</a>{% endif %}
     </header>
     <div id="log">
       <div class="msg ai"><div class="bubble">Merhaba! Ben BÖRÜ. Bana bir şeyler öğretmek için "öğret: soru = cevap" yazabilirsin. Sesli konuşmak için mikrofona bas.</div></div>
@@ -369,6 +376,21 @@ def index():
 def cihaz_sayfasi():
     """Eşleştirilmiş cihazların arayüzü: sayfa veri içermez, her istek token ister."""
     return render_template_string(HTML, token_modu=True)
+
+
+@app.route("/cihazlar")
+@basic.login_required
+def yonetim_sayfasi():
+    """Sahip için cihaz yönetimi: kod üret, cihazları listele ve iptal et."""
+    d = depo()
+    html = render_template_string(
+        YONETIM_HTML,
+        kapsamlar=[[k, kapsam.ACIKLAMA[k]] for k in kapsam.KAPSAMLAR],
+        varsayilan=sorted(kapsam.VARSAYILAN),
+        totp_var=d.totp_var(),
+        olaylar=d.denetim(son=20),
+    )
+    return html, 200, {"Cache-Control": "no-store"}
 
 
 def _answer(text: str, status: int = 200):

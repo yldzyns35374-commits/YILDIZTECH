@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.HttpAuthHandler;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -199,6 +200,8 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         web.addJavascriptInterface(new VoiceBridge(), "BoruAndroid");
+        // alert()/confirm() pencereleri için gerekli (yoksa confirm() sessizce false döner)
+        web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler, String host, String realm) {
@@ -317,6 +320,10 @@ public class MainActivity extends Activity {
         int id = item.getItemId();
         if (id == R.id.menu_reload) {
             if (baseUrl != null) web.loadUrl(baseUrl);
+            return true;
+        } else if (id == R.id.menu_devices) {
+            // Cihaz eşleştirme ve iptal: sunucudaki /cihazlar sayfası (sahip girişiyle)
+            if (baseUrl != null) web.loadUrl(baseUrl + "cihazlar");
             return true;
         } else if (id == R.id.menu_key) {
             askGroqKey();
