@@ -11,10 +11,13 @@ from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from server.ai.core import config
 from server.ai.core.matcher import normalize
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-DB_PATH = BASE_DIR / "database" / "memory" / "memory.db"
+
+def default_db_path() -> Path:
+    return config.data_path("memory", "memory.db")
+
 
 KINDS = ("bilgi", "tercih", "deneyim")
 SOURCES = ("kullanici", "bulut", "arastirma", "sistem")
@@ -37,8 +40,8 @@ DOWN_STEP = 0.25
 
 
 class SqliteMemory:
-    def __init__(self, path: Path = DB_PATH):
-        self.path = Path(path)
+    def __init__(self, path: Path | None = None):
+        self.path = Path(path) if path is not None else default_db_path()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 

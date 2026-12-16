@@ -5,9 +5,11 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from server.ai.core import config
 from server.ai.ols.degerlendirme.runner import BASE_DIR, Report
 
-HISTORY_PATH = BASE_DIR / "database" / "eval" / "history.jsonl"
+# None: veri klasöründeki eval/history.jsonl (testler bunu değiştirebilir)
+HISTORY_PATH: Path | None = None
 SLOWER_FACTOR = 2.0  # ortalama gecikme önceki çalıştırmanın 2 katını aşarsa uyar
 SLOWER_MIN_MS = 50.0  # ve fark en az bu kadar olursa (gürültüyü ele)
 
@@ -20,8 +22,12 @@ def project_version() -> str:
         return "?"
 
 
+def default_history_path() -> Path:
+    return Path(HISTORY_PATH) if HISTORY_PATH else config.data_path("eval", "history.jsonl")
+
+
 def load_history(path: Path | None = None) -> list[dict]:
-    path = Path(path or HISTORY_PATH)
+    path = Path(path or default_history_path())
     if not path.exists():
         return []
     entries = []
@@ -55,7 +61,7 @@ def save_run(report: Report, path: Path | None = None) -> dict:
         "p95_ms": round(report.p95_ms, 1),
         "results": {r.id: int(r.passed) for r in report.counted},
     }
-    path = Path(path or HISTORY_PATH)
+    path = Path(path or default_history_path())
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")

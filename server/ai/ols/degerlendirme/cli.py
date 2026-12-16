@@ -10,7 +10,6 @@ from pathlib import Path
 
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.ols.degerlendirme.history import (
-    HISTORY_PATH,
     detect_regression,
     load_history,
     save_run,
@@ -27,7 +26,7 @@ from server.ai.ols.degerlendirme.runner import (
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="boru-eval", description="BÖRÜ otomatik değerlendirme")
     ap.add_argument("--golden", type=Path, default=GOLDEN_PATH, help="altın soru seti (JSON)")
-    ap.add_argument("--history", type=Path, default=HISTORY_PATH, help="geçmiş dosyası (JSONL)")
+    ap.add_argument("--history", type=Path, default=None, help="geçmiş dosyası (JSONL)")
     ap.add_argument("--no-history", action="store_true", help="sonucu geçmişe yazma")
     ap.add_argument("--min-dogruluk", type=float, default=0.0, help="0-1; altında hata kodu 1")
     ap.add_argument(

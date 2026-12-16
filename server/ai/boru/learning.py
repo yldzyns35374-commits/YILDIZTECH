@@ -3,18 +3,21 @@
 import json
 from pathlib import Path
 
+from server.ai.core import config
 from server.ai.core.intent import (
-    BASE_DIR,
     UNKNOWN,
     IntentClassifier,
     load_training_data,
 )
 from server.ai.core.matcher import normalize
 
-LEARNED_PATH = BASE_DIR / "database" / "model" / "learned.json"
+
+def learned_path() -> Path:
+    return config.data_path("model", "learned.json")
 
 
-def load_learned(path: Path = LEARNED_PATH) -> dict[str, list[str]]:
+def load_learned(path: Path | None = None) -> dict[str, list[str]]:
+    path = path if path is not None else learned_path()
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
@@ -30,7 +33,7 @@ def known_intents(base: dict[str, list[str]] | None = None) -> list[str]:
 def add_example(
     text: str,
     intent: str,
-    path: Path = LEARNED_PATH,
+    path: Path | None = None,
     base: dict[str, list[str]] | None = None,
 ) -> str:
     """Düzeltmeyi kaydeder. Dönüş: 'eklendi' | 'zaten_var' | 'gecersiz_niyet' | 'bos'."""

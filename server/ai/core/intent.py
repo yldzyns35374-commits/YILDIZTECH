@@ -5,11 +5,20 @@ import math
 import random
 from pathlib import Path
 
+from server.ai.core import config
 from server.ai.core.matcher import normalize
 from server.ai.core.neural import NeuralNet
 
-BASE_DIR = Path(__file__).resolve().parents[3]
-MODEL_PATH = BASE_DIR / "database" / "model" / "intent_model.json"
+BASE_DIR = config.BASE_DIR
+# Projeyle gelen hazır model (boru-train bunu üretir)
+MODEL_PATH = config.BUNDLED_DATA_DIR / "model" / "intent_model.json"
+
+
+def user_model_path() -> Path:
+    """'yeniden eğit' ile kullanıcının eğittiği model (veri klasöründe)."""
+    return config.data_path("model", "intent_model.json")
+
+
 DATA_PATH = BASE_DIR / "server" / "ai" / "training" / "intents.json"
 
 UNKNOWN = "diger"
@@ -68,7 +77,9 @@ class IntentClassifier:
             for t in examples
         ]
 
-        net = NeuralNet(len(vocab), n_hidden, len(labels), dropout=dropout, l2=l2, n_hidden2=n_hidden2)
+        net = NeuralNet(
+            len(vocab), n_hidden, len(labels), dropout=dropout, l2=l2, n_hidden2=n_hidden2
+        )
 
         val_samples = []
         if val_data:
@@ -91,9 +102,7 @@ class IntentClassifier:
 
         for _ in range(epochs):
             rng.shuffle(samples)
-            total = sum(
-                net._train_step(a, t, lr, momentum=momentum, rng=rng) for a, t in samples
-            )
+            total = sum(net._train_step(a, t, lr, momentum=momentum, rng=rng) for a, t in samples)
             history.append(total / max(len(samples), 1))
 
             v_loss = 0.0
@@ -116,7 +125,8 @@ class IntentClassifier:
 
         return cls(vocab, labels, net), history
 
-    def save(self, path: Path = MODEL_PATH) -> None:
+    def save(self, path: Path | None = None) -> None:
+        path = Path(path) if path is not None else user_model_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "vocab": self.vocab,
@@ -127,7 +137,11 @@ class IntentClassifier:
             json.dump(payload, f, ensure_ascii=False)
 
     @classmethod
-    def load(cls, path: Path = MODEL_PATH) -> "IntentClassifier | None":
+    def load(cls, path: Path | None = None) -> "IntentClassifier | None":
+        if path is None:
+            # Önce kullanıcının eğittiği model, yoksa projeyle gelen
+            user = user_model_path()
+            path = user if user.exists() else MODEL_PATH
         try:
             with open(path, encoding="utf-8") as f:
                 p = json.load(f)

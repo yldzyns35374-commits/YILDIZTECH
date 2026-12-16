@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Android uygulaması
+- `android/`: BÖRÜ'yü Termux olmadan çalıştıran APK (Chaquopy + WebView). Sunucu yalnızca telefonda `127.0.0.1` üzerinde, cihaza özgü rastgele şifreyle açılır; hafıza güncellemelerde korunur
+- Menüden Groq anahtarı girme; 🎤 düğmesi Android konuşma tanımaya bağlandı
+- Python kodunda değişiklik yok; ayrıntılar: android/README.md
+
+## Yayınlanmamış — Faz 0: Temel
+- Düzeltme: `flask-httpauth` bağımlılıklarda yoktu; temiz kurulumda `boru-web` açılmıyor, web testleri toplanamıyordu (`pyproject.toml`, `requirements.txt`)
+- Düzeltme: testler gerçek `database/` klasörünü değiştiriyordu (`memory.db` şema geçişi, `sensors.jsonl`). Veri yolları artık tanımlama anında değil çalışma anında çözülüyor
+- Yeni: `BORU_DATA_DIR` ile veri klasörü değiştirilebilir (varsayılan: `database/`). Testler geçici klasör kullanır; bir test gerçek veriye dokunursa çalıştırma hatayla biter (`tests/conftest.py`)
+- `yeniden eğit` ile eğitilen model veri klasörüne kaydedilir; yoksa projeyle gelen model yüklenir
+- 5 yeni test (191 → 196 geçer + 1 xfail)
+
 ## 0.10.0 — OLS-4: Otomatik değerlendirme
 - `boru-eval` (veya `python -m server.ai.ols.degerlendirme`) ve sohbette `değerlendir`: 31 testlik altın soru seti (`database/eval/golden.json`) yalıtılmış bir BÖRÜ ile çalışır (geçici hafıza, bulut/ağ kapalı)
 - Rapor: doğruluk, kategori kırılımı, ortalama/p95 gecikme; bilinen sorunlar doğruluğu etkilemez ama raporda görünür (çözülürse bildirilir)
