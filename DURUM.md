@@ -1,6 +1,6 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.10.0 · **Testler:** 430 geçiyor · **Kapsam:** %96 · **Altın set:** 38/38 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
+**Sürüm:** 0.10.0 · **Testler:** 492 geçiyor · **Kapsam:** %96,8 · **Altın set:** 38/38 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
@@ -8,6 +8,7 @@
 - Karar çekirdeği (`karar/`): motorlar aday önerir, yönlendirici puanlar; `neden` her cevabın izini gösterir; başarı oranları 👍/👎'den öğrenilir
 - Ajan (`ajan/`, V6.1): `görev:` ile çok adımlı işler; risk politikası, onay akışı, DUR, bütçe, denetim kaydı
 - Vision (`vision/`, V6.1): ekran/OCR metni çözümleme, hassas bilgi maskeleme
+- Kendini geliştirme (`ols/gelisim/`, OLS-5): kod tarama, yama, yalıtılmış test, yedek/geri alma, onay akışı; çalışma zamanı hataları kayıt altında
 - Paketleme (`boru`, `boru-web`, `boru-train`), Docker, CI, güvenli varsayılanlar
 - Dokümantasyon: README.md, docs/MIMARI.md, docs/TERMUX.md, CHANGELOG.md
 
@@ -18,7 +19,7 @@
 - Telefon sunucu modu (Tailscale, ön plan servisi) gerçek cihazda denenmedi: derleme ve Android lint temiz, Python tarafı testli
 
 ## OLS yol haritası
-- [x] OLS-1 Kalıcı hafıza · [x] OLS-2 Araştırma · [x] OLS-3 Deneyim/geri bildirim · [x] OLS-4 Değerlendirme · [ ] OLS-5 Onaylı gelişim · [ ] OLS-6 7/24 çalışma (bkz. docs/OLS_TASARIM.md)
+- [x] OLS-1 Kalıcı hafıza · [x] OLS-2 Araştırma · [x] OLS-3 Deneyim/geri bildirim · [x] OLS-4 Değerlendirme · [x] OLS-5 Kendini geliştirme (hibrit: güvenli onarım otomatik, kritik değişiklik onaylı) · [ ] OLS-6 7/24 çalışma (bkz. docs/OLS_TASARIM.md)
 
 ## Bilinen sorunlar
 - Bulut katmanı Groq kullanıyor; eski belgelerdeki "Claude API" ifadeleri güncellendi

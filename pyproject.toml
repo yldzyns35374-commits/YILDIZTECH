@@ -29,6 +29,7 @@ boru-web = "server.ai.interfaces.web:main"
 boru-train = "server.ai.training.train:main"
 boru-eval = "server.ai.ols.degerlendirme.cli:main"
 boru-guvenlik = "server.ai.guvenlik.cli:main"
+boru-gelisim = "server.ai.ols.gelisim.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["server*"]

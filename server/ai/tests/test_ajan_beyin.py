@@ -74,6 +74,7 @@ def test_cihaz_yetkileri_beyne_ulasir(brain, bildirimler):
 
 
 def test_risk3_totp_ile_onaylanir(brain, tmp_path, monkeypatch):
+    monkeypatch.setenv("BORU_DATA_DIR", str(tmp_path / "veri"))  # TOTP ortak veriye sızmasın
     silinen = []
     brain.ajan.kayit.ekle(
         ar.Arac(

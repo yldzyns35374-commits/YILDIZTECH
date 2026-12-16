@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Kendini geliştirme motoru (OLS-5, hibrit mod)
+- Yeni `server/ai/ols/gelisim/` (BÖRÜ Self-Evolution Engine): kod tarayıcı ve hata dedektörü, yama üretici, değişiklik politikası, yalıtılmış deneme (sandbox), yedek ve geri alma, öneri/onay deposu, motor, `boru-gelisim` komutu
+- Hibrit mod: biçim, eksik standart kütüphane importu, `expected ':'` ve tek ad yazım hataları izinli dosyalarda, projenin yalıtılmış kopyasında testler kırılmazsa yedek alınarak **otomatik** uygulanır. Çekirdek, hafıza, karar, dil, ajan, arayüz/API, testler, yeni bağımlılık, şema ve büyük değişiklikler **onay** ister. Korunan yollar ve izinli alan dışı **yasak**
+- Güvenlik: path traversal ve sembolik bağ koruması, SHA-256 doğrulamalı yedek, atomik yazma, kişisel veri alınmayan sandbox (zaman/CPU/bellek sınırı, anahtarsız ortam, kapalı ağ), testsiz ortamda otomatik uygulama yok, DUR her yamada, denetim kaydı yazılamazsa uygulama yok, onaylı kod değişikliğinde TOTP
+- Çalışma zamanı hataları artık BÖRÜ'yü çökertmiyor: parmak iziyle `hatalar` tablosuna yazılıyor (gizli bilgi maskeli) ve onarımın ham maddesi oluyor
+- Sohbet (yönetim yetkisi): `kendini tara`, `kendini onar`, `neden çalışmıyorsun`, `öneriler`, `öneri N`, `öneri onayla N [TOTP]`, `öneri reddet N`, `geri al N`, `hatalar`. REST: `/v1/gelisim…`
+- Anayasa madde 2: sahibin izin verdiği güvenli onarım sınıfı için istisna eklendi (`BORU_GELISIM_MODU=oneri` ile kapanır)
+- Düzeltme: `sesle` komutu, sesle gelen metni isteyen cihazın yetkileri yerine sahip yetkisiyle işliyordu
+- 62 yeni test (430 → 492), kapsam %96,8. Belge: `docs/GELISIM.md`
+
 ## Yayınlanmamış — BÖRÜ V6.1 Core Engine (Faz 3: ajan + Vision çekirdeği)
 - Yeni `server/ai/ajan/`: araç kaydı (`Risk` 0–3), risk politikası, kural tabanlı planlayıcı, kalıcı görev geçmişi ve ajan döngüsü. Mevcut yetenekler araç olarak sarmalandı: `saat`, `tarih`, `hesapla`, `hava`, `hafiza_ara`, `hafiza_ozet`, `metin_analiz`, `pil`, `not_al`, `hafiza_yaz`, `bildirim`
 - Sohbet komutları: `görev: <hedef>` (ör. `görev: 5 * 7 hesapla ve not al`), `onayla <no> [TOTP]`, `reddet <no>`, `görevler`, `ekran: <metin>`, `dur`

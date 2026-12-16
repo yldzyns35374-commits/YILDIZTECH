@@ -404,6 +404,21 @@ GÖZLEM ──► TEŞHİS ──► ÖNERİ ──► YALITILMIŞ DENEME ──
 mekanizması), `.env`, imza anahtarları, CI yapılandırması. Bu yolları değiştiren yama daha
 deneme aşamasında reddedilir.
 
+### Uygulama (hibrit mod, yapıldı)
+Sahip kararıyla (BÖRÜ Self-Evolution planı) OLS-5 **hibrit** çalışır: güvenli sınıftaki
+onarımlar otomatik uygulanır, gerisi yukarıdaki onay akışından geçer. Ayrıntı:
+[GELISIM.md](GELISIM.md).
+
+| Sınıf | Ne | Ne olur |
+|---|---|---|
+| Otomatik | biçim, eksik standart kütüphane importu, `expected ':'`, tek ad yazım hatası; izinli dosyada, ≤ 10 satır | Yalıtılmış kopyada testler kırılmazsa yedek + uygula + doğrula |
+| Onay | çekirdek (`boru_brain`, hafıza, `karar/`, `dil/`, `ajan/`, `interfaces/`, testler), yeni bağımlılık, şema, fonksiyon tanımı, büyük değişiklik, testsiz ortam | Rapor + `öneri onayla N` (TOTP kuruluysa kodla) |
+| Yasak | korunan yollar, izinli alan (`server/ai/**/*.py`) dışı, gizli dosya, gizli anahtar içeriği, > 200 satır | Denemeye bile alınmaz |
+
+Sapmalar (ilk sürüm): `git worktree` yerine geçici kopya (telefonda git yok); yamalar dil
+modeliyle değil belirlenimci onarıcılarla üretilir; 24 saatlik izleme OLS-6'ya kaldı (şimdilik
+uygulama sonrası ayrıştırma denetimi ve elle `geri al`).
+
 **Kapı:** OLS-4 `boru-eval` gerilemesiz geçmeden ve §10'daki ikinci doğrulama hazır olmadan
 OLS-5 açılmaz.
 
