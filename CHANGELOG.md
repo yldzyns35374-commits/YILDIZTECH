@@ -13,7 +13,10 @@
 - Güvenlik: varsayılan web parolası (`boru2026`) kaldırıldı. `BORU_PASS` yoksa hiçbir giriş kabul edilmez ve `boru-web` başlamayı reddedip rastgele bir parola önerir
 - Düzeltme: Docker sağlık kontrolü parola isteyen `/health`'e parolasız istek attığı için konteyner hep "sağlıksız" görünüyordu. `/health` artık parolasız `{"status":"ok"}` döner; hafıza sayısı yalnızca girişle görünür
 - `.env.example`: yorumlar değerlerle aynı satırdan ayrıldı (Docker `env_file` yorumu değerin parçası sayabiliyordu)
-- 9 yeni test (191 → 200 geçer + 1 xfail)
+- Temizlik: kökteki elle çalıştırılan betikler (`test_v4.py`, `test_entities.py`, `test_vector.py`, `test_sensor.py`, `test_habit.py`) gerçek pytest testlerine çevrilip silindi (`tests/test_v6_moduller.py`). `test_sensor.py` ve `test_habit.py` gerçek `sensors.jsonl` dosyasına yazıyordu
+- Temizlik: tek seferlik veri betikleri (`fix_pendik.py`, `upgrade_*.py`) `scripts/arsiv/` altına taşındı; `upgrade_data.pY` (eski kopya) silindi
+- Test kapsamı %71,6 → %84,1 (arşivlenen betikler paketten çıktı; `habit`, `sensor_log`, `entities` testlendi)
+- 46 yeni test (191 → 237 geçer + 1 xfail)
 
 ## 0.10.0 — OLS-4: Otomatik değerlendirme
 - `boru-eval` (veya `python -m server.ai.ols.degerlendirme`) ve sohbette `değerlendir`: 31 testlik altın soru seti (`database/eval/golden.json`) yalıtılmış bir BÖRÜ ile çalışır (geçici hafıza, bulut/ağ kapalı)

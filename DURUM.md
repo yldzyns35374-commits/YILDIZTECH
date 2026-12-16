@@ -1,6 +1,6 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.10.0 · **Testler:** 191 geçiyor, 1 bilinen (xfail) · **Lint:** temiz
+**Sürüm:** 0.10.0 · **Testler:** 237 geçiyor, 1 bilinen (xfail) · **Kapsam:** %84 (hedef %90) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter
@@ -24,6 +24,7 @@
 
 ## Sıradaki
 Hedef mimari ve 1.0 yol haritası: **docs/HEDEF_MIMARI.md**
-- Faz 0 · Temel: `flask_httpauth` bağımlılığı, varsayılan parolayı kaldırma, `.bak` temizliği
+- [x] Faz 0 · Temel: bağımlılık, testlerin gerçek veriden yalıtılması, varsayılan parolanın kaldırılması, temizlik
+- Kapsamı %90'a çıkarmak (kalan: `arac.py`, `cihaz.py`, `ses.py`, `sensor_daemon.py`)
 - Faz 1 · 🔐 Güvenlik: anayasa, cihaz eşleştirme, token, TOTP
 - Faz 2 · 🧠 Karar çekirdeği: aday tabanlı yönlendirici (V5), `neden` komutu, dil modeli soyutlaması
