@@ -29,7 +29,7 @@ boru-web             # web arayüzü: http://127.0.0.1:8000
 Bulut zekâsı isteğe bağlıdır:
 
 ```bash
-cp .env.example .env     # GROQ_API_KEY=... satırını doldurun
+cp .env.example .env     # BORU_PASS=... (zorunlu) ve isteğe bağlı GROQ_API_KEY=...
 ```
 
 Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağıya bakın.
@@ -53,7 +53,8 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 |---|---|---|
 | `GROQ_API_KEY` | — | Boşsa bulut kapalı |
 | `BORU_CLOUD_MODEL` | `openai/gpt-oss-120b` | Bulut modeli |
-| `BORU_USER` / `BORU_PASS` | `yunus` / (varsayılan) | Web girişi. `BORU_PASS`'i mutlaka değiştir |
+| `BORU_USER` / `BORU_PASS` | `yunus` / — | Web girişi. **`BORU_PASS` zorunlu**: yoksa `boru-web` açılmaz (en az 8 karakter önerilir) |
+| `BORU_DATA_DIR` | `database/` | Veri klasörü (hafıza, profil, model) |
 | `BORU_HOST` | `127.0.0.1` | Web adresi. `0.0.0.0` ağa açar |
 | `BORU_PORT` | `8000` | Web portu |
 | `BORU_MAX_MESSAGE` | `1000` | Mesaj uzunluk sınırı |
@@ -65,7 +66,7 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 ```bash
 curl -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"q":"saat kaç"}'
 # {"answer":"Şu an saat 21:52."}
-curl localhost:8000/health
+curl localhost:8000/health        # parolasız: yalnızca {"status":"ok"}
 ```
 
 `400` boş mesaj · `413` çok uzun · `429` hız sınırı.

@@ -10,7 +10,10 @@
 - Düzeltme: testler gerçek `database/` klasörünü değiştiriyordu (`memory.db` şema geçişi, `sensors.jsonl`). Veri yolları artık tanımlama anında değil çalışma anında çözülüyor
 - Yeni: `BORU_DATA_DIR` ile veri klasörü değiştirilebilir (varsayılan: `database/`). Testler geçici klasör kullanır; bir test gerçek veriye dokunursa çalıştırma hatayla biter (`tests/conftest.py`)
 - `yeniden eğit` ile eğitilen model veri klasörüne kaydedilir; yoksa projeyle gelen model yüklenir
-- 5 yeni test (191 → 196 geçer + 1 xfail)
+- Güvenlik: varsayılan web parolası (`boru2026`) kaldırıldı. `BORU_PASS` yoksa hiçbir giriş kabul edilmez ve `boru-web` başlamayı reddedip rastgele bir parola önerir
+- Düzeltme: Docker sağlık kontrolü parola isteyen `/health`'e parolasız istek attığı için konteyner hep "sağlıksız" görünüyordu. `/health` artık parolasız `{"status":"ok"}` döner; hafıza sayısı yalnızca girişle görünür
+- `.env.example`: yorumlar değerlerle aynı satırdan ayrıldı (Docker `env_file` yorumu değerin parçası sayabiliyordu)
+- 9 yeni test (191 → 200 geçer + 1 xfail)
 
 ## 0.10.0 — OLS-4: Otomatik değerlendirme
 - `boru-eval` (veya `python -m server.ai.ols.degerlendirme`) ve sohbette `değerlendir`: 31 testlik altın soru seti (`database/eval/golden.json`) yalıtılmış bir BÖRÜ ile çalışır (geçici hafıza, bulut/ağ kapalı)

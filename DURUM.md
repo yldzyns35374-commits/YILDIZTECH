@@ -19,7 +19,6 @@
 
 ## Bilinen sorunlar
 - `adın ne` gibi cümleler sinir ağında `kimlik` niyetine gidiyor ve sinir ağı hafızadan önce çalıştığı için, hafızaya öğretilmiş bu soru gölgelenebilir (testte xfail)
-- Web girişinde varsayılan şifre (`boru2026`) var; `.env` içinde `BORU_PASS` tanımla
 - Bulut katmanı Groq kullanıyor; eski belgelerdeki "Claude API" ifadeleri güncellendi
 - Web için oturum başına beyin yok (tek paylaşılan beyin)
 

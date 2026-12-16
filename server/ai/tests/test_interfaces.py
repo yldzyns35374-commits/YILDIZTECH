@@ -86,7 +86,42 @@ def test_web_requires_login(make_brain, monkeypatch):
     anon = web.app.test_client()
     assert anon.get("/").status_code == 401
     assert anon.post("/ask", json={"text": "merhaba"}).status_code == 401
-    assert anon.get("/health").status_code == 401
+    # Sağlık kontrolü (Docker) parolasız çalışır ama ayrıntı vermez
+    health = anon.get("/health")
+    assert health.status_code == 200
+    assert health.get_json() == {"status": "ok"}
+
+
+def test_web_health_details_only_when_logged_in(client):
+    assert "memory" in client.get("/health").get_json()
+
+
+def test_web_no_default_password():
+    """Parola tanımlı değilse hiçbir kullanıcı yoktur; eski varsayılan parola çalışmaz."""
+    assert web.build_users("yunus", "") == {}
+    assert web.password_problem("") is not None
+    assert web.password_problem("yeterince-uzun") is None
+    users = web.build_users("yunus", "gizli-parola")
+    assert web.check_password_hash(users["yunus"], "gizli-parola")
+
+
+def test_web_rejects_everyone_without_password(make_brain, monkeypatch):
+    monkeypatch.setattr(web, "brain", make_brain())
+    monkeypatch.setattr(web, "users", web.build_users("yunus", ""))
+    c = web.app.test_client()
+    for pw in (b"yunus:boru2026", b"yunus:", b"yunus:x"):
+        c.environ_base["HTTP_AUTHORIZATION"] = "Basic " + base64.b64encode(pw).decode()
+        assert c.post("/ask", json={"text": "merhaba"}).status_code == 401
+
+
+def test_web_main_refuses_to_start_without_password(monkeypatch, capsys):
+    monkeypatch.delenv("BORU_PASS", raising=False)
+    monkeypatch.setattr(web.app, "run", lambda **kw: pytest.fail("parolasız başlamamalı"))
+    with pytest.raises(SystemExit) as e:
+        web.main()
+    assert e.value.code == 2
+    out = capsys.readouterr().out
+    assert "BORU_PASS=" in out  # nasıl ayarlanacağını ve örnek parolayı gösterir
 
 
 def test_web_index_and_manifest(client):
@@ -126,6 +161,7 @@ def test_web_main_defaults_to_localhost(monkeypatch, capsys):
     started = {}
     monkeypatch.setattr(web.app, "run", lambda **kw: started.update(kw))
     monkeypatch.delenv("BORU_HOST", raising=False)
+    monkeypatch.setenv("BORU_PASS", "test-parolasi-uzun")
     web.main()
     assert started["host"] == "127.0.0.1" and started["debug"] is False
     monkeypatch.setenv("BORU_HOST", "0.0.0.0")
