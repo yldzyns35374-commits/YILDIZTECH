@@ -290,3 +290,19 @@ def test_sahip_sohbetinde_yonetim_baglantisi(ortam):
     sahip = c.get("/", headers={"Authorization": BASIC}).get_data(as_text=True)
     assert 'href="/cihazlar"' in sahip
     assert 'href="/cihazlar"' not in c.get("/c").get_data(as_text=True)
+
+
+def test_yeni_arayuz_varliklari_yerel(ortam):
+    c, _, _ = ortam
+    sahip = c.get("/", headers={"Authorization": BASIC}).get_data(as_text=True)
+    assert "Mesaj yaz" in sahip and 'data-komut="neden"' in sahip and 'id="cikis"' not in sahip
+    cihaz = c.get("/c").get_data(as_text=True)
+    assert 'id="cikis"' in cihaz
+    for dosya in ("boru-arka-plan.jpg", "boru-avatar.jpg", "boru-192.png"):
+        with c.get(f"/static/{dosya}") as r:
+            assert r.status_code == 200 and len(r.data) > 1000
+    with c.get("/static/manifest.json") as r:
+        manifest = r.get_json()
+    # Dış sitelere istek yok: simgeler BÖRÜ'nün kendisinden gelir
+    assert all(i["src"].startswith("/static/") for i in manifest["icons"])
+    assert "http" not in sahip.replace("http-equiv", "")

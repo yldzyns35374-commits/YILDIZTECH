@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="BoruTheme" parent="android:Theme.Material.Light.DarkActionBar">
-        <item name="android:colorPrimary">@color/boru_primary</item>
-        <item name="android:colorPrimaryDark">@color/boru_dark</item>
-        <item name="android:colorAccent">@color/boru_dark</item>
-        <item name="android:statusBarColor">@color/boru_dark</item>
-        <item name="android:windowBackground">@color/boru_primary</item>
+    <!-- Başlık çubuğu web arayüzünde: Android'in kendi çubuğu gizli -->
+    <style name="BoruTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorPrimary">@color/boru_ust</item>
+        <item name="android:colorPrimaryDark">@color/boru_ust</item>
+        <item name="android:colorAccent">@color/boru_mavi</item>
+        <item name="android:statusBarColor">@color/boru_ust</item>
+        <item name="android:navigationBarColor">@color/boru_gece</item>
+        <item name="android:windowBackground">@color/boru_gece</item>
     </style>
 </resources>

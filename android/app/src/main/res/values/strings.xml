@@ -19,7 +19,7 @@
     <string name="ts_missing_message">Sunucu modu, BÖRÜ\'yü yalnızca senin Tailscale ağına açar; internete ya da bulunduğun Wi‑Fi ağına açılmaz.\n\n1. Tailscale uygulamasını kur ve bağlan.\n2. Diğer cihazlarına da Tailscale\'i aynı hesapla kur.\n3. Buraya dönüp sunucu modunu yeniden aç.</string>
     <string name="ts_open">Tailscale\'i aç</string>
     <string name="server_on_title">Sunucu modu açık</string>
-    <string name="server_on_message">Diğer cihazında (aynı Tailscale hesabıyla) şu adresi aç:\n\n%1$s\n\nEşleştirme kodunu Menü → Cihazlar ve eşleştirme\'den üret. Uzaktan yalnızca eşleştirilmiş cihazlar girebilir; bu telefonun şifresi uzaktan geçmez.\n\nTelefon kilitliyken de çalışması için pil kısıtlamasını kaldır. vivo\'da ayrıca: Ayarlar → Pil → Arka planda yüksek güç tüketimi → BÖRÜ\'ye izin ver.</string>
+    <string name="server_on_message">Diğer cihazında (aynı Tailscale hesabıyla) şu adresi aç:\n\n%1$s\n\nEşleştirme kodunu ⋮ → Cihazlar ve eşleştirme\'den üret. Uzaktan yalnızca eşleştirilmiş cihazlar girebilir; bu telefonun şifresi uzaktan geçmez.\n\nTelefon kilitliyken de çalışması için pil kısıtlamasını kaldır. vivo\'da ayrıca: Ayarlar → Pil → Arka planda yüksek güç tüketimi → BÖRÜ\'ye izin ver.</string>
     <string name="server_off">Sunucu modu kapatıldı; BÖRÜ yalnızca bu telefonda çalışıyor</string>
     <string name="server_channel">Sunucu modu</string>
     <string name="server_title">BÖRÜ sunucu modu</string>

@@ -10,62 +10,74 @@ YONETIM_HTML = """
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060c1f">
   <title>BÖRÜ · Cihazlar</title>
   <style>
     * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #f1f2f8;
-      color: #222;
+      font-family: system-ui, -apple-system, sans-serif; margin: 0; color: #eaf2ff;
+      background:
+        linear-gradient(to bottom, rgba(5,11,31,.45), rgba(5,11,31,.75) 260px, #050b1f 400px),
+        url('/static/boru-arka-plan.jpg') 64% 0 / auto 420px no-repeat #050b1f;
+      min-height: 100vh;
     }
     header {
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;
+      background: rgba(5, 10, 26, 0.92); color: white; backdrop-filter: blur(8px);
+      border-bottom: 1px solid rgba(73, 150, 255, 0.35);
       padding: 1rem 1.25rem; display: flex; align-items: center; gap: 1rem;
     }
     header a { color: white; text-decoration: none; font-size: 1.4rem; }
     header h1 { margin: 0; font-size: 1.25rem; }
     main { max-width: 640px; margin: 0 auto; padding: 1rem; }
     section {
-      background: white; border-radius: 14px; padding: 1rem 1.1rem; margin-bottom: 1rem;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+      background: rgba(7, 15, 36, 0.88); border: 1px solid rgba(120, 170, 255, 0.28);
+      border-radius: 16px; padding: 1rem 1.1rem; margin-bottom: 1rem;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px);
     }
     h2 { font-size: 1.05rem; margin: 0 0 0.75rem; }
     label.k { display: flex; gap: 0.6rem; align-items: flex-start; padding: 0.35rem 0; }
-    label.k small { display: block; color: #666; }
+    label.k small { display: block; color: #9db2d8; }
     input[type=text], input[inputmode] {
-      width: 100%; padding: 0.7rem 0.9rem; border: 1px solid #ddd; border-radius: 10px;
-      font-size: 1rem; margin: 0.25rem 0 0.5rem;
+      width: 100%; padding: 0.7rem 0.9rem; border: 1px solid rgba(73, 150, 255, 0.45);
+      border-radius: 10px; font-size: 1rem; margin: 0.25rem 0 0.5rem;
+      background: #060e22; color: #eaf2ff;
     }
     button {
-      background: #667eea; color: white; border: none; border-radius: 10px;
+      background: #2f8cff; color: white; border: none; border-radius: 10px;
+      box-shadow: 0 0 12px rgba(47, 140, 255, 0.45);
       padding: 0.7rem 1.1rem; font-size: 1rem; cursor: pointer;
     }
-    button.ikincil { background: #eee; color: #333; }
-    button.tehlike { background: #fdecea; color: #c0392b; padding: 0.45rem 0.8rem; }
+    button.ikincil { background: #14233f; color: #eaf2ff; box-shadow: none; }
+    button.tehlike {
+      background: rgba(255, 93, 108, 0.12); color: #ff7b88; padding: 0.45rem 0.8rem;
+      border: 1px solid rgba(255, 93, 108, 0.5); box-shadow: none;
+    }
     button:disabled { opacity: 0.5; }
     #kod-kutu { display: none; text-align: center; padding: 0.75rem 0 0.25rem; }
     #kod {
-      font-size: 2.4rem; letter-spacing: 0.3em; font-weight: 700; color: #4b3fa8;
+      font-size: 2.4rem; letter-spacing: 0.3em; font-weight: 700; color: #6db8ff;
+      text-shadow: 0 0 14px rgba(47, 140, 255, 0.8);
       font-variant-numeric: tabular-nums;
     }
-    #kalan { color: #666; margin-top: 0.25rem; }
-    .not { color: #666; font-size: 0.9rem; margin: 0.5rem 0 0; }
-    .hata { color: #c0392b; min-height: 1.2em; margin: 0.25rem 0; }
+    #kalan { color: #9db2d8; margin-top: 0.25rem; }
+    .not { color: #9db2d8; font-size: 0.9rem; margin: 0.5rem 0 0; }
+    .hata { color: #ff7b88; min-height: 1.2em; margin: 0.25rem 0; }
     .cihaz {
       display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
-      padding: 0.65rem 0; border-top: 1px solid #eee;
+      padding: 0.65rem 0; border-top: 1px solid rgba(120, 170, 255, 0.18);
     }
     .cihaz:first-child { border-top: none; }
     .cihaz .ad { font-weight: 600; }
-    .cihaz .ayrinti { color: #666; font-size: 0.85rem; }
-    .cihaz.iptal .ad { text-decoration: line-through; color: #999; }
+    .cihaz .ayrinti { color: #9db2d8; font-size: 0.85rem; }
+    .cihaz.iptal .ad { text-decoration: line-through; color: #6f7f9f; }
     .etiket {
-      display: inline-block; background: #eef0fd; color: #4b3fa8; border-radius: 6px;
+      display: inline-block; background: rgba(47, 140, 255, 0.16); color: #9fd0ff; border-radius: 6px;
       padding: 0 0.4rem; margin: 0.15rem 0.2rem 0 0; font-size: 0.78rem;
     }
-    .etiket.riskli { background: #fdecea; color: #c0392b; }
-    #olaylar { font-size: 0.85rem; color: #444; }
-    #olaylar div { padding: 0.3rem 0; border-top: 1px solid #f0f0f0; }
-    #olaylar span { color: #888; margin-right: 0.4rem; font-variant-numeric: tabular-nums; }
+    .etiket.riskli { background: rgba(255, 93, 108, 0.15); color: #ff8f9a; }
+    #olaylar { font-size: 0.85rem; color: #c9d8f5; }
+    #olaylar div { padding: 0.3rem 0; border-top: 1px solid rgba(120, 170, 255, 0.12); }
+    #olaylar span { color: #8ea3cc; margin-right: 0.4rem; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
