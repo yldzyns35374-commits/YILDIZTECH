@@ -46,7 +46,7 @@ YILDIZTECH/
 |---|---|---|---|
 | **OLS-1** ✅ | Kalıcı hafıza | Tür/kaynak/güven/kullanım izi, `unut`, `hafıza ara/özeti/dışa aktar`, olay günlüğü, güvenli geçiş | Eski veri bozulmadan taşınır; 10 yeni test |
 | **OLS-2** ✅ | Araştırma ve bilgi toplama | `araştır: konu` → Vikipedi'den kaynaklı özet; `onayla` ile hafızaya `kaynak=arastirma` (güven 0.6) | Kaynak URL'siz bilgi kaydedilmez; 17 test |
-| **OLS-3** | Deneyim ve geri bildirim | `👍/👎`, `yanlış: ...`; hangi cevabın hangi kayıttan geldiği izlenir; güven puanı güncellenir | Düşük puanlı kayıt cevaplarda geriye düşer |
+| **OLS-3** ✅ | Deneyim ve geri bildirim | `👍/👎`, `yanlış: ...`; hangi cevabın hangi kayıttan geldiği izlenir; güven puanı güncellenir | Güven < 0.3 olan kayıt cevaplarda kullanılmaz; 14 test |
 | **OLS-4** | Otomatik test ve değerlendirme | `boru-eval`: altın soru seti, doğruluk/gecikme raporu, gerileme uyarısı | Her değişiklikte skor karşılaştırılır |
 | **OLS-5** | Onaylı kendini geliştirme | BÖRÜ yama **önerir**; yedek + test + fark gösterir; yalnız onayla uygular | Test kırılırsa otomatik geri alınır |
 | **OLS-6** | 7/24 otonom çalışma | Termux servis, watchdog, hız sınırı, kapatma bayrağı | Çökünce yeniden kalkar; `dur` komutu her zaman çalışır |
@@ -77,3 +77,10 @@ Sinir ağı katmanı hafızadan önce çalıştığı için, hafızaya öğretil
 - Kaynak: Türkçe Vikipedi (anahtarsız). Başka kaynaklar (haber, belge) ileride aynı `Finding` yapısıyla eklenebilir.
 - Güvenlik: Araştırılan metin **güvenilmez veridir**. Hafızaya kaydedilen cevaplar bulut modeline "bilinen bilgi" olarak gönderildiği için, kayıt yalnızca kullanıcı onayıyla ve temizlenmiş metinle yapılır.
 - Sınır: Tek kaynak, ilk arama sonucu. Yanlış sayfa gelirse `reddet` yazılır; OLS-3 geri bildirimi bunu öğrenmeye başlayacak.
+
+## OLS-3 notları
+- Güven kuralı: 👍 +0.10 (tavan 1.0), 👎 −0.25 (taban 0), eşik 0.3. Kullanıcı bilgisi (1.0) 3 kez 👎 alınca, bulut bilgisi (0.7) 2 kez 👎 alınca karantinaya girer.
+- Karantina silme değildir: kayıt durur, yalnızca cevap ve bulut bağlamından çıkar. `yanlış: doğru cevap` kaydı düzeltip güveni 1.0'a döndürür.
+- Geri bildirim verisi ayrı klasör yerine hafıza veritabanındaki `feedback` tablosundadır (güven güncellemesiyle aynı işlemde yazılır, tutarsız kalmaz). `database/experience/` ileride dışa aktarım/analiz için ayrılmıştır.
+- Kurallardan ve sinir ağından gelen cevaplara 👍/👎 yalnızca kaydedilir; `yanlış:` onlar için reddedilir (niyet düzeltmesi için `düzelt:` komutu).
+- OLS-4 bu tabloyu altın soru setinin ham maddesi olarak kullanacak.

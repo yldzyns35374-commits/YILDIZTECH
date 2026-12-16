@@ -11,7 +11,7 @@ CONFIDENCE_THRESHOLD = 0.92
 HELP_TEXT = (
     "Komutlar:\n - öğret: soru = cevap\n - hava durumu: [şehir] hava nasıl?\n"
     " - çeviri: 'hello' ne demek?\n - hafıza sayısı\n - saat kaç?\n - 5 + 3\n"
-    " - ne konuştuk?\n - araştır: konu (sonra onayla / reddet)\n - unut: soru\n - hafıza özeti / hafıza ara: kelime / hafıza dışa aktar\n - düzelt: cümle = niyet\n - niyetler\n - yeniden eğit\n - mod: otomatik/yerel/bulut\n - benim adım ...\n - ton: samimi/resmi\n - kaydet (son bulut cevabı)\n - çık"
+    " - ne konuştuk?\n - araştır: konu (sonra onayla / reddet)\n - 👍 / 👎 (beğendim / beğenmedim) / yanlış: doğru cevap\n - unut: soru\n - hafıza özeti / hafıza ara: kelime / hafıza dışa aktar\n - düzelt: cümle = niyet\n - niyetler\n - yeniden eğit\n - mod: otomatik/yerel/bulut\n - benim adım ...\n - ton: samimi/resmi\n - kaydet (son bulut cevabı)\n - çık"
 )
 
 _SKIP_WORDS = {

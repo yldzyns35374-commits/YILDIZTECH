@@ -25,7 +25,7 @@ from server.ai.core.habit import get_patterns, predict
 from server.ai.core.hybrid import MODES, pick_engine
 from server.ai.core.intent import IntentClassifier
 from server.ai.core.matcher import normalize
-from server.ai.core.memory_sqlite import SqliteMemory
+from server.ai.core.memory_sqlite import LOW_CONFIDENCE, SqliteMemory
 from server.ai.core.sensor_log import log_event
 from server.ai.core.ses import dinle
 from server.ai.core.translator import translate
@@ -37,6 +37,9 @@ TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
 FORGET_PATTERN = re.compile(r"^unut\s*:\s*(.+)$", re.IGNORECASE)
 MEMSEARCH_PATTERN = re.compile(r"^hafıza ara\s*:\s*(.+)$", re.IGNORECASE)
+WRONG_PATTERN = re.compile(r"^yanl[ıi][sş]\s*:\s*(.+)$", re.IGNORECASE)
+POSITIVE = {"👍", "begendim", "dogru cevap", "iyi cevap"}
+NEGATIVE = {"👎", "begenmedim", "yanlis cevap", "kotu cevap"}
 RESEARCH_PATTERN = re.compile(r"^ara[sş]t[ıi]r\s*:\s*(.+)$", re.IGNORECASE)
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
@@ -78,6 +81,10 @@ class BoruBrain:
         self.history: list[tuple[str, str]] = []
         self.last_cloud: tuple[str, str] | None = None
         self.pending_research = None
+        self.last_turn: tuple[str, str, str | None, str] | None = None
+        self._turn_key: str | None = None
+        self._turn_source = "diger"
+        self._feedback_turn = False
         self._status: Callable[[str], None] = lambda _msg: None
         self.arac = Arac()
 
@@ -86,6 +93,7 @@ class BoruBrain:
         if not text:
             return Reply("Boş mesaj gönderdin.")
         self._status = on_status or (lambda _msg: None)
+        self._turn_key, self._turn_source, self._feedback_turn = None, "diger", False
         self.history.append(("Sen", text))
         log_event("message", {"text": text})
 
@@ -102,6 +110,8 @@ class BoruBrain:
             if reply:
                 break
         reply = reply or Reply(self.persona.unknown())
+        if not reply.exit and not self._feedback_turn:
+            self.last_turn = (text, reply.text, self._turn_key, self._turn_source)
         if not reply.exit:
             self.history.append(("BÖRÜ", reply.text))
         return reply
@@ -195,6 +205,9 @@ class BoruBrain:
             self.last_cloud = None
             return Reply("Bulut cevabını hafızama kaydettim, artık internetsiz de bilirim! 🧠")
 
+        if reply := self._feedback(text):
+            return reply
+
         if m := RESEARCH_PATTERN.match(text):
             self._status("Araştırıyorum... 🔎")
             finding, err = research(m.group(1))
@@ -240,7 +253,9 @@ class BoruBrain:
             top = "; ".join(f"{q} ({n}x)" for q, n in s["top"]) or "henüz kullanılan yok"
             return Reply(
                 f"🧠 Hafıza: {s['total']} kayıt\n  Türler: {kinds}\n  Kaynaklar: {srcs}\n"
-                f"  Hiç kullanılmayan: {s['never_used']}\n  En çok kullanılan: {top}"
+                f"  Hiç kullanılmayan: {s['never_used']}\n  En çok kullanılan: {top}\n"
+                f"  Güvenilmez (kullanılmıyor): {s['untrusted']}\n"
+                f"  Geri bildirim: 👍 {s['feedback']['up']} / 👎 {s['feedback']['down']}"
             )
 
         if low in ("hafıza dışa aktar", "hafiza disa aktar"):
@@ -252,6 +267,53 @@ class BoruBrain:
             return Reply("Yeni bilgiyi hafızama kaydettim! 🧠")
 
         return None
+
+    # --- OLS-3: geri bildirim ---
+    def _feedback(self, text: str) -> Reply | None:
+        stripped = text.strip()
+        key = stripped if stripped in ("👍", "👎") else normalize(stripped)
+        wrong = WRONG_PATTERN.match(stripped)
+        if key not in POSITIVE and key not in NEGATIVE and not wrong:
+            return None
+        self._feedback_turn = True
+        if not self.last_turn:
+            return Reply("Henüz değerlendirebileceğim bir cevabım yok.")
+        question, answer, mem_key, source = self.last_turn
+
+        if wrong:
+            fixed = wrong.group(1).strip()
+            if mem_key:
+                self.memory.rate(mem_key, -1, question, answer)
+                self.memory.set(mem_key, fixed, source="kullanici", confidence=1.0)
+                return Reply(f"Düzelttim: '{mem_key}' → '{fixed}'. 🧠")
+            if source == "bulut":
+                self.memory.log_feedback(question, answer, -1, None, "düzeltildi")
+                self.memory.set(question, fixed, source="kullanici", confidence=1.0)
+                self.last_cloud = None
+                return Reply(f"Öğrendim: '{question}' → '{fixed}'. 🧠")
+            return Reply(
+                "Bu cevap hafızadan değil, bir kuraldan/niyetten geldi. "
+                "Niyeti düzeltmek için 'düzelt: cümle = niyet' yazabilirsin."
+            )
+
+        rating = 1 if key in POSITIVE else -1
+        if not mem_key:
+            self.memory.log_feedback(question, answer, rating)
+            if rating > 0:
+                return Reply("Teşekkürler, not aldım. 👍")
+            return Reply("Not aldım. Doğrusunu 'yanlış: doğru cevap' ile öğretebilirsin.")
+        conf = self.memory.rate(mem_key, rating, question, answer)
+        if rating > 0:
+            return Reply(f"Teşekkürler! Bu bilgiye güvenim arttı (%{round(conf * 100)}). 👍")
+        if conf < LOW_CONFIDENCE:
+            return Reply(
+                "Anlaşıldı, bu bilgiyi artık cevaplarda kullanmayacağım. "
+                "Doğrusunu 'yanlış: doğru cevap' ile öğretebilirsin."
+            )
+        return Reply(
+            f"Not aldım, bu bilgiye güvenim azaldı (%{round(conf * 100)}). "
+            "Doğrusunu 'yanlış: doğru cevap' ile öğretebilirsin."
+        )
 
     # --- 2. Kurallar ---
     def _rules(self, text: str, low: str) -> Reply | None:
@@ -339,7 +401,8 @@ class BoruBrain:
 
     # --- 4. Hafıza + bulut (V4) ---
     def _hybrid(self, text: str, low: str) -> Reply | None:
-        results = vector_search(text, self.memory.all(), top_k=3, threshold=0.3)
+        reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
+        results = vector_search(text, reliable, top_k=3, threshold=0.3)
         answer = results[0][2] if results else None
         has_key = get_api_key() is not None
         need_cloud = self.mode != "yerel" and has_key and (self.mode == "bulut" or not answer)
@@ -349,10 +412,11 @@ class BoruBrain:
         if engine == "bulut":
             self._status("Buluttan düşünüyorum... ☁️")
             cloud_answer, err = ask_cloud(
-                self.history, self.memory.all(), system=self.persona.system_prompt()
+                self.history, reliable, system=self.persona.system_prompt()
             )
             if cloud_answer:
                 self.last_cloud = (text, cloud_answer)
+                self._turn_source = "bulut"
                 return Reply(cloud_answer, hint="(Hafızama almamı istersen: kaydet)")
             engine = "yerel" if answer else "yok"
 
@@ -362,6 +426,7 @@ class BoruBrain:
             return Reply(self.persona.unknown())
 
         if engine == "yerel":
-            self.memory.touch_by_answer(answer)
+            self._turn_key = self.memory.touch_by_answer(answer)
+            self._turn_source = "hafiza"
             return Reply(answer)
         return None

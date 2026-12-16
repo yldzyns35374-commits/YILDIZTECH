@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## 0.9.0 — OLS-3: Geri bildirim
+- Komutlar: `👍` / `beğendim` (güven +0.10), `👎` / `beğenmedim` (güven −0.25), `yanlış: doğru cevap` (kaydı düzeltir veya bulut cevabını kullanıcı bilgisi olarak öğrenir)
+- Güven 0.3'ün altına inen kayıt "karantinaya" alınır: cevaplarda ve bulut bağlamında kullanılmaz (silinmez; düzeltilirse güven 1.0'a döner)
+- Hangi cevabın hangi hafıza kaydından geldiği izlenir; geri bildirim her kayıtta `up/down` sayacı, `feedback` tablosu ve olay günlüğüne işlenir
+- `hafıza özeti` karantinadaki kayıt sayısını ve toplam 👍/👎'yi gösterir
+- Şema sürüm 2 (eski veritabanı `memory.db.bak_ols3` olarak yedeklenir, veri korunur); 14 yeni test (165 → 179, 178 geçer + 1 xfail)
+
 ## 0.8.0 — OLS-2: Araştırma
 - `araştır: konu` → Vikipedi (tr) üzerinden kaynaklı özet; sonuç önce gösterilir, hafızaya yalnızca `onayla` ile girer (`reddet` vazgeçer)
 - Kaynak adresi olmayan veya Vikipedi dışı adresli bilgi asla kaydedilmez; kayıtlar `kaynak=arastirma`, güven 0.6, cevabın sonunda `(Kaynak: url)`

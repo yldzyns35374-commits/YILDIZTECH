@@ -27,8 +27,13 @@ _NEW_COLUMNS = {
     "uses": "INTEGER NOT NULL DEFAULT 0",
     "last_used_at": "TIMESTAMP",
     "updated_at": "TIMESTAMP",
+    "up": "INTEGER NOT NULL DEFAULT 0",  # sürüm 2: geri bildirim sayaçları
+    "down": "INTEGER NOT NULL DEFAULT 0",
 }
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+LOW_CONFIDENCE = 0.3  # bunun altındaki kayıtlar cevaplarda kullanılmaz (karantina)
+UP_STEP = 0.1
+DOWN_STEP = 0.25
 
 
 class SqliteMemory:
@@ -58,7 +63,7 @@ class SqliteMemory:
                 """)
             version = conn.execute("PRAGMA user_version").fetchone()[0]
             if existed and version < SCHEMA_VERSION:
-                self._backup_before_migration()
+                self._backup_before_migration(version)
             have = {r["name"] for r in conn.execute("PRAGMA table_info(memory)")}
             for col, ddl in _NEW_COLUMNS.items():
                 if col not in have:
@@ -72,10 +77,22 @@ class SqliteMemory:
                     detail TEXT
                 )
                 """)
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS feedback (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    user_input TEXT NOT NULL,
+                    answer TEXT NOT NULL,
+                    memory_key TEXT,
+                    rating INTEGER NOT NULL,
+                    note TEXT
+                )
+                """)
             conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
-    def _backup_before_migration(self) -> None:
-        backup = self.path.with_suffix(".db.bak_ols1")
+    def _backup_before_migration(self, version: int = 0) -> None:
+        # v0 -> OLS-1 yedeği, v1 -> OLS-3 yedeği
+        backup = self.path.with_suffix(".db.bak_ols1" if version == 0 else ".db.bak_ols3")
         if not backup.exists():
             shutil.copy2(self.path, backup)
 
@@ -127,10 +144,12 @@ class SqliteMemory:
             ).fetchone()
         return row["answer"] if row else None
 
-    def all(self) -> dict[str, str]:
-        """Tüm hafızayı sözlük olarak döndür (eşleştirici için)."""
+    def all(self, min_confidence: float = 0.0) -> dict[str, str]:
+        """Hafızayı sözlük olarak döndür (eşleştirici için); güveni düşük kayıtlar süzülebilir."""
         with self._conn() as conn:
-            rows = conn.execute("SELECT question, answer FROM memory").fetchall()
+            rows = conn.execute(
+                "SELECT question, answer FROM memory WHERE confidence >= ?", (min_confidence,)
+            ).fetchall()
         return {r["question"]: r["answer"] for r in rows}
 
     def delete(self, question: str) -> bool:
@@ -150,14 +169,74 @@ class SqliteMemory:
                 (question,),
             )
 
-    def touch_by_answer(self, answer: str) -> None:
-        """Verilen cevabı döndüren kaydı kullanılmış say."""
+    def touch_by_answer(self, answer: str) -> str | None:
+        """Verilen cevabı döndüren kaydı kullanılmış say; kaydın sorusunu döndürür."""
         with self._conn() as conn:
+            row = conn.execute(
+                "SELECT id, question FROM memory WHERE answer = ? AND confidence >= ? "
+                "ORDER BY id LIMIT 1",
+                (answer, LOW_CONFIDENCE),
+            ).fetchone()
+            if row is None:
+                return None
             conn.execute(
                 "UPDATE memory SET uses = uses + 1, last_used_at = CURRENT_TIMESTAMP "
-                "WHERE id = (SELECT id FROM memory WHERE answer = ? ORDER BY id LIMIT 1)",
-                (answer,),
+                "WHERE id = ?",
+                (row["id"],),
             )
+        return row["question"]
+
+    # --- OLS-3: geri bildirim ---
+    def log_feedback(
+        self, user_input: str, answer: str, rating: int, memory_key: str | None = None, note=""
+    ) -> None:
+        """Hafıza kaydına bağlı olmayan cevaplar için de geri bildirimi saklar."""
+        with self._conn() as conn:
+            conn.execute(
+                "INSERT INTO feedback (user_input, answer, memory_key, rating, note) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_input, answer, memory_key, rating, note),
+            )
+
+    def rate(self, question: str, rating: int, user_input: str = "", answer: str = "") -> float:
+        """👍 (+1) güveni artırır, 👎 (-1) azaltır. Yeni güveni döndürür; kayıt yoksa -1."""
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT confidence FROM memory WHERE question = ?", (question,)
+            ).fetchone()
+            if row is None:
+                return -1.0
+            old = row["confidence"]
+            if rating > 0:
+                new = round(min(1.0, old + UP_STEP), 2)
+                col = "up"
+            else:
+                new = round(max(0.0, old - DOWN_STEP), 2)
+                col = "down"
+            conn.execute(
+                f"UPDATE memory SET confidence = ?, {col} = {col} + 1, "
+                "updated_at = CURRENT_TIMESTAMP WHERE question = ?",
+                (new, question),
+            )
+            conn.execute(
+                "INSERT INTO feedback (user_input, answer, memory_key, rating) VALUES (?, ?, ?, ?)",
+                (user_input, answer, question, 1 if rating > 0 else -1),
+            )
+            self._log(
+                conn,
+                "geri bildirim",
+                question,
+                f"{'+' if rating > 0 else '-'}: {old:.2f}→{new:.2f}",
+            )
+        return new
+
+    def feedback_stats(self) -> dict:
+        with self._conn() as conn:
+            row = conn.execute(
+                "SELECT COALESCE(SUM(rating > 0), 0) AS up, COALESCE(SUM(rating < 0), 0) AS down "
+                "FROM feedback"
+            ).fetchone()
+        return {"up": row["up"], "down": row["down"]}
 
     def entries(self) -> list[dict]:
         with self._conn() as conn:
@@ -191,6 +270,8 @@ class SqliteMemory:
             "by_kind": by_kind,
             "by_source": by_source,
             "never_used": sum(1 for e in entries if not e["uses"]),
+            "untrusted": sum(1 for e in entries if e["confidence"] < LOW_CONFIDENCE),
+            "feedback": self.feedback_stats(),
             "top": [(e["question"], e["uses"]) for e in top],
         }
 
@@ -205,8 +286,10 @@ class SqliteMemory:
 
     def export_json(self, path: Path | None = None) -> Path:
         """Tüm hafızayı JSON dosyasına yazar; dosya yolunu döndürür."""
-        path = Path(path) if path else self.path.parent / (
-            f"export_{datetime.now():%Y%m%d_%H%M%S}.json"
+        path = (
+            Path(path)
+            if path
+            else self.path.parent / (f"export_{datetime.now():%Y%m%d_%H%M%S}.json")
         )
         path.write_text(json.dumps(self.entries(), ensure_ascii=False, indent=2), "utf-8")
         return path
@@ -221,9 +304,9 @@ class SqliteMemory:
                     e["question"],
                     e["answer"],
                     kind=e.get("kind", "bilgi") if e.get("kind") in KINDS else "bilgi",
-                    source=e.get("source", "kullanici")
-                    if e.get("source") in SOURCES
-                    else "kullanici",
+                    source=(
+                        e.get("source", "kullanici") if e.get("source") in SOURCES else "kullanici"
+                    ),
                     confidence=float(e.get("confidence", 1.0)),
                 )
                 added += 1
