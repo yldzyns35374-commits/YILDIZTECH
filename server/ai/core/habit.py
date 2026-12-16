@@ -55,28 +55,34 @@ def get_patterns() -> list[dict]:
         return patterns
 
     for hour, count in list(a["by_hour"].items())[:3]:
-        patterns.append({
-            "type": "hour",
-            "value": hour,
-            "count": count,
-            "text": f"Saat {hour:02d}:00 civarı aktifsin ({count} kayıt)",
-        })
+        patterns.append(
+            {
+                "type": "hour",
+                "value": hour,
+                "count": count,
+                "text": f"Saat {hour:02d}:00 civarı aktifsin ({count} kayıt)",
+            }
+        )
 
     for day, count in list(a["by_day"].items())[:2]:
-        patterns.append({
-            "type": "day",
-            "value": day,
-            "count": count,
-            "text": f"{day} günleri daha aktifsin ({count} kayıt)",
-        })
+        patterns.append(
+            {
+                "type": "day",
+                "value": day,
+                "count": count,
+                "text": f"{day} günleri daha aktifsin ({count} kayıt)",
+            }
+        )
 
     for t, count in list(a["by_type"].items())[:3]:
-        patterns.append({
-            "type": "event_type",
-            "value": t,
-            "count": count,
-            "text": f"En sık '{t}' türünde kayıt var ({count})",
-        })
+        patterns.append(
+            {
+                "type": "event_type",
+                "value": t,
+                "count": count,
+                "text": f"En sık '{t}' türünde kayıt var ({count})",
+            }
+        )
 
     return patterns
 
