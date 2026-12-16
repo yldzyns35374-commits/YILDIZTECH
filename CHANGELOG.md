@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Faz 2: Karar çekirdeği
+- Yeni `server/ai/karar/`: her motor (kural, araç, cihaz, sinir ağı, hafıza, bulut) bir **aday** cevap önerir; yönlendirici `güven × başarı(motor, niyet) − λ × maliyet + bonus` ile puanlayıp en iyisini çalıştırır. Seçilen cevap veremezse (ör. bulut hatası) sıradakine geçilir
+- Pahalı işler (bulut, hava, çeviri, cihaz komutları) yalnızca seçilirlerse çalışır; niyet artık mesaj başına bir kez hesaplanır (önce 3 kez)
+- **Düzeltme:** öğretilmiş `adın ne` cevabı artık sinir ağının `kimlik` niyetine gölgelenmiyor. Tam eşleşen güçlü hafıza kaydı (güven ≥ 0,9) sinir ağını geçer; yaklaşık eşleşme eski sırayı korur
+- Öğrenen başarı oranları (Beta(2,1) önselli bağlamsal bandit): 👍 başarı; 👎, `yanlış:` ve sinir ağı cevabından sonra `düzelt:` başarısızlık. Kesin kurallar öğrenmeye girmez. `karar özeti` komutu
+- Karar izi: her kararın adayları ve puanları hafıza veritabanında (`karar_izi`, son 500). `neden` komutu son cevabın izini gösterir
+- Yeni `server/ai/dil/`: `DilModeli` arayüzü, `GroqModeli`, `YokModel` ve seçim politikası (gizli bağlam yalnızca yerel modele). `cloud.ask_cloud` aynı imzayla bu katmanı kullanır
+- `BORU_KARAR=eski`: eski sabit sıraya dönüş (yedek)
+- Altın set 31 → 35 test (`adın ne` bilinen sorun olmaktan çıktı, 3 `neden` testi); yeni çekirdekte 35/35, eski sırada 32/35
+- 31 yeni test (322 → 353, xfail kalmadı), kapsam %95,6
+
 ## Yayınlanmamış — Faz 1: Telefon sunucu modu (Android sürüm 5)
 - APK: Menü → **Sunucu modu (Tailscale)**. Telefon, eşleştirilmiş diğer cihazlara BÖRÜ sunucusu olur: `http://100.x.y.z:8000/c`
 - Sunucu yalnızca Tailscale arayüzünün (`tun`) IPv4 adresine bağlanır; Wi‑Fi ağına ve internete kapalı. Operatörlerin mobil veride verdiği `100.64.x.x` adresleri kullanılmaz

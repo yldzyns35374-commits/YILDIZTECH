@@ -200,6 +200,24 @@ sarmalayıcısıyla adaya dönüştürülür. `handle()` yeni yönlendiriciyi ku
 yedek davranış olarak kalır (`BORU_KARAR=eski`). Bütün testler ve altın set yeşil kalmadan
 varsayılan değiştirilmez.
 
+### Uygulama (Faz 2, yapıldı)
+Puanlar, eski sabit sırayı geri bildirim gelene kadar koruyacak şekilde ayarlandı
+(`core/boru_brain.py`):
+
+| Motor | Güven | Ek |
+|---|---|---|
+| kural | 1.0 | +0.10 bonus, öğrenmez |
+| araç / cihaz / sinir ağı | niyet güveni (≥ 0.92) | |
+| hafıza, tam eşleşme | 1.0 (kayıt güveni ≥ 0.9), yoksa 0.8 | güçlüyse +0.05 bonus |
+| hafıza, yaklaşık | 0.5 + 0.4 × benzerlik (≤ 0.90) | |
+| bulut | otomatik 0.30 · bulut modu 0.91 | maliyet 0.1 (λ = 0.2) |
+| bilinmeyen | 0 | −1 (her zaman en son) |
+
+Başarı oranı Beta(2,1) ile 2/3'ten başladığı için ilk sıralama eskisiyle aynıdır; tek
+bilinçli fark, güçlü bir tam eşleşen hafıza kaydının sinir ağını geçmesidir. Karar izi ve
+başarı tabloları hafıza veritabanındadır (`karar_izi`, `karar_basari`). Komutlar (`öğret:`,
+`unut:`, geri bildirim, `neden`) puanlamadan önce çalışır ve iz bırakmaz.
+
 ---
 
 ## 5. 💾 Hafıza 2.0

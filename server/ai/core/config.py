@@ -46,6 +46,11 @@ def izinli_aglar() -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
     return aglar
 
 
+def karar_modu() -> str:
+    """'yeni' (varsayılan): aday tabanlı karar çekirdeği. 'eski': Faz 2 öncesi sabit sıra."""
+    return "eski" if os.environ.get("BORU_KARAR", "").strip().lower() == "eski" else "yeni"
+
+
 def max_message_length() -> int:
     return _int("BORU_MAX_MESSAGE", 1000)
 

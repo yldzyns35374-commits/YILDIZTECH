@@ -45,6 +45,8 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `mod: otomatik\|yerel\|bulut` | Hibrit modu; `mod` durumu gösterir |
 | `ton: samimi\|resmi` | Konuşma tonu |
 | `benim adım ...` / `adım ne` / `adımı unut` | Kullanıcıyı tanıma |
+| `neden` | Son cevabın nereden geldiğini ve diğer adayları gösterir |
+| `karar özeti` | 👍/👎'den öğrenilen başarı oranları (motor / niyet) |
 | `yardım`, `hafıza sayısı`, `ne konuştuk`, `çık` | Genel |
 
 ## Ayarlar (ortam değişkenleri)
@@ -61,6 +63,7 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `BORU_RATE_LIMIT` | `30` | IP başına dakikada mesaj (0 = sınırsız). Bu cihazın kendisi (127.0.0.1) sınırlanmaz |
 | `BORU_SAHIP_YALNIZ_YEREL` | kapalı | `1`: sahip parolası yalnızca bu cihazdan geçer; uzaktan yalnızca eşleştirilmiş cihazlar (token) |
 | `BORU_IZINLI_AGLAR` | — | Yalnızca bu ağlardan istek kabul edilir, ör. `127.0.0.0/8,100.64.0.0/10` (Tailscale) |
+| `BORU_KARAR` | `yeni` | `eski`: Faz 2 öncesi sabit sıra (karar çekirdeği kapalı, yedek) |
 | `BORU_LOG_LEVEL` | `WARNING` | Günlük düzeyi |
 
 ## REST API
