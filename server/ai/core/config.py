@@ -51,6 +51,20 @@ def karar_modu() -> str:
     return "eski" if os.environ.get("BORU_KARAR", "").strip().lower() == "eski" else "yeni"
 
 
+DAGITIMLAR = ("sunucu", "tam", "play")
+
+
+def dagitim() -> str:
+    """Nasıl kuruldu: 'sunucu' (Termux/Linux/Docker), 'tam' (dışarıdan kurulan APK) ya da
+    'play' (Google Play sürümü: kod değiştiren özellikler kapalı)."""
+    d = os.environ.get("BORU_DAGITIM", "sunucu").strip().lower()
+    return d if d in DAGITIMLAR else "sunucu"
+
+
+def android_mi() -> bool:
+    return dagitim() in ("tam", "play")
+
+
 def max_message_length() -> int:
     return _int("BORU_MAX_MESSAGE", 1000)
 

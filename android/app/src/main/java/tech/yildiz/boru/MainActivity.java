@@ -34,6 +34,8 @@ import android.widget.FrameLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import com.chaquo.python.Python;
 
@@ -50,6 +52,9 @@ public class MainActivity extends Activity {
     private static final int REQ_VOICE = 41;
     private static final int REQ_BILDIRIM = 42;
     private static final String TAILSCALE_PAKETI = "com.tailscale.ipn";
+    /** Google Play sürümü: sunucu modu ve cihaz eşleştirme menüleri yok. */
+    static final boolean PLAY = "play".equals(BuildConfig.DAGITIM);
+    private static final String KARSILAMA = "karsilama_v1";
 
     private SharedPreferences prefs;
     private WebView web;
@@ -87,9 +92,10 @@ public class MainActivity extends Activity {
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         }
+        geriTusunuBagla();
         startBoru();
         // Sunucu modu açık bırakıldıysa (ör. sistem servisi kapattıysa) yeniden başlat
-        if (prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false)) SunucuServisi.baslat(this);
+        if (!PLAY && prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false)) SunucuServisi.baslat(this);
     }
 
     // ------------------------------------------------------------ başlatma
@@ -111,6 +117,7 @@ public class MainActivity extends Activity {
                     } else {
                         showWeb();
                     }
+                    karsilamaGoster();
                 });
             } catch (Throwable t) {
                 Log.e(TAG, "Başlatma hatası", t);
@@ -263,6 +270,10 @@ public class MainActivity extends Activity {
     public boolean onPrepareOptionsMenu(Menu menu) {
         MenuItem m = menu.findItem(R.id.menu_server);
         if (m != null) m.setChecked(prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false));
+        if (PLAY) {
+            menu.removeItem(R.id.menu_server);
+            menu.removeItem(R.id.menu_devices);
+        }
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -287,8 +298,33 @@ public class MainActivity extends Activity {
         } else if (id == R.id.menu_key) {
             askGroqKey();
             return true;
+        } else if (id == R.id.menu_privacy) {
+            if (baseUrl != null) web.loadUrl(baseUrl + "gizlilik");
+            return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    // ------------------------------------------------------------ ilk açılış
+
+    /** İlk açılışta: BÖRÜ ne yapar, veriler nerede durur, bulut anahtarı ve gizlilik. */
+    private void karsilamaGoster() {
+        if (prefs.getBoolean(KARSILAMA, false) || isFinishing()) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.welcome_title)
+                .setMessage(R.string.welcome_message)
+                .setCancelable(false)
+                .setPositiveButton(R.string.welcome_start, (d, w) ->
+                        prefs.edit().putBoolean(KARSILAMA, true).apply())
+                .setNegativeButton(R.string.welcome_key, (d, w) -> {
+                    prefs.edit().putBoolean(KARSILAMA, true).apply();
+                    askGroqKey();
+                })
+                .setNeutralButton(R.string.menu_privacy, (d, w) -> {
+                    // Okuduktan sonra geri tuşu sohbete döner; karşılama bir sonraki açılışta yeniden sorulur
+                    if (baseUrl != null) web.loadUrl(baseUrl + "gizlilik");
+                })
+                .show();
     }
 
     private void askGroqKey() {
@@ -388,6 +424,23 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         web.saveState(outState);
+    }
+
+    /**
+     * Android 16 (API 36) hedefleyen uygulamalarda onBackPressed artık çağrılmaz:
+     * geri tuşu OnBackInvokedCallback ile karşılanır. Eski sürümler onBackPressed kullanır.
+     */
+    private void geriTusunuBagla() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        OnBackInvokedCallback geri = () -> {
+            if (web.canGoBack()) {
+                web.goBack();
+            } else {
+                finish();
+            }
+        };
+        getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT, geri);
     }
 
     @Override

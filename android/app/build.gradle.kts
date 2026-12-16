@@ -12,7 +12,7 @@ val boruVersion: String = Regex("""(?m)^version\s*=\s*"([^"]+)"""")
 val boruVersionCode: Int = boruVersion.split(".").map { it.toInt() }
     .let { (a, b, c) -> a * 10000 + b * 100 + c }
 // Aynı BÖRÜ sürümünün kaçıncı APK'sı (pyproject sürümü artınca 1'e döndür)
-val androidBuild = 7
+val androidBuild = 8
 
 // Kalıcı imza anahtarı (varsa). Yoksa debug anahtarıyla imzalanır.
 val keystoreProps = Properties().apply {
@@ -22,12 +22,12 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "tech.yildiz.boru"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "tech.yildiz.boru"
         minSdk = 26  // Android 8.0+ (uyarlanabilir simge)
-        targetSdk = 35
+        targetSdk = 36  // Google Play: yeni uygulama ve güncellemeler için API 36 (Ağustos 2026)
         // Python sürümü aynı kalsa da Android düzeltmeleri güncelleme olarak kurulabilsin
         versionCode = boruVersionCode * 100 + androidBuild
         versionName = "$boruVersion ($androidBuild)"
@@ -45,6 +45,28 @@ android {
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
             }
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // tam: dışarıdan kurulan APK (sunucu modu, kendini geliştirme). play: Google Play
+    // sürümü; Play kuralları gereği kod değiştirme, ön plan servisi ve açılışta başlama yok.
+    flavorDimensions += "dagitim"
+    productFlavors {
+        create("tam") {
+            dimension = "dagitim"
+            buildConfigField("String", "DAGITIM", "\"tam\"")
+            buildConfigField("String", "BILDIRIM_FORMU", "\"\"")
+        }
+        create("play") {
+            dimension = "dagitim"
+            buildConfigField("String", "DAGITIM", "\"play\"")
+            // Bildirim formu (Google Formlar) gradle.properties ya da -P ile verilir
+            val form = (project.findProperty("boruBildirimFormu") as String?) ?: ""
+            buildConfigField("String", "BILDIRIM_FORMU", "\"${form.replace("\"", "")}\"")
         }
     }
 
@@ -85,6 +107,7 @@ val copyBoruAssets by tasks.registering(Sync::class) {
         include("server/**")
         include("database/model/intent_model.json")
         include("database/eval/golden.json")
+        include("docs/GIZLILIK.md")
         exclude("**/__pycache__/**", "**/*.pyc", "**/*.bak", "**/*.bak_*")
         exclude("server/ai/tests/**")
     }

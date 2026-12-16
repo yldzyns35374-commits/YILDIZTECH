@@ -616,7 +616,23 @@ class BoruBrain:
     def _bilinmeyen_cevabi(self) -> Reply:
         if self._bulut_hatasi:
             return Reply(f"Buluta ulaşamadım ({self._bulut_hatasi}). {self.persona.unknown()}")
-        return Reply(self.persona.unknown())
+        return Reply(self.persona.unknown(), hint=self._bilinmeyen_nedeni())
+
+    def _bilinmeyen_nedeni(self) -> str:
+        """Neden cevap veremediğini ve ne yapılabileceğini söyler (sessiz 'bilmiyorum' yok)."""
+        if self.mode == "yerel":
+            return "(Yerel moddayım: buluta ve internete çıkmıyorum. Açmak için: mod: otomatik)"
+        if get_api_key() is None:
+            nerede = (
+                "⋮ → Uygulama ayarları → Bulut anahtarı (Groq)"
+                if config.android_mi()
+                else ".env dosyasına GROQ_API_KEY=..."
+            )
+            return (
+                f"(Sohbet sorularına bulutla cevap veririm ama bulut anahtarı girilmemiş: {nerede}."
+                " Bilgi soruları için anahtarsız da araştırabilirim: öğren: konu)"
+            )
+        return ""
 
     def _neden(self) -> Reply:
         """Son cevabın karar izi: hangi motor, neden, diğer adaylar."""

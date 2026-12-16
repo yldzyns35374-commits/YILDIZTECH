@@ -1,0 +1,53 @@
+# BÖRÜ Gizlilik Politikası
+
+Son güncelleme: 16 Aralık 2026
+
+BÖRÜ, telefonunda çalışan, öğrenen bir Türkçe yapay zekâ asistanıdır. Bu metin, uygulamanın hangi verileri nerede tuttuğunu ve hangi durumlarda telefonunun dışına neyin gittiğini anlatır.
+
+## Kısaca
+- Hesap açman gerekmez. BÖRÜ'nün geliştiricisinin bir sunucusu yoktur; sohbetlerin bize gelmez.
+- Hafızan, sohbetlerin ve ayarların yalnızca senin telefonunda saklanır.
+- Reklam, analiz, izleme ya da konum toplama yoktur. Veri satılmaz.
+- Bir şey telefonun dışına yalnızca aşağıda yazan özellikleri kullandığında, o işi yapmak için gider.
+
+## Telefonunda saklananlar
+- Sohbet mesajların ve BÖRÜ'nün cevapları (bağlam ve alışkanlık önerileri için olay günlüğünde).
+- Hafıza: senin öğrettiğin bilgiler, kaydettiğin bulut cevapları, araştırmayla öğrenilen bilgiler ve kaynak adresleri.
+- Geri bildirimlerin (👍/👎, düzeltmeler), karar istatistikleri, görev geçmişi, hata kayıtları ve güvenlik denetim kaydı.
+- Ayarlar ve girersen Groq API anahtarın.
+
+Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. Android'in otomatik yedeklemesi açıksa, Android bu verileri senin Google hesabına şifreli olarak yedekleyebilir. Bu yedeği Google yönetir, BÖRÜ'nün geliştiricisi göremez.
+
+## Telefonunun dışına giden veriler
+
+**Groq (yalnızca kendi anahtarını girersen).** Sohbet sorularına cevap üretmek için son mesajların, hafızandan en çok 20 kayıt ve BÖRÜ'nün kişilik talimatı Groq'a (api.groq.com) gönderilir. Anahtar girmezsen hiçbir mesaj Groq'a gitmez. Groq'un veri işleme koşulları için Groq'un kendi gizlilik politikasına bak.
+
+**Vikipedi ve Vikiveri (bilgi araştırması).** "öğren: konu", "araştır: konu" yazdığında ya da BÖRÜ'nün bilmediği bir bilgi sorusu sorduğunda, yalnızca konu adı tr.wikipedia.org, en.wikipedia.org ve www.wikidata.org'a gönderilir.
+
+**Hava durumu.** Hava durumu sorduğunda yalnızca şehir adı ve konumu Open-Meteo'ya (open-meteo.com) gönderilir.
+
+**Çeviri.** Çeviri istediğinde çevrilecek metin Google Translate'e (translate.googleapis.com) gönderilir.
+
+**Sesli giriş.** Mikrofona bastığında konuşman BÖRÜ tarafından değil, telefonundaki Android konuşma tanıma hizmeti tarafından işlenir. BÖRÜ mikrofon izni istemez ve ses kaydı tutmaz; yalnızca tanınan metni alır.
+
+**Cevap bildirimi.** Bir cevabın yanındaki ⚑ Bildir düğmesine basarsan bildirdiğin cevap, sorduğun mesaj, seçtiğin neden ve yazdığın açıklama geliştiriciye bir form (Google Formlar) üzerinden gönderilir. IBAN, kart numarası ve doğrulama kodu gibi bilgiler göndermeden önce gizlenir. Bildirimler yapay zekâ cevaplarını iyileştirmek ve uygunsuz içeriği engellemek için kullanılır. Yalnızca sen bildir dediğinde gönderilir.
+
+## Yapay zekâ cevapları
+BÖRÜ'nün cevapları yanlış ya da eksik olabilir. Sağlık, hukuk ve para konularında uzmana danış. Araştırmayla bulunan metinler BÖRÜ'ye komut olarak verilmez; talimat benzeri cümleler atılır.
+
+## Verilerini silmek
+- Tek bir kaydı silmek için: `unut: soru`.
+- Her şeyi silmek için: Ayarlar → Uygulamalar → BÖRÜ → Depolama → Verileri temizle. Uygulamayı kaldırınca da tüm veriler silinir.
+- Groq anahtarını silmek için: ⋮ → Uygulama ayarları → Bulut anahtarı alanını boş bırakıp kaydet.
+
+Geliştiriciye gönderilmiş bir bildirimin silinmesini istersen aşağıdaki adrese yaz.
+
+## Çocuklar
+BÖRÜ 13 yaşın altındaki çocuklara yönelik değildir ve bilerek çocuklardan veri toplamaz.
+
+## Değişiklikler
+Bu politika değişirse yeni sürüm bu sayfada yayımlanır ve "Son güncelleme" tarihi değişir.
+
+## İletişim
+Geliştirici: YILDIZTECH
+E-posta: ILETISIM_EPOSTASI

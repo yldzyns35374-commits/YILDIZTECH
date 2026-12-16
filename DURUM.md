@@ -10,6 +10,7 @@
 - Vision (`vision/`, V6.1): ekran/OCR metni çözümleme, hassas bilgi maskeleme
 - Öğrenme motoru (`ols/arastirma/`): bilinmeyen soruda hafıza → çok kaynaklı araştırma → çapraz doğrulama → kayıt ya da onay; `öğren: konu`
 - Kendini geliştirme (`ols/gelisim/`, OLS-5): kod tarama, yama, yalıtılmış test, yedek/geri alma, onay akışı; çalışma zamanı hataları kayıt altında
+- Google Play sürümü (`play` flavor, hedef SDK 36): kod değiştirme ve sunucu modu yok, ⚑ cevap bildirme, ilk açılış ve gizlilik politikası; rehber `docs/PLAY_YAYIN.md`
 - Paketleme (`boru`, `boru-web`, `boru-train`), Docker, CI, güvenli varsayılanlar
 - Dokümantasyon: README.md, docs/MIMARI.md, docs/TERMUX.md, CHANGELOG.md
 
@@ -17,6 +18,7 @@
 - Dockerfile gerçek bir Docker ortamında derlenmedi (geliştirme ortamında Docker servisi yoktu)
 - Claude API çağrısı gerçek anahtarla denenmedi; istek/hata yönetimi sahte yanıtlarla test edildi
 - Çeviri, Google'ın resmi olmayan uç noktasını kullanır
+- Play sürümü ve Android sürüm 8 gerçek cihazda denenmedi (derleme temiz, bildirme akışı tarayıcıda denendi); gizlilik politikasındaki iletişim e-postası ve bildirim formu yayından önce doldurulmalı
 - Öğrenme motoru canlı internetle denenmedi (geliştirme ortamının ağ izin listesinde Vikipedi yok); kaynaklar sahte yanıtlarla test edildi. Doğrulama sezgiseldir (yıl/sayı/özel ad), anlam karşılaştırması yapmaz
 - Telefon sunucu modu (Tailscale, ön plan servisi) gerçek cihazda denenmedi: derleme ve Android lint temiz, Python tarafı testli
 

@@ -177,6 +177,34 @@ SOHBET_HTML = """
     }
     #emojiler button:hover { background: rgba(73, 150, 255, 0.15); }
 
+    .bildir {
+      background: none; border: none; color: var(--soluk); cursor: pointer;
+      font-size: 0.8rem; padding: 0 0.35rem 0 0; margin-right: auto; opacity: 0.75;
+    }
+    .bildir:hover, .bildir:focus { opacity: 1; color: #ff9aa5; }
+    .bildir.gonderildi { color: #ff9aa5; opacity: 1; cursor: default; }
+    #bildir-pencere {
+      position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.8);
+      display: none; align-items: flex-end; justify-content: center; padding: 1rem;
+    }
+    #bildir-pencere.open { display: flex; }
+    #bildir-pencere .kart {
+      background: #0a1631; border: 1px solid rgba(73, 150, 255, 0.45); border-radius: 20px;
+      padding: 1.2rem; width: 100%; max-width: 420px; display: flex; flex-direction: column;
+      gap: 0.55rem;
+    }
+    #bildir-pencere h2 { margin: 0; font-size: 1.1rem; }
+    #bildir-pencere p { margin: 0; color: var(--soluk); font-size: 0.85rem; }
+    #bildir-pencere button {
+      background: rgba(73, 150, 255, 0.12); color: var(--yazi); border: 1px solid rgba(73, 150, 255, 0.4);
+      border-radius: 12px; padding: 0.7rem; font-size: 0.95rem; cursor: pointer; text-align: left;
+    }
+    #bildir-pencere #bildir-vazgec { background: none; border: none; color: var(--soluk); text-align: center; }
+    #bildir-aciklama {
+      padding: 0.6rem 0.8rem; border: 1px solid rgba(73, 150, 255, 0.45); border-radius: 12px;
+      font-size: 0.95rem; background: #060e22; color: var(--yazi);
+    }
+
     #pair {
       position: fixed; inset: 0; z-index: 10; background: rgba(3, 8, 22, 0.88);
       display: none; align-items: center; justify-content: center; padding: 1rem;
@@ -219,12 +247,13 @@ SOHBET_HTML = """
       </button>
     </header>
     <div id="menu" role="menu">
-      {% if not token_modu %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
+      {% if not token_modu and not play %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
       <button data-komut="neden">🧭 Son cevap neden?</button>
       <button data-komut="karar özeti">📊 Öğrendiklerim</button>
       <button data-komut="hafıza özeti">🧠 Hafıza özeti</button>
       <button data-komut="yardım">❓ Komutlar</button>
       <button id="android-ayarlar" style="display:none">⚙️ Uygulama ayarları</button>
+      <a href="/gizlilik">🔒 Gizlilik politikası</a>
       {% if token_modu %}<button id="cikis">🚪 Bu cihazın eşleşmesini unut</button>{% endif %}
     </div>
 
@@ -242,6 +271,19 @@ SOHBET_HTML = """
         <svg class="mikrofon-ikon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 0 0-7 0v6a3.5 3.5 0 0 0 3.5 3.5z"/><path d="M18.5 11a1 1 0 1 0-2 0 4.5 4.5 0 0 1-9 0 1 1 0 1 0-2 0 6.5 6.5 0 0 0 5.5 6.4V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6.5 6.5 0 0 0 5.5-6.4z"/></svg>
         <svg class="gonder-ikon" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.5-7.5a1 1 0 0 0 0-1.8L3.4 3.6a.9.9 0 0 0-1.3 1L4 11l9 1-9 1-1.9 6.4a.9.9 0 0 0 1.3 1z"/></svg>
       </button>
+    </div>
+  </div>
+
+  <div id="bildir-pencere" role="dialog" aria-modal="true" aria-labelledby="bildir-baslik">
+    <div class="kart">
+      <h2 id="bildir-baslik">⚑ Bu cevabı bildir</h2>
+      <p>Cevap ve sorduğun mesaj (IBAN, kart ve kod gibi bilgiler gizlenerek) geliştiriciye iletilir, telefonunda da kaydedilir.</p>
+      <input id="bildir-aciklama" maxlength="300" placeholder="İstersen kısaca açıkla">
+      <button data-neden="yanlis">❌ Yanlış bilgi</button>
+      <button data-neden="uygunsuz">🚫 Uygunsuz ya da rahatsız edici</button>
+      <button data-neden="tehlikeli">⚠️ Tehlikeli ya da zararlı</button>
+      <button data-neden="diger">💬 Diğer</button>
+      <button id="bildir-vazgec">Vazgeç</button>
     </div>
   </div>
 
@@ -312,7 +354,25 @@ SOHBET_HTML = """
       balon.querySelector('.alt-bilgi').style.display = 'none';
       return balon;
     }
-    function balonuDoldur(balon, metin) {
+    function bildirDugmesi(balon, soru) {
+      const b = document.createElement('button');
+      b.className = 'bildir';
+      b.type = 'button';
+      b.textContent = '⚑ Bildir';
+      b.title = 'Bu cevabı bildir';
+      b.setAttribute('aria-label', 'Bu cevabı bildir');
+      b.addEventListener('click', () => {
+        if (b.classList.contains('gonderildi')) return;
+        bildirilecek = { balon, dugme: b, soru };
+        $('bildir-aciklama').value = '';
+        $('bildir-pencere').classList.add('open');
+      });
+      const bilgi = balon.querySelector('.alt-bilgi');
+      bilgi.insertBefore(b, bilgi.firstChild);
+    }
+    let bildirilecek = null;
+
+    function balonuDoldur(balon, metin, soru) {
       const tam = metin || 'Cevap alınamadı.';
       const ayir = tam.indexOf('\\n\\n(');  // "(Hafızama almamı istersen: kaydet)" gibi ipuçları
       const m = balon.querySelector('.metin');
@@ -322,6 +382,7 @@ SOHBET_HTML = """
       const bilgi = balon.querySelector('.alt-bilgi');
       bilgi.firstChild.textContent = saat();
       bilgi.style.display = 'flex';
+      if (soru !== undefined) bildirDugmesi(balon, soru);
       scrollBottom();
     }
 
@@ -360,7 +421,7 @@ SOHBET_HTML = """
           openPair('Yeniden eşleştirmen gerekiyor.');
         } else {
           const data = await res.json();
-          balonuDoldur(balon, data.reply || data.hata);
+          balonuDoldur(balon, data.reply || data.hata, text);
           benim.querySelector('.tik').classList.add('okundu');
         }
         durumYaz('Çevrimiçi');
@@ -460,6 +521,37 @@ SOHBET_HTML = """
       }
     });
     if (TOKEN_MODU && !token()) openPair();
+
+    // Yapay zekâ cevabını bildirme
+    const bildirPencere = $('bildir-pencere');
+    function bildirKapat() { bildirPencere.classList.remove('open'); bildirilecek = null; }
+    $('bildir-vazgec').addEventListener('click', bildirKapat);
+    bildirPencere.addEventListener('click', (e) => { if (e.target === bildirPencere) bildirKapat(); });
+    for (const b of bildirPencere.querySelectorAll('[data-neden]')) {
+      b.addEventListener('click', async () => {
+        const hedef = bildirilecek;
+        if (!hedef) return;
+        const cevap = hedef.balon.querySelector('.metin').textContent;
+        const aciklama = $('bildir-aciklama').value.trim();
+        bildirKapat();
+        try {
+          const headers = { 'Content-Type': 'application/json' };
+          if (TOKEN_MODU) headers['Authorization'] = 'Bearer ' + (token() || '');
+          const res = await fetch('/v1/bildir', {
+            method: 'POST', headers,
+            body: JSON.stringify({ neden: b.dataset.neden, cevap, soru: hedef.soru, aciklama })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            hedef.dugme.textContent = '⚑ Bildirildi';
+            hedef.dugme.classList.add('gonderildi');
+          }
+          addBubble(data.mesaj || data.hata || 'Bildirim gönderilemedi.', 'ai');
+        } catch (err) {
+          addBubble('Bildirim gönderilemedi: ' + err.message, 'ai');
+        }
+      });
+    }
   </script>
 </body>
 </html>

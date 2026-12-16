@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Google Play sürümü (Android sürüm 8)
+- İki Android sürümü: `tam` (dışarıdan kurulan APK, her şey açık) ve `play` (Google Play). Play sürümünde kendini geliştirme kod değiştirmez, sunucu modu ve ona ait izinler yok; yalnızca internet izni var
+- Hedef SDK 36 (Play'in 31 Ağustos 2026 zorunluluğu); Android 16 geri tuşu (OnBackInvokedCallback)
+- ⚑ **Bu cevabı bildir:** her yapay zekâ cevabında; telefonda kaydedilir (kişisel veri maskeli), Google Formu tanımlıysa geliştiriciye gider (`/v1/bildir`, `BORU_BILDIRIM_FORMU`)
+- İlk açılış ekranı (verilerin nerede durduğu, Groq anahtarı, gizlilik) ve ⋮ → Gizlilik politikası; `docs/GIZLILIK.md` uygulamada `/gizlilik` adresinde
+- "Bilmiyorum" artık nedenini söylüyor: yerel mod, bulut anahtarı yok (nereye girileceğiyle), anahtarsız `öğren:` önerisi
+- Kendini geliştirme kapalıyken bekleyen öneriler de onaylanamaz
+- Yayın rehberi: `docs/PLAY_YAYIN.md` (form kurulumu, Veri güvenliği cevapları, mağaza metni, kapalı test)
+
 ## Yayınlanmamış — Öğrenme motoru (OLS-2 genişletmesi)
 - BÖRÜ bilmediği bir bilgi sorusunda ("X nedir/kimdir/neresidir/ne demek") önce hafızasına bakar, yoksa birden fazla kaynağı araştırır, karşılaştırır ve doğrulanan bilgiyi kaynaklarıyla kaydeder; sonraki sorularda internetsiz hafızadan cevap verir
 - Yeni `ols/arastirma/kaynaklar.py` (Vikipedi tr/en, Vikiveri; paralel), `dogrulama.py` (talimat/kod cümlelerini atma, olgu karşılaştırma, güven ve çelişki), `ogrenme.py` (`OgrenmeMotoru`)

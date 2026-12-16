@@ -13,3 +13,4 @@ database/guvenlik/
 *.apk
 *.zip
 *.egg-info/
+*.aab

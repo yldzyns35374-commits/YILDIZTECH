@@ -73,7 +73,8 @@ final class BoruCekirdek {
             Python.start(new AndroidPlatform(app));
         }
         port = kopru().callAttr("start", base.getAbsolutePath(), k[0], k[1],
-                prefs(app).getString("groq_key", "")).toInt();
+                prefs(app).getString("groq_key", ""), BuildConfig.DAGITIM,
+                BuildConfig.BILDIRIM_FORMU).toInt();
         return port;
     }
 

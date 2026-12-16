@@ -1,6 +1,8 @@
+import html as html_lib
 import ipaddress
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -13,6 +15,7 @@ from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from server.ai.core import config
+from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.guvenlik import EslestirmeHatasi, GuvenlikDeposu, kapsam
@@ -188,13 +191,13 @@ HTML = SOHBET_HTML
 @app.route("/")
 @basic.login_required
 def index():
-    return render_template_string(HTML, token_modu=False)
+    return render_template_string(HTML, token_modu=False, play=config.dagitim() == "play")
 
 
 @app.route("/c")
 def cihaz_sayfasi():
     """Eşleştirilmiş cihazların arayüzü: sayfa veri içermez, her istek token ister."""
-    return render_template_string(HTML, token_modu=True)
+    return render_template_string(HTML, token_modu=True, play=config.dagitim() == "play")
 
 
 @app.route("/cihazlar")
@@ -382,6 +385,80 @@ def gelisim_islem(oneri_id, islem):
             return jsonify({"hata": "Geçersiz işlem."}), 404
     o = g.depo.oneri(oneri_id)
     return jsonify({"mesaj": mesaj, "durum": o["durum"] if o else None})
+
+
+@app.route("/v1/bildir", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def icerik_bildir():
+    """Yapay zekâ cevabını bildir: telefonda saklanır, form tanımlıysa geliştiriciye gider."""
+    data = _json()
+    neden = str(data.get("neden") or "")
+    if neden not in ib.NEDENLER:
+        return jsonify({"hata": "Geçersiz neden.", "nedenler": ib.NEDENLER}), 400
+    try:
+        no, iletilecek = ib.bildir(
+            ib.BildirimDeposu(),
+            neden,
+            str(data.get("cevap") or ""),
+            str(data.get("soru") or ""),
+            str(data.get("aciklama") or ""),
+        )
+    except ValueError as e:
+        return jsonify({"hata": str(e)}), 400
+    depo().denetle("icerik_bildirimi", kimlik().cihaz_id, no=no, neden=neden)
+    mesaj = (
+        "Teşekkürler, bildirimin geliştiriciye gönderiliyor."
+        if iletilecek
+        else ("Teşekkürler, bildirimin bu telefonda kaydedildi.")
+    )
+    return jsonify({"tamam": True, "no": no, "iletilecek": iletilecek, "mesaj": mesaj})
+
+
+GIZLILIK_DOSYASI = config.BASE_DIR / "docs" / "GIZLILIK.md"
+GIZLILIK_SABLONU = """<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BÖRÜ · Gizlilik politikası</title>
+<style>body{font-family:system-ui,sans-serif;max-width:44rem;margin:0 auto;padding:1.2rem;
+line-height:1.55;background:#060C1F;color:#E6ECFF}a{color:#7FB2FF}h1,h2{color:#BFD6FF}
+li{margin:.25rem 0}</style></head><body>{{ govde|safe }}</body></html>"""
+
+
+def basit_markdown(metin: str) -> str:
+    """Gizlilik metni için yeterli küçük dönüştürücü: başlık, madde, kalın, paragraf."""
+    cikti, liste = [], False
+    for satir in metin.splitlines():
+        s = html_lib.escape(satir.strip())
+        s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
+        s = re.sub(r"`(.+?)`", r"<code>\1</code>", s)
+        madde = s.startswith(("- ", "* "))
+        if liste and not madde:
+            cikti.append("</ul>")
+            liste = False
+        if not s:
+            continue
+        if madde:
+            if not liste:
+                cikti.append("<ul>")
+                liste = True
+            cikti.append(f"<li>{s[2:]}</li>")
+        elif m := re.match(r"(#{1,3}) (.+)", s):
+            n = len(m.group(1))
+            cikti.append(f"<h{n}>{m.group(2)}</h{n}>")
+        else:
+            cikti.append(f"<p>{s}</p>")
+    if liste:
+        cikti.append("</ul>")
+    return "\n".join(cikti)
+
+
+@app.route("/gizlilik")
+def gizlilik():
+    """Gizlilik politikası: giriş gerektirmez (Play ve kullanıcı her zaman okuyabilmeli)."""
+    try:
+        metin = GIZLILIK_DOSYASI.read_text(encoding="utf-8")
+    except OSError:
+        return "Gizlilik politikası bulunamadı.", 404
+    return render_template_string(GIZLILIK_SABLONU, govde=basit_markdown(metin))
 
 
 @app.route("/health")

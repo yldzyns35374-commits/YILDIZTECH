@@ -6,7 +6,7 @@
     <string name="menu_reload">Yenile</string>
     <string name="menu_devices">Cihazlar ve eşleştirme</string>
     <string name="key_title">Groq API anahtarı</string>
-    <string name="key_message">Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan BÖRÜ tamamen yerel çalışır.</string>
+    <string name="key_message">Ücretsiz anahtar: console.groq.com → API Keys. Anahtar yalnızca bu telefonda saklanır; mesajların cevap için Groq\'a gönderilir. Boş bırakırsan BÖRÜ tamamen yerel çalışır.</string>
     <string name="save">Kaydet</string>
     <string name="cancel">Vazgeç</string>
     <string name="key_saved">Anahtar kaydedildi</string>
@@ -28,5 +28,10 @@
     <string name="server_open">Açık: %1$s</string>
     <string name="server_failed">Açılamadı: %1$s</string>
     <string name="server_stop">Durdur</string>
+    <string name="menu_privacy">Gizlilik politikası</string>
+    <string name="welcome_title">BÖRÜ\'ye hoş geldin 🐺</string>
+    <string name="welcome_message">BÖRÜ senin telefonunda çalışan, öğrenen bir Türkçe asistan.\n\n• Hafızan ve sohbetlerin yalnızca bu telefonda durur; hesap açman gerekmez.\n• İstersen kendi ücretsiz Groq anahtarını girersin: o zaman mesajların cevap üretilmesi için Groq\'a gönderilir. Anahtar girmezsen BÖRÜ yerel çalışır.\n• Bilmediği bir konuyu sorarsan Vikipedi ve Vikiveri\'de araştırabilir.\n• Yapay zekâ cevapları yanlış olabilir. Sorunlu bir cevabı ⚑ ile bildirebilirsin.</string>
+    <string name="welcome_start">Başla</string>
+    <string name="welcome_key">Groq anahtarı gir</string>
     <string name="start_error">BÖRÜ başlatılamadı:\n%1$s</string>
 </resources>

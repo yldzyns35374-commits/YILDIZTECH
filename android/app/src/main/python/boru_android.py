@@ -23,7 +23,14 @@ _uzak_lock = threading.Lock()
 IZINLI_AGLAR = "127.0.0.0/8,::1/128,100.64.0.0/10,fd7a:115c:a1e0::/48"
 
 
-def start(base_dir: str, user: str, password: str, groq_key: str = "") -> int:
+def start(
+    base_dir: str,
+    user: str,
+    password: str,
+    groq_key: str = "",
+    dagitim: str = "tam",
+    bildirim_formu: str = "",
+) -> int:
     """Sunucuyu arka planda başlatır ve portu döndürür (tekrar çağrılırsa aynı port)."""
     global _server
     if _server is not None:
@@ -38,6 +45,12 @@ def start(base_dir: str, user: str, password: str, groq_key: str = "") -> int:
     os.environ["BORU_PASS"] = password
     os.environ["BORU_SAHIP_YALNIZ_YEREL"] = "1"  # sahip parolası uzaktan geçmez
     os.environ["BORU_IZINLI_AGLAR"] = IZINLI_AGLAR
+    os.environ["BORU_DAGITIM"] = dagitim
+    if dagitim == "play":
+        # Google Play kuralı: uygulama kendi kodunu Play dışında değiştiremez
+        os.environ["BORU_GELISIM_MODU"] = "kapali"
+    if bildirim_formu:
+        os.environ["BORU_BILDIRIM_FORMU"] = bildirim_formu
     set_groq_key(groq_key)
 
     from werkzeug.serving import make_server
