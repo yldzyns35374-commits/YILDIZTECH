@@ -154,6 +154,9 @@ public class MainActivity extends Activity {
                 if (!kameraAc()) kisayolKamera = false;
             } else if ("yeni".equals(eylem) || "sesli".equals(eylem)) {
                 paylasilaniKoy("{\"tur\":\"eylem\",\"eylem\":\"" + eylem + "\"}");
+            } else if (eylem != null && eylem.matches("sohbet/\\d{1,9}")) {  // görev bildirimi
+                paylasilaniKoy("{\"tur\":\"eylem\",\"eylem\":\"sohbet\",\"sohbet\":"
+                        + eylem.substring(7) + "}");
             }
             return;
         }
@@ -519,6 +522,24 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void hatirlaticilariEsitle(String json) {
             Hatirlatici.esitle(MainActivity.this, json);
+        }
+
+        /** 🔁 Zamanlanmış görevin sonraki alarmı (gerekirse bildirim izni istenir). */
+        @JavascriptInterface
+        public void gorevKur(int id, double zamanMs) {
+            Gorev.kur(MainActivity.this, id, (long) zamanMs);
+            runOnUiThread(MainActivity.this::bildirimIzniIste);
+        }
+
+        @JavascriptInterface
+        public void gorevIptal(int id) {
+            Gorev.iptal(MainActivity.this, id);
+        }
+
+        /** Açılışta sunucudaki etkin görevlerle eşitler (JSON dizi: id, zaman_ms). */
+        @JavascriptInterface
+        public void gorevleriEsitle(String json) {
+            Gorev.esitle(MainActivity.this, json);
         }
 
         /** Sohbeti (Markdown metin) telefonun paylaş menüsüyle gönderir. */

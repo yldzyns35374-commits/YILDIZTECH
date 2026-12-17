@@ -17,6 +17,9 @@
     <string name="hatirlatici_kanal">Hatırlatıcılar</string>
     <string name="hatirlatici_baslik">⏰ BÖRÜ hatırlatıyor</string>
     <string name="hatirlatici_bos">Hatırlatma zamanı geldi.</string>
+    <string name="gorev_kanal">Zamanlanmış görevler</string>
+    <string name="gorev_hata_baslik">🔁 Görev çalıştırılamadı</string>
+    <string name="gorev_hata">BÖRÜ bu görevi şu an çalıştıramadı (internet ya da bulut anahtarı?). Bir sonraki zamanda yeniden deneyecek.</string>
     <string name="paylas_baslik">Sohbeti paylaş</string>
     <string name="paylas_yok">Paylaşacak uygulama bulunamadı.</string>
     <string name="key_kesik">Anahtar eksik kopyalanmış (sonunda … var). Sitede yeni anahtar oluşturup tamamını kopyala.</string>

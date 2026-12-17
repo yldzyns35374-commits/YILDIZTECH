@@ -371,6 +371,7 @@ SOHBET_HTML = """
     .tuval-istek button:disabled { opacity: .5; }
     html.acik #tuval { background: #f4f7fc; color: #13203a; }
     html.acik .test-karti { background: rgba(47,140,255,.08); }
+    .gorev-satiri small.gorev-son { opacity: .8; font-style: italic; }
     .gecici-serit { background: rgba(120,130,150,.22); color: #dfe6f2; }
     body.gecici #log { box-shadow: inset 0 0 0 2px rgba(150,160,180,.25); }
     #gorsel-serit { background: rgba(60,200,150,.16); color: #c4f5df; }
@@ -651,6 +652,8 @@ SOHBET_HTML = """
       <div class="hafiza-ekle"><span class="ayar-not" id="talimat-durum" style="flex:1"></span><button id="talimat-kaydet" type="button">Kaydet</button></div>
       <h3>⏰ Hatırlatıcılar</h3>
       <div id="hatirlatici-liste" class="hatirlatici-liste"></div>
+      <h3>🔁 Zamanlanmış görevler</h3>
+      <div id="gorev-liste" class="hatirlatici-liste"></div>
       <h3>🧠 Kişisel hafıza</h3>
       <div id="hafiza-govde"></div>
       <h3>💾 Yedek</h3>
@@ -1279,6 +1282,11 @@ SOHBET_HTML = """
       }
       const cizIstegi = text.match(/^(?:resim\\s+)?[çc]iz\\s*:\\s*([\\s\\S]+)$/i);
       const cizDogal = !cizIstegi && text.match(/^(?:bana\\s+)?(.{2,300}?)\\s+(?:resmini\\s+|resmi\\s+)?(?:çiz|ciz|çizer misin|çizebilir misin|çizsene|çiz bakalım)[.!?]*$/i);
+      if (fotoDuzenlemeMi(text) && !cizIstegi && !duzenlenen) {
+        if (!metinIstegi) { input.value = ''; dugmeyiGuncelle(); }
+        resimCiz(text, true);
+        return;
+      }
       if (cizDogal && !/^(nasıl|neden|niye)\\b/i.test(cizDogal[1])) {
         if (!metinIstegi) { input.value = ''; dugmeyiGuncelle(); }
         belgeModu(belgeVar);
@@ -1351,6 +1359,7 @@ SOHBET_HTML = """
         baglantiCipi(balon, son);
         gecmisCipi(balon, son);
         hatirlaticiOlaylari(son);
+        gorevOlaylari(son);
         if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
@@ -1840,6 +1849,7 @@ SOHBET_HTML = """
         hafizaBolumu(a);
         talimatBolumu();
         hatirlaticiBolumu();
+        gorevBolumu();
         if (!a.yonetici) {
           const n = document.createElement('p'); n.className = 'ayar-not';
           n.textContent = 'Model, web araması ve hafıza ayarını yalnızca BÖRÜ’nün sahibi değiştirebilir.';
@@ -2025,11 +2035,11 @@ SOHBET_HTML = """
     }
     // Resim arka planda çizilir: bu sırada yazmaya ve sormaya devam edebilirsin
     const RESIM_SINIRI = 130000;  // ms; sunucu en fazla ~100 sn bekler
-    async function resimCiz(tarif) {
+    async function resimCiz(tarif, kaynak) {
       onerileriKaldir();
       tarif = tarif.trim();
       if (!tarif) return;
-      const benim = addBubble('🎨 ' + tarif, 'user');
+      const benim = addBubble((kaynak ? '🖼️ ' : '🎨 ') + tarif, 'user');
       const balon = addBubble('', 'ai');
       const metin = balon.querySelector('.metin');
       balon.querySelector('.alt-bilgi').style.display = 'none';
@@ -2047,12 +2057,12 @@ SOHBET_HTML = """
       const sinir = setTimeout(() => iptal.abort(), RESIM_SINIRI);
       const bitir = () => { clearInterval(zamanlayici); clearTimeout(sinir); metin.textContent = ''; };
       try {
-        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), signal: iptal.signal, body: JSON.stringify({ tarif, sohbet: geciciMod ? undefined : sohbetId }) });
+        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), signal: iptal.signal, body: JSON.stringify({ tarif, sohbet: geciciMod ? undefined : sohbetId, kaynak: kaynak ? true : undefined }) });
         const data = await res.json().catch(() => ({ hata: 'Resim alınamadı (HTTP ' + res.status + ').' }));
         bitir();
         if (data.sohbet && balon.isConnected && !sohbetId) sohbetiAyarla(data.sohbet);
         if (data.resim && data.resim.startsWith('data:image/')) {
-          balonuDoldur(balon, 'İşte çizdiğim resim 🎨', 'çiz: ' + tarif);
+          balonuDoldur(balon, kaynak ? 'Fotoğrafına bakarak çizdim 🖼️\\n\\n(Fotoğrafın kendisi düzenlenmedi; ona benzeyen yeni bir resim çizildi)' : 'İşte çizdiğim resim 🎨', 'çiz: ' + tarif);
           const img = document.createElement('img');
           img.className = 'uretilen';
           img.alt = tarif;
@@ -2341,6 +2351,7 @@ SOHBET_HTML = """
       if (p.tur === 'eylem') {
         if (p.eylem === 'yeni') yeniSohbet();
         else if (p.eylem === 'sesli') { yeniSohbet(); sesliBaslat(); }
+        else if (p.eylem === 'sohbet' && Number.isInteger(p.sohbet)) sohbetiYukle(p.sohbet);
         return;
       }
       yeniSohbet();
@@ -3384,6 +3395,95 @@ SOHBET_HTML = """
     });
     $('tuval-kaydet').addEventListener('click', tuvalKaydet);
     $('tuval-kapat').addEventListener('click', () => tuvalKapat(true));
+    // 🔁 Zamanlanmış görevler: telefonda alarm kurulur; zamanı gelince BÖRÜ isteği çalıştırır
+    function gorevOlaylari(son) {
+      if (!son || !window.BoruAndroid) return;
+      if (son.gorev && son.gorev.aktif && window.BoruAndroid.gorevKur) window.BoruAndroid.gorevKur(son.gorev.id, son.gorev.zaman_ms);
+      if (son.gorev_iptal && window.BoruAndroid.gorevIptal) window.BoruAndroid.gorevIptal(son.gorev_iptal);
+    }
+    async function gorevleriGetir() {
+      const res = await fetch('/v1/gorevler', { headers: basliklar() });
+      if (!res.ok) return null;
+      return (await res.json()).gorevler || [];
+    }
+    async function gorevleriEsitle() {
+      if (!window.BoruAndroid || !window.BoruAndroid.gorevleriEsitle) return;
+      try {
+        const liste = await gorevleriGetir();
+        if (liste) window.BoruAndroid.gorevleriEsitle(JSON.stringify(liste.filter((g) => g.aktif).map((g) => ({ id: g.id, zaman_ms: g.zaman_ms }))));
+      } catch (e) { /* çevrimdışı: telefon kayıtlı alarmlarını tutar */ }
+    }
+    if (!(TOKEN_MODU && !token())) gorevleriEsitle();
+    async function gorevBolumu() {
+      const kutu = $('gorev-liste');
+      kutu.textContent = 'Yükleniyor…';
+      try {
+        const liste = await gorevleriGetir();
+        kutu.textContent = '';
+        if (!liste || !liste.length) {
+          kutu.textContent = 'Zamanlanmış görev yok. Sohbete yaz: "her sabah 8’de bana günün İngilizce kelimesini gönder"';
+          return;
+        }
+        if (!window.BoruAndroid) {
+          const n = document.createElement('div'); n.className = 'ayar-not';
+          n.textContent = 'Görevler zamanında yalnızca telefondaki uygulamada çalışır; burada ▶️ ile elle çalıştırabilirsin.';
+          kutu.appendChild(n);
+        }
+        for (const g of liste) {
+          const satir = document.createElement('div'); satir.className = 'hafiza-satiri gorev-satiri';
+          const yazi = document.createElement('span'); yazi.textContent = (g.tur === 'hatirlat' ? '⏰ ' : '') + g.istem;
+          const z = document.createElement('small');
+          z.textContent = '🔁 ' + g.tekrar + (g.aktif ? ' · sonraki: ' + zamanYaz(g.zaman_ms) : ' · duraklatıldı');
+          yazi.appendChild(z);
+          if (g.son_sonuc) {
+            const s = document.createElement('small'); s.className = 'gorev-son';
+            s.textContent = 'Son sonuç: ' + g.son_sonuc.slice(0, 120) + (g.son_sonuc.length > 120 ? '…' : '');
+            yazi.appendChild(s);
+          }
+          const calistir = document.createElement('button'); calistir.type = 'button'; calistir.textContent = '▶️'; calistir.title = 'Şimdi çalıştır';
+          calistir.addEventListener('click', async () => {
+            calistir.disabled = true; calistir.textContent = '⏳';
+            try {
+              const r = await fetch('/v1/gorevler/' + g.id + '/calistir', { method: 'POST', headers: basliklar(), body: '{}' });
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d.sohbet) { ayarPaneli.classList.remove('open'); await sohbetiYukle(d.sohbet); return; }
+              alert(r.ok ? (d.metin || 'Tamam') : (d.hata || 'Çalıştırılamadı.'));
+            } catch (e) { alert('Bağlantı hatası: ' + e.message); }
+            gorevBolumu();
+          });
+          const dur = document.createElement('button'); dur.type = 'button';
+          dur.textContent = g.aktif ? '⏸' : '▶'; dur.title = g.aktif ? 'Duraklat' : 'Sürdür';
+          dur.addEventListener('click', async () => {
+            const r = await fetch('/v1/gorevler/' + g.id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ aktif: !g.aktif }) }).catch(() => null);
+            if (r && r.ok) {
+              const yeni = await r.json();
+              if (window.BoruAndroid) {
+                if (yeni.aktif && window.BoruAndroid.gorevKur) window.BoruAndroid.gorevKur(yeni.id, yeni.zaman_ms);
+                else if (window.BoruAndroid.gorevIptal) window.BoruAndroid.gorevIptal(yeni.id);
+              }
+              gorevBolumu();
+            }
+          });
+          const sil = document.createElement('button'); sil.type = 'button'; sil.textContent = '✕'; sil.title = 'Sil';
+          sil.addEventListener('click', async () => {
+            if (!confirm('Bu görev silinsin mi?')) return;
+            const r = await fetch('/v1/gorevler/' + g.id, { method: 'DELETE', headers: basliklar() }).catch(() => null);
+            if (r && (r.ok || r.status === 404)) {
+              if (window.BoruAndroid && window.BoruAndroid.gorevIptal) window.BoruAndroid.gorevIptal(g.id);
+              gorevBolumu();
+            }
+          });
+          satir.append(yazi, calistir, dur, sil);
+          kutu.appendChild(satir);
+        }
+      } catch (e) { kutu.textContent = 'Yüklenemedi: ' + e.message; }
+    }
+
+    // 🖼️ Fotoğraftan resim: fotoğraf sorularındayken "çizgi film gibi yap" gibi istekler
+    const FOTO_DUZENLE = /(?:(?<!\\p{L})(?:gibi|tarzında|tarzinda|stilinde|şeklinde|seklinde)\\s+(?:yap|çiz|ciz|göster|olsun|dönüştür|çevir)|(?<!\\p{L})(?:arka\\s*plan|arkaplan|gökyüzü)\\p{L}*.*(?<!\\p{L})(?:yap|değiştir|olsun|kaldır|koy)|(?<!\\p{L})(?:çizgi\\s*film|anime|karakalem|yağlı\\s*boya|sulu\\s*boya|suluboya|piksel|pixel\\s*art|kış|gece|gün\\s*batımı)\\p{L}*.*(?<!\\p{L})(?:yap|çevir|dönüştür|olsun|çiz)|(?<!\\p{L})(?:ekle|kaldır))\\p{L}*(?:\\s+m[ıi]s[ıi]n)?\\s*[.!?]*$/iu;
+    function fotoDuzenlemeMi(metin) {
+      return gorselTakip && !!sohbetId && !geciciMod && FOTO_DUZENLE.test(metin) && !/(?<!\\p{L})(?:yazı|metin|türkçe|ingilizce|dil)/iu.test(metin);
+    }
   </script>
 </body>
 </html>

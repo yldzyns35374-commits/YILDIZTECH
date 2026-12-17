@@ -30,6 +30,7 @@ from server.ai.core import (
     hatirlatici,
     kisisel_hafiza,
     web_arama,
+    zamanli_gorev,
 )
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
@@ -283,6 +284,7 @@ class BoruBrain:
         self.son_onarim = None
         self._kisisel: kisisel_hafiza.KisiselHafiza | None = None
         self._hatirlaticilar: hatirlatici.HatirlaticiDeposu | None = None
+        self._gorevler: zamanli_gorev.GorevDeposu | None = None
         self._derin = False
         self.proje_talimati = ""  # 📁 sohbetin projesi (web her istekte kurar)
         self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
@@ -358,6 +360,55 @@ class BoruBrain:
         if self._hatirlaticilar is None:
             self._hatirlaticilar = hatirlatici.HatirlaticiDeposu()
         return self._hatirlaticilar
+
+    @property
+    def gorevler(self) -> zamanli_gorev.GorevDeposu:
+        if self._gorevler is None:
+            self._gorevler = zamanli_gorev.GorevDeposu()
+        return self._gorevler
+
+    def _gorev_komutlari(self, text: str, low: str) -> Reply | None:
+        """🔁 Zamanlanmış görevler: kur, listele, sil."""
+        if low.strip("?!. ") in zamanli_gorev.LISTE:
+            liste = self.gorevler.liste(self._cihaz_id)
+            if not liste:
+                return Reply(
+                    "Zamanlanmış görevin yok. 🔁",
+                    hint="(Örnek: her sabah 8'de bana günün İngilizce kelimesini gönder)",
+                )
+            satirlar = "\n".join(
+                f"- #{g['id']} {g['tekrar']}: {g['istem']}"
+                + ("" if g["aktif"] else " (duraklatıldı)")
+                for g in liste
+            )
+            return Reply(
+                f"🔁 Zamanlanmış görevlerin:\n{satirlar}",
+                hint="(Silmek için: zamanlanmış görevi sil: numara · ⚙️ Ayarlar → 🔁 Zamanlanmış görevler)",
+            )
+        if m := zamanli_gorev.SIL.match(text.strip()):
+            gid = int(m.group(1))
+            if not self.gorevler.sil(self._cihaz_id, gid):
+                return Reply(f"#{gid} numaralı bir görevin yok.")
+            return Reply(f"Tamam, #{gid} görevini sildim.", ek={"gorev_iptal": gid})
+        try:
+            cozum = zamanli_gorev.coz(text)
+            if cozum is None:
+                return None
+            g = self.gorevler.ekle(self._cihaz_id, cozum)
+        except zamanli_gorev.GorevHatasi as e:
+            return Reply(str(e))
+        zaman = hatirlatici.zaman_yazisi(dt.datetime.fromisoformat(g["zaman"]))
+        if g["tur"] == "hatirlat":
+            metin = f"🔁 Tamam, {g['tekrar'].lower()} hatırlatacağım: {g['istem']}"
+        else:
+            metin = (
+                f"🔁 Tamam, {g['tekrar'].lower()} şunu yapacağım: {g['istem']}\n"
+                "Sonucu bildirim olarak göndereceğim; cevaplar görevin kendi sohbetinde birikir."
+            )
+        ipucu = f"(İlk çalışma: {zaman} · İptal: zamanlanmış görevi sil: {g['id']})"
+        if g["tur"] == "istem" and get_api_key() is None:
+            ipucu = "(Görev bulut anahtarıyla çalışır; anahtar girilmemiş. " + ipucu[1:]
+        return Reply(metin, hint=ipucu, ek={"gorev": g})
 
     def _hatirlatici_komutlari(self, text: str, low: str) -> Reply | None:
         if low.strip("?!. ") in HATIRLATICI_LISTESI:
@@ -1113,6 +1164,8 @@ class BoruBrain:
         if reply := self._ajan_komutlari(text, low):
             return reply
 
+        if reply := self._gorev_komutlari(text, low):
+            return reply
         if reply := self._hatirlatici_komutlari(text, low):
             return reply
 

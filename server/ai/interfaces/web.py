@@ -872,6 +872,60 @@ def mesaj_surumu(mesaj_id: int):
     return jsonify({"surumler": surumler, "surum": surum, "metin": metin})
 
 
+@app.route("/v1/gorevler", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def gorev_listesi():
+    """🔁 Zamanlanmış görevler (sonraki çalışma zamanıyla)."""
+    return jsonify({"gorevler": brain.gorevler.liste(kimlik().cihaz_id)})
+
+
+@app.route("/v1/gorevler/<int:gid>", methods=["PATCH", "DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def gorev_uc(gid: int):
+    """DELETE: görevi siler. PATCH {"aktif": bool}: duraklatır / sürdürür."""
+    k = kimlik()
+    if request.method == "DELETE":
+        if not brain.gorevler.sil(k.cihaz_id, gid):
+            return jsonify({"hata": "Görev bulunamadı."}), 404
+        return jsonify({"silindi": gid})
+    aktif = _json().get("aktif")
+    if not isinstance(aktif, bool):
+        return jsonify({"hata": "aktif true ya da false olmalı."}), 400
+    if not brain.gorevler.aktif_yap(k.cihaz_id, gid, aktif):
+        return jsonify({"hata": "Görev bulunamadı."}), 404
+    return jsonify(brain.gorevler.getir(k.cihaz_id, gid))
+
+
+@app.route("/v1/gorevler/<int:gid>/calistir", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def gorev_calistir(gid: int):
+    """Görevi şimdi çalıştırır (telefonun alarmı ya da ▶️ Şimdi çalıştır).
+
+    Yanıt: {"baslik", "metin" (bildirim), "sohbet", "sonraki_ms", "aktif"}. Duraklatılmış görev
+    çalışmaz ({"atla": true}); {"zamanli": true} ile gelen alarm bunu kullanır."""
+    k = kimlik()
+    g = brain.gorevler.getir(k.cihaz_id, gid)
+    if g is None:
+        return jsonify({"hata": "Görev bulunamadı."}), 404
+    govde = {"id": gid, "sonraki_ms": g["zaman_ms"], "aktif": g["aktif"]}
+    if not g["aktif"] and _json().get("zamanli") is True:
+        return jsonify({**govde, "atla": True})
+    if g["tur"] == "hatirlat":
+        metin = g["istem"]
+        govde.update(baslik="⏰ BÖRÜ hatırlatıyor", metin=metin)
+    else:
+        sd = SohbetDeposu()
+        sid = g["sohbet"]
+        if sid is None or not sd.sahibi_mi(sid, k.cihaz_id):
+            sid = sd.olustur(k.cihaz_id, "🔁 " + g["istem"][:60])
+            brain.gorevler.sohbet_ayarla(gid, sid)
+        reply = _sor(_Soru(g["istem"], k, sid))
+        metin = reply.text
+        govde.update(baslik="🔁 " + g["istem"][:60], metin=metin[:1500], sohbet=sid)
+    brain.gorevler.calisti(gid, metin)
+    return jsonify(govde)
+
+
 @app.route("/v1/tuval", methods=["POST"])
 @kapsam_gerekli(kapsam.SOHBET)
 def tuval_uc():
@@ -1096,7 +1150,11 @@ def _ocr_belgesi(ad: str, sayfalar: list[str], toplam_sayfa: int = 0) -> belge.B
 @app.route("/v1/resim", methods=["POST"])
 @kapsam_gerekli(kapsam.SOHBET)
 def resim_ciz():
-    """Tariften resim üretir: {"tarif": "...", "sohbet": id?} → {"resim": data URL}."""
+    """Tariften resim üretir: {"tarif": "...", "sohbet": id?} → {"resim": data URL}.
+
+    {"kaynak": true}: 🖼️ sohbette son gönderilen fotoğrafa benzeyen yeni resim (fotoğraf görsel
+    modele anlatılır, isteği uygulayan istemle yeni resim çizilir; fotoğrafın kendisi düzenlenmez).
+    """
     ip = request.remote_addr or "unknown"
     if rate_limited(ip):
         return _answer("Çok fazla istek gönderdin. Biraz bekle.", 429)
@@ -1109,8 +1167,13 @@ def resim_ciz():
         return e.cevap
     if brain.mode == "yerel":
         return _answer("Yerel moddayım: resim çizmek için internete çıkmam gerekiyor.", 400)
+    kaynak = data.get("kaynak") is True
     try:
-        r = resim_uret.uret(tarif)
+        if kaynak:
+            istem = _fotograftan_istem(k.cihaz_id, sohbet_id, tarif)
+            r = resim_uret.uret(istem)
+        else:
+            r = resim_uret.uret(tarif)
     except resim_uret.ResimHatasi as e:
         govde = {"hata": str(e), "anahtar_gerekli": resim_uret._anahtar() is None}
         if sohbet_id is not None:
@@ -1118,12 +1181,32 @@ def resim_ciz():
         return jsonify(govde), 400
     if sohbet_id is not None:
         sd = SohbetDeposu()
-        sd.ekle(sohbet_id, "Sen", f"[🎨 Resim çiz: {tarif}]")
+        sd.ekle(
+            sohbet_id, "Sen", f"[{'🖼️ Fotoğraftan çiz' if kaynak else '🎨 Resim çiz'}: {tarif}]"
+        )
         sd.ekle(sohbet_id, "BÖRÜ", "(Resmi çizdim; resimler sohbet geçmişinde saklanmaz.)")
     govde = {"resim": r.veri_url, "istem": r.istem}
     if sohbet_id is not None:
         govde["sohbet"] = sohbet_id
     return jsonify(govde)
+
+
+def _fotograftan_istem(cihaz_id, sohbet_id: int | None, istek: str) -> str:
+    """🖼️ Kısa süre bellekte tutulan son fotoğraftan, isteği uygulayan resim istemi."""
+    kayit = _gorsel_bellek.get((cihaz_id, sohbet_id)) if sohbet_id is not None else None
+    if kayit is None or time.monotonic() - kayit[0] > GORSEL_SURESI or kayit[2] != "foto":
+        raise resim_uret.ResimHatasi(
+            "Fotoğrafı artık göremiyorum (gizlilik için kısa süre tutuyorum). "
+            "Fotoğrafı yeniden gönderip isteğini yaz."
+        )
+    resim_uret.tarifi_dogrula(istek)  # uygunsuz istekler fotoğrafa bakmadan reddedilir
+    if cloud.get_api_key() is None:
+        raise resim_uret.ResimHatasi("Fotoğraftan çizmek için bulut anahtarı gerekiyor.")
+    sonuc = gorsel.duzenleme_istemi(kayit[1], istek)
+    istem = " ".join((sonuc.metin or "").split()).strip('"')
+    if not istem:
+        raise resim_uret.ResimHatasi(f"Fotoğrafa bakamadım ({sonuc.hata[:120] or 'cevap yok'}).")
+    return istem[: resim_uret.AZAMI_TARIF]
 
 
 def _ayar_ozeti() -> dict:
