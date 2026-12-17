@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Resim anahtarı rehberi uygulamada (Android sürüm 16)
+- Pollinations artık anahtarsız isteklere HTTP 402 veriyor. Resim anahtar yokken çizilemezse balonda 4 adımlık rehber çıkar: **🔑 Anahtar al** (enter.pollinations.ai'yi açar), **📋 Anahtarı gir** (telefonda anahtar kutusunu açar), **🔄 Tekrar dene**
+- ⋮ → ⚙️ Yapay zekâ ayarları → **🎨 Resim çizme** bölümü: anahtar durumu ve aynı düğmeler
+- `/v1/resim` hata cevabında `anahtar_gerekli` alanı; 1 yeni test
+
 ## Yayınlanmamış — Resim çizerken ekran kilitlenmiyor (Android sürüm 15)
 - Resim arka planda çizilir: balonda geçen süre ve **Vazgeç** düğmesi; bu sırada yazmaya, sormaya, sohbet değiştirmeye devam edilebilir. Belge ve fotoğraf yüklerken ve cevap akarken de yazma kutusu artık kilitlenmiyor
 - Daha hızlı: Pollinations 6 sn içinde bitmezse AI Horde da yarışa girer, ilk gelen resim kazanır; kaybedenin işi iptal edilir. Bir resim için en fazla ~100 sn beklenir (eskiden sırayla 5 dakikayı bulabiliyordu)

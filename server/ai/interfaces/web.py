@@ -484,7 +484,7 @@ def resim_ciz():
     try:
         r = resim_uret.uret(tarif)
     except resim_uret.ResimHatasi as e:
-        govde = {"hata": str(e)}
+        govde = {"hata": str(e), "anahtar_gerekli": resim_uret._anahtar() is None}
         if sohbet_id is not None:
             govde["sohbet"] = sohbet_id
         return jsonify(govde), 400

@@ -245,6 +245,13 @@ SOHBET_HTML = """
     .bildir.kopyala:has(+ .ses), .bildir:has(+ .ses), .bildir.kopyala:has(+ .kaydet), .bildir.kaydet:has(+ .ses) { margin-right: 0; }
     .bildir.ses { margin-right: auto; }
     .bildir.ses:hover, .bildir.kaydet:hover { color: var(--mavi-acik); }
+    .rehber { margin-top: .55rem; padding: .6rem .7rem; border: 1px solid rgba(120,170,255,.35); border-radius: 12px; background: rgba(73,150,255,.08); font-size: .9rem; }
+    .rehber ol { margin: .35rem 0 .5rem; padding-left: 1.2rem; }
+    .rehber li { margin: .2rem 0; }
+    .rehber-dugmeler { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+    .rehber-dugmeler small { color: var(--soluk); }
+    .rehber-dugme { background: var(--mavi); color: white; border: none; border-radius: 10px; padding: .45rem .7rem; font-size: .85rem; cursor: pointer; text-decoration: none; display: inline-block; }
+    .rehber-dugme.anahtar-gir { background: #1f6f4a; }
     .vazgec { background: none; border: 1px solid rgba(120,170,255,.4); color: var(--mavi-acik); border-radius: 10px; padding: .15rem .6rem; margin-left: .3rem; cursor: pointer; font-size: .8rem; }
     .uretilen { display: block; width: min(72vw, 320px); border-radius: 12px; margin-bottom: .4rem; }
     #ayar-paneli { position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.82); display: none; align-items: center; justify-content: center; }
@@ -376,6 +383,9 @@ SOHBET_HTML = """
       <div id="ayar-govde"></div>
       <h3>🔊 Sesli cevap</h3>
       <label class="model-satiri"><input type="checkbox" id="sesli-oku"><span><b>Cevapları sesli oku</b><small>Mikrofonla sorduğunda zaten sesli okunur</small></span></label>
+      <h3>🎨 Resim çizme</h3>
+      <p id="resim-anahtar-durum" class="ayar-not"></p>
+      <div id="resim-anahtar-dugmeler" class="rehber-dugmeler"></div>
       <p id="ayar-durum" class="ayar-not"></p>
       <button id="ayar-kapat" class="ikincil">Kapat</button>
     </div>
@@ -1094,10 +1104,14 @@ SOHBET_HTML = """
       const govde = $('ayar-govde');
       govde.textContent = 'Yükleniyor…';
       $('sesli-oku').checked = sesliOku;
+      const rd = $('resim-anahtar-dugmeler');
+      if (!rd.childElementCount) anahtarDugmeleri(rd, null);
       try {
         const res = await fetch('/v1/ayarlar', { headers: basliklar() });
         const a = await res.json();
         govde.textContent = '';
+        const anahtarli = a.resim_anahtarli || (window.BoruAndroid && window.BoruAndroid.resimAnahtariVar && window.BoruAndroid.resimAnahtariVar());
+        $('resim-anahtar-durum').textContent = anahtarli ? '✓ Resim anahtarı girildi' : 'Anahtar yok: resim çizmek için ücretsiz anahtar gerekiyor (enter.pollinations.ai).';
         if (!a.bulut_hazir) {
           const n = document.createElement('p'); n.className = 'ayar-not';
           n.textContent = 'Bulut anahtarı (Groq) girilmemiş: model ve web araması anahtarla çalışır.';
@@ -1257,6 +1271,7 @@ SOHBET_HTML = """
           img.addEventListener('load', scrollBottom);
         } else {
           balonuDoldur(balon, data.hata || 'Resim çizilemedi.');
+          if (data.anahtar_gerekli) anahtarRehberi(balon, tarif);
         }
       } catch (err) {
         bitir();
@@ -1267,6 +1282,56 @@ SOHBET_HTML = """
         }
       }
     }
+    // Resim anahtarı rehberi: anahtarsız servisler kapandığında adım adım yol gösterir
+    const ANAHTAR_SAYFASI = 'https://enter.pollinations.ai';
+    function anahtarDugmeleri(kutu, tarif) {
+      const al = document.createElement('a');
+      al.className = 'rehber-dugme'; al.href = ANAHTAR_SAYFASI; al.target = '_blank'; al.rel = 'noopener';
+      al.textContent = '🔑 Anahtar al';
+      kutu.appendChild(al);
+      if (window.BoruAndroid && window.BoruAndroid.resimAnahtari) {
+        const gir = document.createElement('button');
+        gir.type = 'button'; gir.className = 'rehber-dugme anahtar-gir'; gir.textContent = '📋 Anahtarı gir';
+        gir.addEventListener('click', () => window.BoruAndroid.resimAnahtari());
+        kutu.appendChild(gir);
+      } else {
+        const not = document.createElement('small');
+        not.textContent = 'Sunucuda: .env dosyasına BORU_RESIM_ANAHTARI=sk_... ekleyip yeniden başlat.';
+        kutu.appendChild(not);
+      }
+      if (tarif) {
+        const yine = document.createElement('button');
+        yine.type = 'button'; yine.className = 'rehber-dugme'; yine.textContent = '🔄 Tekrar dene';
+        yine.addEventListener('click', () => resimCiz(tarif));
+        kutu.appendChild(yine);
+      }
+    }
+    function anahtarRehberi(balon, tarif) {
+      const r = document.createElement('div');
+      r.className = 'rehber';
+      const b = document.createElement('b');
+      b.textContent = 'Resim çizmek için ücretsiz bir anahtar gerekiyor (1-2 dakika):';
+      const ol = document.createElement('ol');
+      for (const adim of [
+        '"🔑 Anahtar al"a bas, açılan sayfada giriş yap (GitHub ya da Google ile).',
+        'API anahtarı oluştur: sk_ ile başlayan (secret) anahtarı seç ve kopyala.',
+        'Buraya dön, "📋 Anahtarı gir"e bas, yapıştır ve Kaydet’e dokun.',
+        '"🔄 Tekrar dene"ye bas.',
+      ]) { const li = document.createElement('li'); li.textContent = adim; ol.appendChild(li); }
+      const dugmeler = document.createElement('div');
+      dugmeler.className = 'rehber-dugmeler';
+      anahtarDugmeleri(dugmeler, tarif);
+      r.append(b, ol, dugmeler);
+      balon.insertBefore(r, balon.querySelector('.ipucu'));
+      scrollBottom();
+    }
+    window.__boruAnahtarKaydedildi = (tercih, var_) => {
+      if (tercih !== 'resim_key') return;
+      for (const g of document.querySelectorAll('.anahtar-gir')) g.textContent = var_ ? '✓ Anahtar kaydedildi' : '📋 Anahtarı gir';
+      const d = $('resim-anahtar-durum');
+      if (d) d.textContent = var_ ? '✓ Resim anahtarı girildi' : 'Anahtar yok: resim çizmek için ücretsiz anahtar gerekiyor.';
+    };
+
     $('resim-ciz').addEventListener('click', () => {
       ekleMenu.classList.remove('acik');
       const t = input.value.trim();

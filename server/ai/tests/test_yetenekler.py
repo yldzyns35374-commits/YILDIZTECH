@@ -746,6 +746,10 @@ def test_resim_uc_noktasi(ortam, monkeypatch):
     monkeypatch.setattr(resim_uret, "uret", red)
     r = c.post("/v1/resim", json={"tarif": "x", "sohbet": None}, headers=H)
     assert r.status_code == 400 and "çizmiyorum" in r.get_json()["hata"] and r.get_json()["sohbet"]
+    monkeypatch.setattr(resim_uret, "_anahtar", lambda: None)
+    assert c.post("/v1/resim", json={"tarif": "x"}, headers=H).get_json()["anahtar_gerekli"]
+    monkeypatch.setattr(resim_uret, "_anahtar", lambda: "sk_x")
+    assert not c.post("/v1/resim", json={"tarif": "x"}, headers=H).get_json()["anahtar_gerekli"]
     assert c.post("/v1/resim", json={"tarif": "x", "sohbet": 9999}, headers=H).status_code == 404
     b.mode = "yerel"
     assert c.post("/v1/resim", json={"tarif": "x"}, headers=H).status_code == 400

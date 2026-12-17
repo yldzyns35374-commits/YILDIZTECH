@@ -386,6 +386,18 @@ public class MainActivity extends Activity {
             return sonuc.toString();
         }
 
+        /** Sohbetteki rehberden: resim anahtarı penceresini açar. */
+        @JavascriptInterface
+        public void resimAnahtari() {
+            runOnUiThread(() -> anahtarSor("resim_key", R.string.resim_key_title,
+                    R.string.resim_key_message, "sk_…", "set_resim_anahtari"));
+        }
+
+        @JavascriptInterface
+        public boolean resimAnahtariVar() {
+            return !prefs.getString("resim_key", "").isEmpty();
+        }
+
         @JavascriptInterface
         public void resimKaydet(String veriUrl) {
             if (veriUrl == null || veriUrl.length() > 16 * 1024 * 1024) return;
@@ -560,6 +572,10 @@ public class MainActivity extends Activity {
                             ? ("groq_key".equals(tercih) ? R.string.key_cleared : R.string.resim_key_cleared)
                             : R.string.key_saved;
                     Toast.makeText(this, bilgi, Toast.LENGTH_SHORT).show();
+                    if (web != null) {
+                        web.evaluateJavascript("window.__boruAnahtarKaydedildi&&window.__boruAnahtarKaydedildi("
+                                + JSONObject.quote(tercih) + "," + !key.isEmpty() + ")", null);
+                    }
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
