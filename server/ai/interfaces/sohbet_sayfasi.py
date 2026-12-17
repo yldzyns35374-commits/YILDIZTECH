@@ -209,6 +209,31 @@ SOHBET_HTML = """
     .metin.md th { background: rgba(73,150,255,.18); color: #dbe7ff; }
     .metin.md tr:nth-child(even) td { background: rgba(120,170,255,.06); }
     .metin.md blockquote { margin: .3em 0 .6em; padding: .2em .7em; border-left: 3px solid rgba(73,150,255,.7); color: #c8d6f2; background: rgba(73,150,255,.07); border-radius: 0 8px 8px 0; }
+    .tablo-sar { margin: .3em 0 .7em; }
+    .tablo-sar > .tablo { margin-bottom: .25em; }
+    .grafik-dugme, .grafik-tur { background: none; border: 1px solid rgba(73,150,255,.45); color: #9cc4ff; border-radius: 10px; padding: .12rem .55rem; font-size: .78rem; cursor: pointer; }
+    .grafik { position: relative; margin-top: .4em; padding: .45em .4em .2em; border: 1px solid rgba(120,170,255,.22); border-radius: 12px; background: rgba(10,18,36,.45); --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; }
+    .grafik svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+    .grafik-ust { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .78rem; color: #c8d6f2; margin: 0 .2em .2em; }
+    .grafik .lejant { display: flex; flex-wrap: wrap; gap: .2rem .7rem; }
+    .grafik .lejant span { display: inline-flex; align-items: center; gap: .3rem; }
+    .seri-renk { display: inline-block; width: 9px; height: 9px; border-radius: 3px; background: var(--s1); }
+    .seri-renk.s2 { background: var(--s2); } .seri-renk.s3 { background: var(--s3); } .seri-renk.s4 { background: var(--s4); }
+    .grafik .izgara { stroke: rgba(160,190,240,.14); stroke-width: 1; }
+    .grafik .eksen { stroke: rgba(160,190,240,.5); stroke-width: 1; }
+    .grafik .eksen-yazi { fill: #9fb2d6; font-size: 9px; }
+    .grafik .cubuk.s1, .grafik .nokta.s1 { fill: var(--s1); } .grafik .cubuk.s2, .grafik .nokta.s2 { fill: var(--s2); }
+    .grafik .cubuk.s3, .grafik .nokta.s3 { fill: var(--s3); } .grafik .cubuk.s4, .grafik .nokta.s4 { fill: var(--s4); }
+    .grafik .nokta { stroke: #0d1830; stroke-width: 2; }
+    .grafik .cizgi { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; stroke: var(--s1); }
+    .grafik .cizgi.s2 { stroke: var(--s2); } .grafik .cizgi.s3 { stroke: var(--s3); } .grafik .cizgi.s4 { stroke: var(--s4); }
+    .grafik .vurgu { fill: rgba(120,170,255,.1); }
+    .grafik .dokun { fill: transparent; cursor: pointer; }
+    .grafik-ipucu { position: absolute; top: 2.2em; transform: translateX(-50%); background: #0f1b33; border: 1px solid rgba(120,170,255,.4); color: #e6eeff; border-radius: 8px; padding: .3em .55em; font-size: .75rem; pointer-events: none; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+    .grafik-ipucu div { display: flex; align-items: center; gap: .3rem; }
+    .baglanti-notu { margin-top: .45rem; display: flex; flex-wrap: wrap; gap: .3rem; font-size: .78rem; }
+    .baglanti-notu a, .baglanti-notu span { border: 1px solid rgba(73,150,255,.45); border-radius: 10px; padding: .08rem .5rem; color: #9cc4ff; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .baglanti-notu .hata { border-color: rgba(255,170,90,.5); color: #ffc58f; }
     .metin.md hr { border: none; border-top: 1px solid rgba(120,170,255,.25); margin: .7em 0; }
     .metin.md code { background: rgba(120,170,255,.14); border-radius: 6px; padding: .05em .35em; font-size: .92em; }
     .kod { margin: .4em 0 .7em; border: 1px solid rgba(120,170,255,.3); border-radius: 12px; overflow: hidden; background: #050b1c; }
@@ -387,6 +412,14 @@ SOHBET_HTML = """
     html.acik .mod-serit { color: #3b2a8c; }
     html.acik #gorsel-serit { color: #0d6b48; }
     html.acik .hafiza-notu, html.acik .hafiza-notu button { color: #137a4c; border-color: rgba(19, 122, 76, 0.4); }
+    html.acik .grafik { background: #ffffff; border-color: rgba(31,111,224,.2); --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; }
+    html.acik .grafik-ust { color: #34476d; }
+    html.acik .grafik .eksen-yazi { fill: #4a5a78; }
+    html.acik .grafik .izgara { stroke: rgba(30,50,90,.1); } html.acik .grafik .eksen { stroke: rgba(30,50,90,.4); }
+    html.acik .grafik .nokta { stroke: #ffffff; }
+    html.acik .grafik-ipucu { background: #ffffff; color: #14213d; border-color: rgba(31,111,224,.35); }
+    html.acik .grafik-dugme, html.acik .grafik-tur, html.acik .baglanti-notu a { color: #1f5fbf; border-color: rgba(31,111,224,.4); }
+    html.acik .baglanti-notu .hata { color: #a4520f; border-color: rgba(164,82,15,.4); }
     html.acik .sohbet-eslesme { color: #4a5a78; }
     html.acik #sesli-mod { background: rgba(238, 243, 251, 0.97); }
     html.acik #sesli-durum { color: #1d3767; }
@@ -718,7 +751,9 @@ SOHBET_HTML = """
         govde.appendChild(tr);
       }
       t.appendChild(govde); kap.appendChild(t);
-      return kap;
+      const sar = document.createElement('div'); sar.className = 'tablo-sar';
+      sar.appendChild(kap); grafikDugmesi(kap, sar);
+      return sar;
     }
     function mdYaz(el, metin) {
       el.textContent = '';
@@ -854,7 +889,7 @@ SOHBET_HTML = """
         kb.textContent = '📋';
         kb.title = 'Cevabı kopyala';
         kb.setAttribute('aria-label', 'Cevabı kopyala');
-        kb.addEventListener('click', () => kopyalaMetin(m.textContent, null));
+        kb.addEventListener('click', () => kopyalaMetin(duzYazi(m), null));
         bilgi.insertBefore(kb, bilgi.querySelector('.bildir').nextSibling);
         const pb = document.createElement('button');
         pb.className = 'bildir paylas'; pb.type = 'button'; pb.textContent = '📤';
@@ -997,7 +1032,7 @@ SOHBET_HTML = """
     }
     async function devamOnerileri(balon, soru) {
       try {
-        const cevap = balon.querySelector('.metin').textContent;
+        const cevap = duzYazi(balon.querySelector('.metin'));
         const res = await fetch('/v1/oneriler', { method: 'POST', headers: basliklar(), body: JSON.stringify({ soru, cevap }) });
         if (!res.ok) return;
         const data = await res.json();
@@ -1151,6 +1186,7 @@ SOHBET_HTML = """
         if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
         if (son && son.cevap_id) cevapIslemleri(balon, son.cevap_id, false);
         if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
+        baglantiCipi(balon, son);
         hatirlaticiOlaylari(son);
         if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
@@ -1492,7 +1528,7 @@ SOHBET_HTML = """
       b.addEventListener('click', async () => {
         const hedef = bildirilecek;
         if (!hedef) return;
-        const cevap = hedef.balon.querySelector('.metin').textContent;
+        const cevap = duzYazi(hedef.balon.querySelector('.metin'));
         const aciklama = $('bildir-aciklama').value.trim();
         bildirKapat();
         try {
@@ -2459,6 +2495,175 @@ SOHBET_HTML = """
       }
     });
     kilitAyariniGoster();
+    // 📊 Cevaptaki tablodan grafik: ilk sütun etiket, sayısal sütunlar seri (en çok 4).
+    function sayiCoz(h) {
+      let s = String(h || '').replace(/[^0-9,.\\-−]/g, '').replace('−', '-');
+      if (!/\\d/.test(s)) return null;
+      const v = s.lastIndexOf(','), n = s.lastIndexOf('.');
+      if (v >= 0 && n >= 0) s = v > n ? s.replace(/\\./g, '').replace(',', '.') : s.replace(/,/g, '');
+      else if (v >= 0) s = /^-?\\d{1,3}(,\\d{3})+$/.test(s) ? s.replace(/,/g, '') : s.replace(',', '.');
+      else if (/^-?\\d{1,3}(\\.\\d{3})+$/.test(s)) s = s.replace(/\\./g, '');
+      const x = parseFloat(s);
+      return isFinite(x) ? x : null;
+    }
+    function tabloVerisi(tablo) {
+      const basliklar = [...tablo.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+      const satirlar = [...tablo.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((td) => td.textContent.trim()));
+      if (basliklar.length < 2 || satirlar.length < 2 || satirlar.length > 40) return null;
+      const seriler = [];
+      for (let i = 1; i < basliklar.length && seriler.length < 4; i++) {
+        const degerler = satirlar.map((r) => sayiCoz(r[i]));
+        if (degerler.filter((d) => d !== null).length >= Math.max(2, Math.ceil(satirlar.length * 0.7))) {
+          seriler.push({ ad: basliklar[i], degerler });
+        }
+      }
+      if (!seriler.length) return null;
+      return { etiketler: satirlar.map((r) => r[0] || ''), seriler };
+    }
+    function sayiYaz(x) {
+      const m = Math.abs(x);
+      if (m >= 1e9) return (x / 1e9).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' mr';
+      if (m >= 1e6) return (x / 1e6).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' mn';
+      if (m >= 1e4) return (x / 1e3).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' bin';
+      return x.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+    }
+    function guzelAdim(aralik) {
+      const kaba = aralik / 4, us = Math.pow(10, Math.floor(Math.log10(kaba || 1)));
+      for (const k of [1, 2, 2.5, 5, 10]) if (k * us >= kaba) return k * us;
+      return 10 * us;
+    }
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    function svgEl(ad, ozellikler, ebeveyn) {
+      const e = document.createElementNS(SVG_NS, ad);
+      for (const k in ozellikler) e.setAttribute(k, ozellikler[k]);
+      if (ebeveyn) ebeveyn.appendChild(e);
+      return e;
+    }
+    function grafikCiz(kutu, veri, tur) {
+      kutu.querySelectorAll('svg, .grafik-ipucu').forEach((e) => e.remove());
+      const G = 320, Y = 190, sol = 46, sag = 10, ust = 10, alt = 34;
+      const tum = veri.seriler.flatMap((s) => s.degerler.filter((d) => d !== null));
+      let enAz = Math.min(0, ...tum), enCok = Math.max(0, ...tum);
+      if (enAz === enCok) enCok = enAz + 1;
+      const adim = guzelAdim(enCok - enAz);
+      enAz = Math.floor(enAz / adim) * adim; enCok = Math.ceil(enCok / adim) * adim;
+      const yx = (v) => ust + (Y - ust - alt) * (1 - (v - enAz) / (enCok - enAz));
+      const svg = svgEl('svg', { viewBox: `0 0 ${G} ${Y}`, role: 'img', 'aria-label': 'Grafik: ' + veri.seriler.map((s) => s.ad).join(', ') });
+      for (let v = enAz; v <= enCok + adim / 2; v += adim) {
+        svgEl('line', { x1: sol, x2: G - sag, y1: yx(v), y2: yx(v), class: v === 0 ? 'eksen' : 'izgara' }, svg);
+        const t = svgEl('text', { x: sol - 5, y: yx(v) + 3.5, 'text-anchor': 'end', class: 'eksen-yazi' }, svg);
+        t.textContent = sayiYaz(v);
+      }
+      const n = veri.etiketler.length, bant = (G - sol - sag) / n;
+      const ipucu = document.createElement('div'); ipucu.className = 'grafik-ipucu'; ipucu.hidden = true;
+      const goster = (i, x) => {
+        ipucu.textContent = '';
+        const b = document.createElement('b'); b.textContent = veri.etiketler[i]; ipucu.appendChild(b);
+        veri.seriler.forEach((s, j) => {
+          const d = document.createElement('div');
+          const nokta = document.createElement('i'); nokta.className = 'seri-renk s' + (j + 1);
+          d.append(nokta, `${s.ad}: ${s.degerler[i] === null ? '—' : sayiYaz(s.degerler[i])}`);
+          ipucu.appendChild(d);
+        });
+        ipucu.hidden = false;
+        ipucu.style.left = Math.min(Math.max(x / G * 100, 15), 85) + '%';
+        vurgu.setAttribute('x', sol + i * bant); vurgu.setAttribute('width', bant);
+        vurgu.style.display = '';
+      };
+      const vurgu = svgEl('rect', { y: ust, height: Y - ust - alt, class: 'vurgu', style: 'display:none' }, svg);
+      const etiketAdim = Math.ceil(n / 8);
+      veri.etiketler.forEach((e, i) => {
+        if (i % etiketAdim) return;
+        const t = svgEl('text', { x: sol + bant * (i + .5), y: Y - alt + 14, 'text-anchor': 'middle', class: 'eksen-yazi' }, svg);
+        t.textContent = e.length > 10 ? e.slice(0, 9) + '…' : e;
+      });
+      const k = veri.seriler.length;
+      if (tur === 'cizgi') {
+        veri.seriler.forEach((s, j) => {
+          let yol = '', acik = false;
+          s.degerler.forEach((d, i) => {
+            if (d === null) { acik = false; return; }
+            yol += (acik ? 'L' : 'M') + (sol + bant * (i + .5)).toFixed(1) + ' ' + yx(d).toFixed(1);
+            acik = true;
+          });
+          svgEl('path', { d: yol, class: 'cizgi s' + (j + 1) }, svg);
+          s.degerler.forEach((d, i) => {
+            if (d !== null && n <= 20) svgEl('circle', { cx: sol + bant * (i + .5), cy: yx(d), r: 3.5, class: 'nokta s' + (j + 1) }, svg);
+          });
+        });
+      } else {
+        const ic = bant * 0.72, cub = ic / k;
+        veri.seriler.forEach((s, j) => s.degerler.forEach((d, i) => {
+          if (d === null) return;
+          const x = sol + bant * i + (bant - ic) / 2 + j * cub + 1;
+          const y0 = yx(0), y1 = yx(d);
+          svgEl('rect', { x, y: Math.min(y0, y1), width: Math.max(cub - 2, 1), height: Math.max(Math.abs(y1 - y0), 1), rx: Math.min(4, cub / 3), class: 'cubuk s' + (j + 1) }, svg);
+        }));
+      }
+      for (let i = 0; i < n; i++) {  // dokunma alanı: işaretten geniş
+        const r = svgEl('rect', { x: sol + i * bant, y: ust, width: bant, height: Y - ust - alt + 20, class: 'dokun' }, svg);
+        r.addEventListener('pointerenter', () => goster(i, sol + bant * (i + .5)));
+        r.addEventListener('click', () => goster(i, sol + bant * (i + .5)));
+      }
+      svg.addEventListener('pointerleave', () => { ipucu.hidden = true; vurgu.style.display = 'none'; });
+      kutu.append(svg, ipucu);
+    }
+    function grafikDugmesi(kap, sar) {
+      const tablo = kap.querySelector('table');
+      const veri = tablo && tabloVerisi(tablo);
+      if (!veri) return;
+      const d = document.createElement('button');
+      d.type = 'button'; d.className = 'grafik-dugme'; d.textContent = '📊 Grafik';
+      let kutu = null, tur = veri.etiketler.length > 8 ? 'cizgi' : 'cubuk';
+      d.addEventListener('click', () => {
+        if (kutu) { kutu.remove(); kutu = null; d.textContent = '📊 Grafik'; return; }
+        kutu = document.createElement('div'); kutu.className = 'grafik';
+        const ust = document.createElement('div'); ust.className = 'grafik-ust';
+        if (veri.seriler.length > 1) {
+          const lejant = document.createElement('div'); lejant.className = 'lejant';
+          veri.seriler.forEach((s, j) => {
+            const e = document.createElement('span');
+            const nokta = document.createElement('i'); nokta.className = 'seri-renk s' + (j + 1);
+            e.append(nokta, s.ad); lejant.appendChild(e);
+          });
+          ust.appendChild(lejant);
+        } else {
+          const ad = document.createElement('span'); ad.className = 'lejant'; ad.textContent = veri.seriler[0].ad; ust.appendChild(ad);
+        }
+        const degis = document.createElement('button'); degis.type = 'button'; degis.className = 'grafik-tur';
+        const yaz = () => { degis.textContent = tur === 'cizgi' ? '📊 Çubuk' : '📈 Çizgi'; };
+        degis.addEventListener('click', () => { tur = tur === 'cizgi' ? 'cubuk' : 'cizgi'; yaz(); grafikCiz(kutu, veri, tur); });
+        yaz(); ust.appendChild(degis);
+        kutu.appendChild(ust);
+        grafikCiz(kutu, veri, tur);
+        sar.appendChild(kutu);
+        d.textContent = '✕ Grafiği kapat';
+      });
+      sar.appendChild(d);
+    }
+    // 🔗 Okunan bağlantılar cevabın altında çip olarak gösterilir.
+    function baglantiCipi(balon, son) {
+      if (!son || (!son.baglanti && !son.baglanti_hata)) return;
+      const kutu = document.createElement('div'); kutu.className = 'baglanti-notu';
+      for (const b of son.baglanti || []) {
+        const a = document.createElement('a');
+        a.href = b.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.textContent = '🔗 ' + (b.baslik || b.url); a.title = b.url;
+        kutu.appendChild(a);
+      }
+      for (const h of son.baglanti_hata || []) {
+        const s = document.createElement('span'); s.className = 'hata';
+        s.textContent = '⚠️ Açılamadı: ' + h.url.replace(/^https?:\\/\\//, '').slice(0, 40); s.title = h.hata;
+        kutu.appendChild(s);
+      }
+      balon.appendChild(kutu);
+      if ((son.baglanti || []).length) belgeModu(true);
+    }
+    function duzYazi(el) {  // grafik düğmesi/çizimi kopyalanan yazıya karışmasın
+      const k = el.cloneNode(true);
+      k.querySelectorAll('.grafik, .grafik-dugme').forEach((e) => e.remove());
+      return k.textContent;
+    }
   </script>
 </body>
 </html>

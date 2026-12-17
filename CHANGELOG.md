@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Bağlantı okuma, tablodan grafik (Android sürüm 25)
+- **🔗 Bağlantı okuma:** mesaja bir bağlantı yapıştırınca BÖRÜ sayfayı (ya da PDF'i) okur; yalnızca bağlantı gönderilirse sayfayı özetler, soruyla birlikte gönderilirse sayfaya dayanarak cevaplar. Sayfa sohbete belge olarak eklenir, takip soruları yeniden indirmeden cevaplanır. Cevabın altında okunan sayfanın çipi görünür. Güvenlik: yalnızca http/https ve varsayılan portlar; yerel ağ, loopback ve özel adresler (yönlendirmelerin her adımında da) reddedilir; en fazla 2 bağlantı, 3 MB. Yeni `core/baglanti.py`
+- **📊 Tablodan grafik:** sayısal sütunu olan tabloların altında "📊 Grafik" düğmesi; çubuk ⇄ çizgi, lejant, dokununca değerler, açık temada da uyumlu. Türkçe sayı yazımı (1.234,5 · %45 · 3,5 kg) okunur
+- Düzeltme: `https://…` ile başlayan mesajlar yanlışlıkla komut sanılıyordu
+- 30 yeni test (739 → 769)
+
 ## Yayınlanmamış — Projeler, uygulama kilidi, tarih ayraçları (Android sürüm 24)
 - **📁 Projeler:** 💬 Sohbetler panelinde sohbetler projelere ayrılır (Ödevler, İş, Tarifler…). Her projenin kendi talimatı olur ve o projedeki tüm sohbetlerde BÖRÜ'nün istemine eklenir. Projede yeni sohbet, 📁 ile taşıma / projeden çıkarma, düzenleme ve silme (sohbetler silinmez). Başlıkta açık sohbetin projesi görünür. Yedekte projeler de taşınır. `GET/POST /v1/projeler`, `PATCH/DELETE /v1/projeler/<id>`, `PATCH /v1/sohbetler/<id>` `{"proje": id|null}`, `/ask` gövdesinde `proje`
 - **🔒 Uygulama kilidi** (⚙️ ayarları, yalnızca Android): açılışta ve 30 sn'den uzun arka planda kaldıktan sonra telefonun kilidi (parmak izi / yüz / PIN / desen) sorulur. Kamera, dosya seçici gibi BÖRÜ'nün açtığı ekranlardan dönüş kilitlemez. Doğrulamayı Android yapar (yeni `Kilit.java`)

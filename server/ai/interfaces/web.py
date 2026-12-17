@@ -16,7 +16,7 @@ from flask import Flask, Response, jsonify, render_template_string, request, sen
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from server.ai.core import arka_plan, ayarlar, belge, config, kisisel_hafiza, yedek
+from server.ai.core import arka_plan, ayarlar, baglanti, belge, cloud, config, kisisel_hafiza, yedek
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, Reply, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
@@ -306,7 +306,9 @@ def _komut_mu(metin: str) -> bool:
     low = metin.strip().lower()
     if low in _KOMUT_KELIMELERI or low.startswith(("benim adım", "mod:", "ton:")):
         return True
-    bas = low.split(":", 1)[0]
+    bas, _, kalan = low.partition(":")
+    if kalan.startswith("//"):  # https://… bir bağlantıdır, komut değil
+        return False
     return ":" in low and len(bas) <= 20 and " " not in bas.strip()
 
 
@@ -316,15 +318,23 @@ def _sor(s: _Soru, **akis):
     Sohbete belge yüklenmişse (komut değilse) soru belgenin ilgili parçalarıyla cevaplanır.
     """
     sd = SohbetDeposu() if s.sohbet_id is not None else None
+    okunan, hatalar = _baglantilari_oku(s, sd, akis.get("on_status"))
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
         _gecmisi_yukle(sd, s.sohbet_id)
         brain._turn_source = "diger"
-        if s.gorsel and sd is not None and not _komut_mu(s.metin):
+        if hatalar and not okunan:
+            brain.history.append(("Sen", s.metin))
+            reply = Reply(
+                "🔗 Bağlantıyı açamadım: " + hatalar[0]["hata"],
+                hint="(Sayfanın yazısını kopyalayıp buraya yapıştırırsan onu okurum.)",
+            )
+            brain.history.append(("BÖRÜ", reply.text))
+        elif s.gorsel and sd is not None and not _komut_mu(s.metin):
             reply = _gorsel_takip(s)
         elif belgeler and not _komut_mu(s.metin):
             reply = brain.belge_sor(
-                s.metin,
+                _baglanti_sorusu(s.metin) if okunan else s.metin,
                 belge.baglam_kur(belgeler, s.metin),
                 cihaz_id=s.kimlik.cihaz_id,
                 **akis,
@@ -340,11 +350,61 @@ def _sor(s: _Soru, **akis):
                 sd.ekle(s.sohbet_id, "Sen", s.metin),
                 sd.ekle(s.sohbet_id, "BÖRÜ", reply.full),
             )
+        if okunan or hatalar:
+            reply.ek["baglanti"] = okunan
+            if hatalar:
+                reply.ek["baglanti_hata"] = hatalar
+            if okunan and reply.hint.startswith("(Cevap yüklediğin belgeye"):
+                reply.hint = "(Cevap paylaştığın bağlantıdaki sayfaya dayanıyor)"
         if brain._turn_source == "bulut" and _oneri_acik():
             reply.ek["oneri"] = True  # istemci 💡 devam önerilerini ayrıca ister
     if sd is not None:
         _arka_plan_isleri(sd, s.sohbet_id, s.metin if s.yeni else None, reply.text)
     return reply
+
+
+def _baglanti_sorusu(metin: str) -> str:
+    """Mesaj yalnızca bağlantıysa sayfanın özetini iste."""
+    kalan = metin
+    for url in baglanti.bul(metin):
+        kalan = kalan.replace(url, " ")
+    if len(kalan.strip(" \n\t.,;:!?")) < 3:
+        return metin + "\n\nBu sayfayı Türkçe özetle: ana fikir ve önemli noktalar."
+    return metin
+
+
+def _baglantilari_oku(s: _Soru, sd, on_status) -> tuple[list[dict], list[dict]]:
+    """🔗 Mesajdaki bağlantıları okuyup sohbete belge olarak ekler.
+
+    Yalnızca sohbetli, komut olmayan, görselsiz mesajlarda ve bulut açıkken çalışır.
+    Ağ isteği beyin kilidinin dışında yapılır (diğer istekleri bekletmemek için).
+    """
+    if (
+        sd is None
+        or s.gorsel
+        or _komut_mu(s.metin)
+        or brain.mode == "yerel"
+        or cloud.get_api_key() is None
+    ):
+        return [], []
+    okunan: list[dict] = []
+    hatalar: list[dict] = []
+    for url in baglanti.bul(s.metin):
+        if on_status:
+            on_status("🔗 Bağlantıyı okuyorum…")
+        try:
+            sayfa = baglanti.oku(url)
+        except baglanti.BaglantiHatasi as e:
+            hatalar.append({"url": url[:300], "hata": str(e)})
+            continue
+        except Exception:  # beklenmeyen ayrıştırma hatası: sohbeti bozmasın
+            log.exception("Bağlantı okunamadı")
+            hatalar.append({"url": url[:300], "hata": "Sayfa okunamadı."})
+            continue
+        baslik = (sayfa.baslik or url)[:80]
+        sd.belge_ekle(s.sohbet_id, "🔗 " + baslik, f"Kaynak: {sayfa.url}\n\n{sayfa.metin}")
+        okunan.append({"url": sayfa.url[:300], "baslik": baslik})
+    return okunan, hatalar
 
 
 def _oneri_acik() -> bool:

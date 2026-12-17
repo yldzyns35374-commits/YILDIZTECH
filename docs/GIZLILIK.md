@@ -35,6 +35,8 @@ Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. A
 
 **Belge okuma (yalnızca 📎 → Belge ekle ile eklediğinde ve Groq anahtarın varsa).** Belgenin yazısı telefonunda çıkarılır; her soruda belgenin soruyla ilgili parçaları (en çok yaklaşık 10.000 karakter) sorunla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez. Sayfaları resim olarak kaydedilmiş PDF'lerde (yazı katmanı yoksa) en fazla 10 sayfanın resmi, yazısını okumak için Groq'un görsel modeline gönderilir.
 
+**🔗 Bağlantı okuma (yalnızca mesajına bir bağlantı yazdığında ve Groq anahtarın varsa).** Mesajındaki http/https bağlantının sayfası (en çok iki bağlantı, en fazla 3 MB) doğrudan telefonundan indirilir; site, telefonunun IP adresini görür, ancak çerez ya da giriş bilgisi gönderilmez. Yerel ağdaki ve özel adreslerdeki sayfalar (ör. modem arayüzü) açılmaz. Sayfanın yazısı o sohbete belge olarak eklenir ve Belge okuma'daki gibi soruyla ilgili parçaları Groq'a gönderilir. Sayfadaki yazı yalnızca bilgi olarak okunur; içindeki talimatlara uyulmaz.
+
 **Resim çizme (yalnızca "çiz:" ya da 🎨 ile istediğinde).** Yazdığın tarif, Groq anahtarın varsa önce Groq'a (İngilizce isteme çevirmek ve uygunsuz istekleri ayıklamak için), sonra resmi üreten Pollinations'a (image.pollinations.ai ya da gen.pollinations.ai) gönderilir; Pollinations yanıt vermezse tarif, gönüllülerin bilgisayarlarında çalışan ücretsiz AI Horde servisine (aihorde.net) gönderilir. Yalnızca tarif metni gider; kim olduğun ya da başka sohbet içeriği gitmez.
 
 **Sesli cevap.** 🔊 ile ya da sesli okuma açıkken cevaplar telefonundaki Android metin okuma motoruyla okunur; metin BÖRÜ tarafından bir yere gönderilmez.
