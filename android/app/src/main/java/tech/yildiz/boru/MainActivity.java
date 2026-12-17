@@ -92,6 +92,8 @@ public class MainActivity extends Activity {
     private volatile String paylasilan;
     private boolean sayfaHazir;
     private boolean kisayolKamera;
+    private FrameLayout kok;
+    private float ttsHizi = 1f;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -100,6 +102,7 @@ public class MainActivity extends Activity {
         ensureCredentials();
 
         FrameLayout root = new FrameLayout(this);
+        kok = root;
         root.setBackgroundColor(Color.parseColor("#060C1F"));
         web = new WebView(this);
         web.setVisibility(View.INVISIBLE);
@@ -260,6 +263,15 @@ public class MainActivity extends Activity {
         });
     }
 
+    private void temaUygula(boolean acik) {
+        kok.setBackgroundColor(Color.parseColor(acik ? "#F4F7FC" : "#060C1F"));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && getWindow().getInsetsController() != null) {
+            int bayrak = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(acik ? bayrak : 0, bayrak);
+        }
+    }
+
     private void showWeb() {
         status.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
@@ -328,6 +340,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (!ttsHazir) { ttsBekleyen = metin; return; }
+        tts.setSpeechRate(ttsHizi);
         int sinir = Math.min(3500, TextToSpeech.getMaxSpeechInputLength() - 100);
         List<String> parcalar = new ArrayList<>();
         String kalan = metin;
@@ -504,6 +517,18 @@ public class MainActivity extends Activity {
         }
 
         /** Web başlığındaki ⋮ menüsünden: Android ayarları (sunucu modu, Groq, sürüm). */
+        /** 🎨 Açık/koyu tema: durum çubuğu boşluğunun rengi ve simgeleri. */
+        @JavascriptInterface
+        public void tema(boolean acik) {
+            runOnUiThread(() -> temaUygula(acik));
+        }
+
+        /** 🔊 Okuma hızı (0.5–2). */
+        @JavascriptInterface
+        public void konusmaHizi(float hiz) {
+            if (hiz >= 0.5f && hiz <= 2f) ttsHizi = hiz;
+        }
+
         /** 📥 Bekleyen paylaşılan içerik (JSON) ya da boş; bir kez verilir. */
         @JavascriptInterface
         public String paylasilanAl() {

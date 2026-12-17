@@ -507,6 +507,25 @@ def sohbetler():
     return jsonify({"sohbetler": sd.liste(kimlik().cihaz_id)})
 
 
+@app.route("/v1/kaydedilenler", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kaydedilenler():
+    """⭐ Kaydedilen cevaplar (soru ve sohbet başlığıyla)."""
+    return jsonify({"kaydedilenler": SohbetDeposu().yildizlilar(kimlik().cihaz_id)})
+
+
+@app.route("/v1/mesajlar/<int:mesaj_id>", methods=["PATCH"])
+@kapsam_gerekli(kapsam.SOHBET)
+def mesaj_guncelle(mesaj_id: int):
+    """{"yildiz": true|false}: BÖRÜ cevabını kaydeder ya da kaydı kaldırır."""
+    yildiz = _json().get("yildiz")
+    if not isinstance(yildiz, bool):
+        return jsonify({"hata": "yildiz true ya da false olmalı."}), 400
+    if not SohbetDeposu().yildizla(mesaj_id, kimlik().cihaz_id, yildiz):
+        return jsonify({"hata": "Cevap bulunamadı."}), 404
+    return jsonify({"yildiz": yildiz})
+
+
 @app.route("/v1/sohbetler/<int:sohbet_id>", methods=["GET", "DELETE", "PATCH"])
 @kapsam_gerekli(kapsam.SOHBET)
 def sohbet(sohbet_id: int):

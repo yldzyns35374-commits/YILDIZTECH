@@ -67,6 +67,8 @@ class SohbetDeposu:
             ):
                 if ad not in sutunlar:
                     c.execute(f"ALTER TABLE sohbet ADD COLUMN {ad} {tanim}")
+            if "yildiz" not in {r["name"] for r in c.execute("PRAGMA table_info(mesaj)")}:
+                c.execute("ALTER TABLE mesaj ADD COLUMN yildiz INTEGER NOT NULL DEFAULT 0")
 
     def _baglan(self):
         c = sqlite3.connect(self.yol)
@@ -202,7 +204,7 @@ class SohbetDeposu:
     def mesajlar(self, sohbet_id: int) -> list[dict]:
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT id, rol, metin, ts FROM mesaj WHERE sohbet_id = ? ORDER BY id",
+                "SELECT id, rol, metin, ts, yildiz FROM mesaj WHERE sohbet_id = ? ORDER BY id",
                 (sohbet_id,),
             ).fetchall()
         return [dict(r) for r in rows]
@@ -216,6 +218,30 @@ class SohbetDeposu:
                 (cihaz_id, max(1, son)),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    # --- ⭐ Kaydedilen cevaplar (sohbet silinince onlar da silinir) ---
+    def yildizla(self, mesaj_id: int, cihaz_id: int | None, yildiz: bool) -> bool:
+        """Bu cihazın sohbetindeki bir BÖRÜ cevabını kaydeder / kaydı kaldırır."""
+        with closing(self._baglan()) as c, c:
+            cur = c.execute(
+                "UPDATE mesaj SET yildiz = ? WHERE id = ? AND rol = 'BÖRÜ' AND sohbet_id IN "
+                "(SELECT id FROM sohbet WHERE cihaz_id IS ?)",
+                (int(yildiz), mesaj_id, cihaz_id),
+            )
+            return cur.rowcount == 1
+
+    def yildizlilar(self, cihaz_id: int | None, son: int = 200) -> list[dict]:
+        """Kaydedilen cevaplar, yeniden eskiye; her biri sorusu ve sohbet başlığıyla."""
+        with closing(self._baglan()) as c:
+            rows = c.execute(
+                "SELECT m.id, m.sohbet_id, m.metin, m.ts, s.baslik, "
+                "(SELECT metin FROM mesaj WHERE sohbet_id = m.sohbet_id AND id < m.id "
+                " AND rol = 'Sen' ORDER BY id DESC LIMIT 1) AS soru "
+                "FROM mesaj m JOIN sohbet s ON s.id = m.sohbet_id "
+                "WHERE m.yildiz = 1 AND s.cihaz_id IS ? ORDER BY m.id DESC LIMIT ?",
+                (cihaz_id, max(1, son)),
+            ).fetchall()
+        return [{**dict(r), "soru": r["soru"] or ""} for r in rows]
 
     AZAMI_SABIT = 10
 

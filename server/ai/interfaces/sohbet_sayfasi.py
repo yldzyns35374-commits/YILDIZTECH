@@ -220,17 +220,17 @@ SOHBET_HTML = """
     .yuvarlak.dur { background: radial-gradient(circle at 35% 30%, #ff7b88, #d6334a 70%); box-shadow: 0 0 16px rgba(255, 90, 110, 0.7); }
     .yuvarlak.dur .dur-ikon { display: block; }
     .yuvarlak.dur .mikrofon-ikon, .yuvarlak.dur .gonder-ikon { display: none; }
-    #sohbet-paneli {
+    #sohbet-paneli, #kayit-paneli {
       position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.82);
       display: none; align-items: stretch; justify-content: flex-start;
     }
-    #sohbet-paneli.open { display: flex; }
-    #sohbet-paneli .kart {
+    #sohbet-paneli.open, #kayit-paneli.open { display: flex; }
+    #sohbet-paneli .kart, #kayit-paneli .kart {
       background: #0a1631; border-right: 1px solid rgba(73,150,255,.45); width: min(86vw, 360px);
       padding: 1rem; display: flex; flex-direction: column; gap: .6rem;
       padding-top: calc(1rem + env(safe-area-inset-top));
     }
-    #sohbet-paneli h2 { margin: 0; font-size: 1.15rem; }
+    #sohbet-paneli h2, #kayit-paneli h2 { margin: 0; font-size: 1.15rem; }
     #sohbet-listesi { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .3rem; color: var(--soluk); }
     .sohbet-satiri { display: flex; align-items: center; gap: .3rem; border-radius: 12px; }
     .sohbet-satiri.secili { background: rgba(73,150,255,.16); }
@@ -238,8 +238,8 @@ SOHBET_HTML = """
     .sohbet-baslik { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sohbet-tarih { font-size: .75rem; color: var(--soluk); }
     .sohbet-sil { background: none; border: none; cursor: pointer; font-size: 1rem; opacity: .7; padding: .4rem; }
-    #sohbet-paneli .birincil { background: var(--mavi); color: white; border: none; border-radius: 12px; padding: .75rem; font-size: 1rem; cursor: pointer; }
-    #sohbet-paneli .ikincil { background: none; border: none; color: var(--soluk); padding: .6rem; cursor: pointer; }
+    #sohbet-paneli .birincil, #kayit-paneli .birincil { background: var(--mavi); color: white; border: none; border-radius: 12px; padding: .75rem; font-size: 1rem; cursor: pointer; }
+    #sohbet-paneli .ikincil, #kayit-paneli .ikincil { background: none; border: none; color: var(--soluk); padding: .6rem; cursor: pointer; }
     .bildir {
       background: none; border: none; color: var(--soluk); cursor: pointer;
       font-size: 0.8rem; padding: 0 0.35rem 0 0; margin-right: auto; opacity: 0.75;
@@ -365,6 +365,39 @@ SOHBET_HTML = """
       background: var(--mavi); color: white; border: none; border-radius: 12px;
       padding: 0.8rem; font-size: 1rem; cursor: pointer;
     }
+    /* ☀️ Açık tema */
+    html.acik { --gece: #eef3fb; --lacivert: #ffffff; --kart: rgba(255, 255, 255, 0.95); --mavi: #1f6fe0; --mavi-acik: #1a5fc4; --yazi: #14213d; --soluk: #5a6a88; }
+    html.acik .sahne { background-image: radial-gradient(ellipse at 50% 100%, rgba(80, 140, 255, 0.14), transparent 60%), linear-gradient(to bottom, rgba(238,243,251,0.15) 0%, rgba(238,243,251,0.2) 30%, rgba(238,243,251,0.88) 48%, var(--gece) 56%), url('/static/boru-arka-plan.jpg'); }
+    html.acik header { background: rgba(255, 255, 255, 0.94); border-bottom-color: rgba(31, 111, 224, 0.25); }
+    html.acik .alt-baslik, html.acik #durum { color: #4a5a78; }
+    html.acik #menu, html.acik #emojiler, html.acik #ekle-menu, html.acik #sohbet-paneli .kart, html.acik #kayit-paneli .kart, html.acik #ayar-paneli .kart, html.acik #bildir-pencere .kart, html.acik #pair form { background: #ffffff; border-color: rgba(31, 111, 224, 0.3); box-shadow: 0 12px 30px rgba(20, 40, 90, 0.18); color: var(--yazi); }
+    html.acik .balon { border-color: rgba(31, 111, 224, 0.18); box-shadow: 0 3px 12px rgba(20, 40, 90, 0.1); }
+    html.acik .user .balon { background: #dcebff; border-color: rgba(31, 111, 224, 0.55); box-shadow: 0 2px 10px rgba(31, 111, 224, 0.18); }
+    html.acik .alt { background: linear-gradient(to bottom, rgba(238, 243, 251, 0), rgba(238, 243, 251, 0.95) 35%); }
+    html.acik .kutu { background: #ffffff; box-shadow: 0 2px 12px rgba(31, 111, 224, 0.18); }
+    html.acik #q::placeholder { color: #7d8db0; }
+    html.acik .metin.md h3, html.acik .metin.md h4, html.acik #ayar-paneli h3 { color: #1d3767; }
+    html.acik .metin.md th { color: #14213d; background: rgba(31, 111, 224, 0.12); }
+    html.acik .metin.md blockquote { color: #34476d; }
+    html.acik .kod { background: #f3f6fb; }
+    html.acik .oneri { background: #ffffff; color: #1d3767; border-color: rgba(31, 111, 224, 0.4); }
+    html.acik #ayar-paneli select, html.acik #sohbet-ara, html.acik #talimat, html.acik .hafiza-ekle input { background: #f5f8fd; color: var(--yazi); }
+    html.acik #sohbet-paneli, html.acik #kayit-paneli, html.acik #ayar-paneli, html.acik #bildir-pencere { background: rgba(30, 45, 80, 0.45); }
+    html.acik #duzenleme { color: #1d3767; }
+    html.acik .mod-serit { color: #3b2a8c; }
+    html.acik #gorsel-serit { color: #0d6b48; }
+    html.acik .hafiza-notu, html.acik .hafiza-notu button { color: #137a4c; border-color: rgba(19, 122, 76, 0.4); }
+    html.acik .sohbet-eslesme { color: #4a5a78; }
+    html.acik #sesli-mod { background: rgba(238, 243, 251, 0.97); }
+    html.acik #sesli-durum { color: #1d3767; }
+    .bildir.yildiz.acik { opacity: 1; }
+    .kayit { border: 1px solid rgba(120,170,255,.3); border-radius: 12px; padding: .55rem .65rem; display: flex; flex-direction: column; gap: .3rem; background: rgba(73,150,255,.05); }
+    .kayit-ust { font-size: .75rem; color: var(--soluk); }
+    .kayit-soru { font-size: .85rem; color: var(--soluk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .kayit-metin { font-size: .92rem; max-height: 9.5em; overflow: hidden; cursor: pointer; position: relative; }
+    .kayit-metin.tam { max-height: none; }
+    .kayit-dugmeler { display: flex; gap: .3rem; justify-content: flex-end; }
+    #kayit-listesi { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; color: var(--soluk); }
   </style>
 </head>
 <body>
@@ -389,6 +422,7 @@ SOHBET_HTML = """
     <div id="menu" role="menu">
       {% if not token_modu and not play %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
       <button id="sohbetler-ac">💬 Sohbetler</button>
+      <button id="kaydedilenler-ac">⭐ Kaydedilenler</button>
       <button id="ayarlar-ac">⚙️ Yapay zekâ ayarları</button>
       <button data-komut="neden">🧭 Son cevap neden?</button>
       <button data-komut="karar özeti">📊 Öğrendiklerim</button>
@@ -443,6 +477,8 @@ SOHBET_HTML = """
       <h2>⚙️ Yapay zekâ ayarları</h2>
       <div id="ayar-govde"></div>
       <h3>🔊 Sesli cevap</h3>
+      <label class="model-satiri"><span><b>🎨 Tema</b><small>Yalnızca bu cihazda</small></span><select id="tema"><option value="koyu">🌙 Koyu</option><option value="acik">☀️ Açık</option><option value="sistem">📱 Telefona göre</option></select></label>
+      <label class="model-satiri"><span><b>🔊 Okuma hızı</b><small>Sesli okuma ve sesli sohbet</small></span><select id="ses-hizi"><option value="0.75">Yavaş</option><option value="1">Normal</option><option value="1.25">Hızlı</option><option value="1.5">Çok hızlı</option></select></label>
       <label class="model-satiri"><span><b>🔤 Yazı boyutu</b><small>Yalnızca bu cihazda</small></span><select id="yazi-boyutu"><option value="kucuk">Küçük</option><option value="normal">Normal</option><option value="buyuk">Büyük</option><option value="cokbuyuk">Çok büyük</option></select></label>
       <label class="model-satiri"><input type="checkbox" id="sesli-oku"><span><b>Cevapları sesli oku</b><small>Mikrofonla sorduğunda zaten sesli okunur</small></span></label>
       <h3>✍️ Cevap tarzı</h3>
@@ -468,6 +504,14 @@ SOHBET_HTML = """
       <input id="sohbet-ara" type="search" placeholder="🔎 Sohbetlerde ara" autocomplete="off">
       <div id="sohbet-listesi"></div>
       <button id="panel-kapat" class="ikincil">Kapat</button>
+    </div>
+  </div>
+
+  <div id="kayit-paneli" role="dialog" aria-modal="true" aria-label="Kaydedilen cevaplar">
+    <div class="kart">
+      <h2>⭐ Kaydedilenler</h2>
+      <div id="kayit-listesi"></div>
+      <button id="kayit-kapat" class="ikincil">Kapat</button>
     </div>
   </div>
 
@@ -950,6 +994,7 @@ SOHBET_HTML = """
             const b = addBubble('', 'ai');
             balonuDoldur(b, m.metin, sonSoru);
             if (sonBenim) mesajIslemleri(sonBenim, b, sonId, sonSoru);
+            cevapIslemleri(b, m.id, m.yildiz);
             sonBenim = null;
           }
         }
@@ -1053,6 +1098,7 @@ SOHBET_HTML = """
         if (son && son.sohbet) sohbetiAyarla(son.sohbet);
         balonuDoldur(balon, (son && son.reply) || akan || 'Cevap alınamadı.', text);
         if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
+        if (son && son.cevap_id) cevapIslemleri(balon, son.cevap_id, false);
         if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
         hatirlaticiOlaylari(son);
         if (son && son.gorsel_yok) gorselModu(false);
@@ -1438,6 +1484,7 @@ SOHBET_HTML = """
       if (!window.speechSynthesis) { sesDugmesiniSifirla(); alert('Bu tarayıcı sesli okumayı desteklemiyor.'); return; }
       const u = new SpeechSynthesisUtterance(t);
       u.lang = 'tr-TR';
+      u.rate = sesHizi();
       const tr = speechSynthesis.getVoices().find((v) => (v.lang || '').toLowerCase().startsWith('tr'));
       if (tr) u.voice = tr;
       u.onend = () => { if (konusanDugme === dugme) konusmaBitti(); };
@@ -2036,6 +2083,110 @@ SOHBET_HTML = """
     // Açılışta kaldığın sohbet yüklenirken gelen paylaşım, yüklemeden sonra işlenir
     window.__boruPaylasilanVar = () => acilisYuklemesi.finally(paylasilaniAl);
     window.__boruPaylasilanVar();
+    // ⭐ Cevabı kaydet ve ✂️ son cevabı değiştir
+    const DEGISTIR = [
+      { yazi: '📏 Kısalt', metin: 'Son cevabını daha kısa ve öz yaz.' },
+      { yazi: '📖 Uzat', metin: 'Son cevabını daha ayrıntılı anlat, örnek ekle.' },
+      { yazi: '🧒 Basitleştir', metin: 'Son cevabını çok basit, herkesin anlayacağı bir dille yeniden yaz.' },
+      { yazi: '📋 Maddele', metin: 'Son cevabını maddeler halinde yeniden yaz.' },
+      { yazi: '🎩 Resmî yap', metin: 'Son cevabını daha resmî bir dille yeniden yaz.' },
+      { yazi: '🇬🇧 İngilizce', metin: 'Son cevabını İngilizceye çevir.' },
+    ];
+    function yildizYaz(b, yildiz) {
+      b.textContent = yildiz ? '⭐' : '☆';
+      b.title = yildiz ? 'Kaydedilenlerden çıkar' : 'Cevabı kaydet';
+      b.setAttribute('aria-label', b.title);
+      b.classList.toggle('acik', !!yildiz);
+    }
+    async function yildizla(cevapId, yildiz) {
+      try {
+        const r = await fetch('/v1/mesajlar/' + cevapId, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ yildiz }) });
+        return r.ok;
+      } catch (e) { return false; }
+    }
+    function cevapIslemleri(balon, cevapId, yildiz) {
+      if (!cevapId || !balon) return;
+      msgOf(balon).dataset.cevap = cevapId;
+      let durum = !!yildiz;
+      const b = islemDugmesi(balon, 'yildiz', '☆', 'Cevabı kaydet', async () => {
+        if (await yildizla(cevapId, !durum)) { durum = !durum; yildizYaz(b, durum); }
+      });
+      if (b) yildizYaz(b, durum);
+      for (const eski of log.querySelectorAll('.bildir.degistir')) eski.remove();
+      islemDugmesi(balon, 'degistir', '✂️', 'Cevabı değiştir', () => {
+        const acik = log.querySelector('.oneriler.degistir');
+        onerileriKaldir();
+        if (acik || aktifAkis) return;
+        oneriKutusu(DEGISTIR, 'degistir', (o) => { onerileriKaldir(); send(o.metin); });
+      });
+    }
+    async function kaydedilenleriAc() {
+      menu.classList.remove('acik');
+      const panel = $('kayit-paneli');
+      panel.classList.add('open');
+      const liste = $('kayit-listesi');
+      liste.textContent = 'Yükleniyor…';
+      try {
+        const res = await fetch('/v1/kaydedilenler', { headers: basliklar() });
+        const data = await res.json();
+        liste.textContent = '';
+        if (!data.kaydedilenler || !data.kaydedilenler.length) {
+          liste.textContent = 'Henüz kaydettiğin cevap yok. Bir cevabın altındaki ☆ ile kaydedebilirsin.';
+          return;
+        }
+        for (const k of data.kaydedilenler) {
+          const kutu = document.createElement('div'); kutu.className = 'kayit';
+          const ust = document.createElement('div'); ust.className = 'kayit-ust';
+          ust.textContent = k.baslik + ' · ' + tarihYaz(k.ts);
+          const soru = document.createElement('div'); soru.className = 'kayit-soru';
+          soru.textContent = k.soru ? '❓ ' + k.soru : '';
+          const metin = document.createElement('div'); metin.className = 'metin kayit-metin';
+          mdYaz(metin, k.metin);
+          metin.addEventListener('click', () => metin.classList.toggle('tam'));
+          const dugmeler = document.createElement('div'); dugmeler.className = 'kayit-dugmeler';
+          const kopya = sohbetIslemi('📋', 'Kopyala', () => kopyalaMetin(k.metin, null));
+          const paylas = sohbetIslemi('📤', 'Paylaş', () => metniPaylas('BÖRÜ’nün cevabı', (k.soru ? 'Soru: ' + k.soru + '\\n\\n' : '') + k.metin));
+          const git = sohbetIslemi('💬', 'Sohbete git', async () => { panel.classList.remove('open'); await sohbetiYukle(k.sohbet_id); });
+          const kaldir = sohbetIslemi('⭐', 'Kaydedilenlerden çıkar', async () => {
+            if (await yildizla(k.id, false)) {
+              kutu.remove();
+              const balon = log.querySelector('.msg[data-cevap="' + k.id + '"] .bildir.yildiz');
+              if (balon) balon.click();  // açık sohbetteki yıldızı da söndür (tekrar istek: zaten kapalı)
+              if (!liste.childElementCount) liste.textContent = 'Henüz kaydettiğin cevap yok.';
+            }
+          });
+          dugmeler.append(kopya, paylas, git, kaldir);
+          kutu.append(ust, soru, metin, dugmeler);
+          liste.appendChild(kutu);
+        }
+      } catch (e) { liste.textContent = 'Kaydedilenler yüklenemedi: ' + e.message; }
+    }
+    $('kaydedilenler-ac').addEventListener('click', kaydedilenleriAc);
+    $('kayit-kapat').addEventListener('click', () => $('kayit-paneli').classList.remove('open'));
+    $('kayit-paneli').addEventListener('click', (e) => { if (e.target.id === 'kayit-paneli') e.target.classList.remove('open'); });
+
+    // 🎨 Tema ve 🔊 okuma hızı (yalnızca bu cihazda)
+    const TEMA_KEY = 'boru_tema', HIZ_KEY = 'boru_ses_hizi';
+    const sistemAcik = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+    function temaUygula() {
+      const t = localStorage.getItem(TEMA_KEY) || 'koyu';
+      const acik = t === 'acik' || (t === 'sistem' && sistemAcik && sistemAcik.matches);
+      document.documentElement.classList.toggle('acik', acik);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.content = acik ? '#f4f7fc' : '#060c1f';
+      if (window.BoruAndroid && window.BoruAndroid.tema) window.BoruAndroid.tema(acik);
+      $('tema').value = t;
+    }
+    if (sistemAcik && sistemAcik.addEventListener) sistemAcik.addEventListener('change', temaUygula);
+    $('tema').addEventListener('change', (e) => { localStorage.setItem(TEMA_KEY, e.target.value); temaUygula(); });
+    temaUygula();
+    function sesHizi() { const h = parseFloat(localStorage.getItem(HIZ_KEY) || '1'); return h >= 0.5 && h <= 2 ? h : 1; }
+    function hiziUygula() {
+      if (window.BoruAndroid && window.BoruAndroid.konusmaHizi) window.BoruAndroid.konusmaHizi(sesHizi());
+      $('ses-hizi').value = String(sesHizi());
+    }
+    $('ses-hizi').addEventListener('change', (e) => { localStorage.setItem(HIZ_KEY, e.target.value); hiziUygula(); });
+    hiziUygula();
   </script>
 </body>
 </html>

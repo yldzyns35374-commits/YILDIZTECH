@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Kaydedilenler, cevabı değiştir, açık tema, okuma hızı (Android sürüm 22)
+- **⭐ Kaydedilenler:** her cevabın altındaki ☆ ile önemli cevaplar kaydedilir; ⋮ → ⭐ Kaydedilenler'de sorusu ve sohbet başlığıyla listelenir (kopyala, paylaş, sohbete git, çıkar). Sohbet silinince kayıtları da silinir. `PATCH /v1/mesajlar/<id>` `{"yildiz": true}`, `GET /v1/kaydedilenler`
+- **✂️ Cevabı değiştir:** son cevabın altında Kısalt / Uzat / Basitleştir / Maddele / Resmî yap / İngilizce
+- **🎨 Tema:** ⚙️ ayarlarında Koyu / Açık / Telefona göre; Android'de durum çubuğu da uyum sağlar
+- **🔊 Okuma hızı:** Yavaş / Normal / Hızlı / Çok hızlı (sesli okuma ve sesli sohbet)
+- 4 yeni test (718 → 722)
+
 ## Yayınlanmamış — Tablolar, formüller, Paylaş → BÖRÜ, kısayollar, yazı boyutu (Android sürüm 21)
 - **Tablolar ve alıntılar:** cevaplardaki Markdown tabloları gerçek tablo olarak (dar ekranda yana kaydırılır), `>` alıntılar kenar çizgili gösterilir
 - **Formüller:** modelin LaTeX yazımı (`\(x^2\)`, `\frac{1}{2}`, `\sqrt{16}`, `\times`, `\le`…) okunur düz yazıya çevrilir: x², 1/2, √16, ×, ≤. "$5" gibi para tutarlarına dokunulmaz
