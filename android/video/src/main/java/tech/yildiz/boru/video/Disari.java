@@ -38,9 +38,20 @@ final class Disari {
     private Disari() {}
 
     static Composition olustur(Proje p) {
-        int[] boyut = p.ciktiBoyutu();
+        return olustur(p, false);
+    }
+
+    /** onizleme: kısa kenar en çok 720 (telefonu yormadan canlı önizleme). */
+    static Composition olustur(Proje p, boolean onizleme) {
+        int[] boyut = p.ciktiBoyutu(onizleme ? 720 : 0);
         List<EditedMediaItem> ogeler = new ArrayList<>();
-        for (Klip k : p.klipler) ogeler.add(oge(k, boyut[0], boyut[1], p.orijinalSes));
+        int n = p.klipler.size();
+        for (int i = 0; i < n; i++) {
+            boolean kararma = "kararma".equals(p.gecis);
+            boolean giris = !"yok".equals(p.gecis) && (i > 0 || kararma);
+            boolean cikis = !"yok".equals(p.gecis) && (i < n - 1 || kararma);
+            ogeler.add(oge(p.klipler.get(i), boyut[0], boyut[1], p.orijinalSes, p.gecis, giris, cikis));
+        }
         List<EditedMediaItemSequence> diziler = new ArrayList<>();
         diziler.add(new EditedMediaItemSequence.Builder(ogeler)
                 .experimentalSetForceAudioTrack(true)
@@ -58,7 +69,8 @@ final class Disari {
         return new Composition.Builder(diziler).build();
     }
 
-    private static EditedMediaItem oge(Klip k, int en, int boy, boolean orijinalSes) {
+    private static EditedMediaItem oge(Klip k, int en, int boy, boolean orijinalSes,
+                                       String gecis, boolean giris, boolean cikis) {
         MediaItem mi = new MediaItem.Builder()
                 .setUri(k.uri)
                 .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
@@ -75,7 +87,10 @@ final class Disari {
         }
         Effect filtre = filtre(k.filtre);
         if (filtre != null) video.add(filtre);
+        long kaynakUs = (k.sonMs - k.basMs) * 1000;
+        video.addAll(Efektler.efekt(k.efekt, kaynakUs));
         video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
+        video.addAll(Efektler.gecis(gecis, giris, cikis, kaynakUs));
         if (k.yazi != null && !k.yazi.trim().isEmpty()) video.add(yazi(k, boy));
         EditedMediaItem.Builder b = new EditedMediaItem.Builder(mi)
                 .setRemoveAudio(k.sessiz || !orijinalSes)
@@ -92,7 +107,7 @@ final class Disari {
             case "soluk": return new HslAdjustment.Builder().adjustSaturation(-45).adjustLightness(5).build();
             case "parlak": return new Brightness(0.15f);
             case "kontrast": return new Contrast(0.35f);
-            default: return null;
+            default: return Efektler.renk(ad);
         }
     }
 

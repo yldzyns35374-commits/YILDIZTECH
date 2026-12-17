@@ -1,0 +1,92 @@
+package tech.yildiz.boru.video;
+
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Shader;
+import android.net.Uri;
+import android.view.View;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+
+/** Arayüzün ekran görüntüsünü üretir (cihaz/emülatör olmadan göz kontrolü için). */
+@RunWith(RobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = 35, qualifiers = "w393dp-h873dp-port-xxhdpi")
+public class EkranGoruntusuTest {
+
+    static void kaydet(android.app.Activity a, String ad) throws Exception {
+        ShadowLooper.idleMainLooper();
+        View kok = a.getWindow().getDecorView();
+        int en = 1080, boy = 2400;
+        kok.measure(View.MeasureSpec.makeMeasureSpec(en, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(boy, View.MeasureSpec.EXACTLY));
+        kok.layout(0, 0, en, boy);
+        Bitmap bmp = Bitmap.createBitmap(en, boy, Bitmap.Config.ARGB_8888);
+        kok.draw(new Canvas(bmp));
+        File d = new File(System.getProperty("ekranDizini", "build/ekran"));
+        d.mkdirs();
+        try (FileOutputStream o = new FileOutputStream(new File(d, ad + ".png"))) {
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, o);
+        }
+    }
+
+    static Bitmap kare(int a, int b) {
+        Bitmap bmp = Bitmap.createBitmap(160, 96, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint();
+        p.setShader(new LinearGradient(0, 0, 160, 96, a, b, Shader.TileMode.CLAMP));
+        new Canvas(bmp).drawRect(0, 0, 160, 96, p);
+        return bmp;
+    }
+
+    static Object alan(Object o, String ad) throws Exception {
+        Field f = o.getClass().getDeclaredField(ad);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
+    static void cagir(Object o, String ad, Class<?>[] t, Object... a) throws Exception {
+        Method m = o.getClass().getDeclaredMethod(ad, t);
+        m.setAccessible(true);
+        m.invoke(o, a);
+    }
+
+    @Test
+    public void bos() throws Exception {
+        AnaEkran a = Robolectric.buildActivity(AnaEkran.class).setup().get();
+        kaydet(a, "1-bos");
+    }
+
+    @Test
+    public void dolu() throws Exception {
+        AnaEkran a = Robolectric.buildActivity(AnaEkran.class).setup().get();
+        Proje p = (Proje) alan(a, "proje");
+        Klip k1 = new Klip(Uri.parse("content://x/1"), 8000, 1080, 1920, true, kare(0xFF1E3C72, 0xFFFF7E5F));
+        Klip k2 = new Klip(Uri.parse("content://x/2"), 4500, 1080, 1920, true, kare(0xFF134E5E, 0xFF71B280));
+        Klip k3 = new Klip(Uri.parse("content://x/3"), 12000, 1080, 1920, true, kare(0xFF41295A, 0xFF2F0743));
+        k1.efekt = "yakinlas"; k1.yazi = "Merhaba"; k2.filtre = "sepya";
+        p.klipler.add(k1); p.klipler.add(k2); p.klipler.add(k3);
+        p.gecis = "kararma";
+        cagir(a, "sec", new Class<?>[]{int.class}, 0);
+        cagir(a, "projeDegisti", new Class<?>[]{});
+        kaydet(a, "2-dolu");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "efekt");
+        kaydet(a, "3-efekt");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "filtre");
+        kaydet(a, "4-filtre");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "gecis");
+        kaydet(a, "5-gecis");
+    }
+}

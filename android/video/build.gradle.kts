@@ -5,8 +5,8 @@ plugins {
 }
 
 // BÖRÜ Video: BÖRÜ'den ayrı kurulan, telefonda (internetsiz) video düzenleyen uygulama.
-val videoSurum = "0.1.0"
-val videoDerleme = 1
+val videoSurum = "0.2.0"
+val videoDerleme = 2
 
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
@@ -60,4 +60,23 @@ dependencies {
     implementation("androidx.media3:media3-transformer:$media3")
     implementation("androidx.media3:media3-effect:$media3")
     implementation("androidx.media3:media3-common:$media3")
+}
+
+// Yalnızca ekran görüntüsü testleri (Robolectric) için; uygulamaya girmez.
+android.testOptions.unitTests.isIncludeAndroidResources = true
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16")
+}
+
+val robolectricSdk: Configuration by configurations.creating
+dependencies { robolectricSdk("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7") }
+tasks.withType<Test>().configureEach {
+    val jarlar = robolectricSdk
+    doFirst {
+        val dizin = jarlar.singleFile.parentFile
+        systemProperty("robolectric.offline", "true")
+        systemProperty("robolectric.dependency.dir", dizin.absolutePath)
+    }
+    systemProperty("ekranDizini", layout.buildDirectory.dir("ekran").get().asFile.absolutePath)
 }

@@ -16,6 +16,7 @@ final class Klip {
     boolean sessiz;
     int dondur;                 // saat yönünde: 0, 90, 180, 270
     String filtre = "yok";
+    String efekt = "yok";       // yakinlas / uzaklas / nabiz / sarsinti / ayna / ruya / isik
     String yazi = "";
     String yaziKonum = "alt";   // ust / orta / alt
 
@@ -43,6 +44,7 @@ final class Klip {
         k.sessiz = sessiz;
         k.dondur = dondur;
         k.filtre = filtre;
+        k.efekt = efekt;
         k.yazi = yazi;
         k.yaziKonum = yaziKonum;
         return k;

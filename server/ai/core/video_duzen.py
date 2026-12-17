@@ -18,7 +18,7 @@ _ACIK_KOMUT = re.compile(
     r"^\s*(?:video\s+düzenle|videoyu\s+düzenle|börü\s+video(?:['’]?yu)?\s+aç)\s*[:!.]?\s*"
 )
 _FIIL = re.compile(
-    r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
+    r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun)(?!\w)"
 )
 _SORU = re.compile(
@@ -44,6 +44,9 @@ _KALITE = re.compile(r"(?<!\d)(480|720|1080)\s*p(?!\w)")
 FILTRELER = {
     "siyah_beyaz": r"siyah\s*-?\s*beyaz",
     "negatif": r"negatif",
+    "sepya": r"sepya|sepia",
+    "sicak": r"sıcak\s+(?:renk|ton|filtre|hava)\w*",
+    "soguk": r"soğuk\s+(?:renk|ton|filtre|hava)\w*",
     "canli": r"canl[ıi]|renkleri\s+canland[ıi]r|doygun",
     "soluk": r"soluk|vintage|eski\s+film|nostalji",
     "parlak": r"parlat|aydınlat|parlak",
@@ -52,11 +55,38 @@ FILTRELER = {
 FILTRE_ADLARI = {
     "siyah_beyaz": "siyah beyaz",
     "negatif": "negatif",
+    "sepya": "sepya",
+    "sicak": "sıcak tonlar",
+    "soguk": "soğuk tonlar",
     "canli": "canlı renkler",
     "soluk": "soluk (eski film)",
     "parlak": "parlak",
     "kontrast": "yüksek kontrast",
 }
+# Görüntü efektleri (BÖRÜ Video'daki Efektler.EFEKTLER ile aynı kimlikler)
+EFEKTLER = {
+    "yakinlas": r"yakınlaş(?:ma)?\s+efekt\w*|(?:yavaşça\s+)?yakınlaş(?:tır)?arak|zoom\s*in",
+    "uzaklas": r"uzaklaş(?:ma)?\s+efekt\w*|uzaklaşarak|zoom\s*out",
+    "nabiz": r"nabız|kalp\s+atışı|ritim\w*\s+efekt\w*",
+    "sarsinti": r"sarsıntı|sars|titre",
+    "ayna": r"ayna|aynala",
+    "ruya": r"rüya|bulanık|flu\b|blur",
+    "isik": r"(?:ışık|parlama)\s+efekt\w*|ışıl\s*ışıl|flaş",
+}
+EFEKT_ADLARI = {
+    "yakinlas": "yavaş yakınlaşma",
+    "uzaklas": "yavaş uzaklaşma",
+    "nabiz": "nabız (ritimli büyüme)",
+    "sarsinti": "sarsıntı (el kamerası)",
+    "ayna": "ayna (yatay çevirme)",
+    "ruya": "rüya (yumuşak bulanıklık)",
+    "isik": "ışık (ritimli parlama)",
+}
+GECISLER = {
+    "kararma": r"karar(?:ma|arak)\s*(?:geçiş\w*)?|siyaha\s+geç|fade",
+    "yakinlasma": r"yakınlaşma\s+geçiş\w*|yakınlaşarak\s+geç\w*|zoom\s+geçiş\w*",
+}
+GECIS_ADLARI = {"kararma": "kararma", "yakinlasma": "yakınlaşma"}
 ORAN_ADLARI = {"9:16": "dikey 9:16", "16:9": "yatay 16:9", "1:1": "kare 1:1"}
 
 
@@ -136,6 +166,16 @@ def coz(metin: str) -> dict | None:
             ayar["filtre"] = ad
             break
 
+    for ad, kalip in GECISLER.items():
+        if re.search(kalip, low):
+            ayar["gecis"] = ad
+            break
+    efekt_metni = re.sub(GECISLER["yakinlasma"], " ", low)
+    for ad, kalip in EFEKTLER.items():
+        if re.search(r"(?<!\w)(?:" + kalip + ")", efekt_metni):
+            ayar["efekt"] = ad
+            break
+
     if re.search(r"(?<!\w)(?:dikey|9\s*:\s*16|tiktok|reels|shorts|hikaye)(?!\w)", low):
         ayar["oran"] = "9:16"
     elif re.search(r"(?<!\w)(?:yatay|16\s*:\s*9|youtube)(?!\w)", low):
@@ -183,6 +223,10 @@ def ozet(ayar: dict) -> list[str]:
         s.append(f"🔄 {yon.capitalize()} döndürülecek")
     if "filtre" in ayar:
         s.append(f"🎨 Filtre: {FILTRE_ADLARI[ayar['filtre']]}")
+    if "efekt" in ayar:
+        s.append(f"✨ Efekt: {EFEKT_ADLARI[ayar['efekt']]}")
+    if "gecis" in ayar:
+        s.append(f"🔀 Geçiş: {GECIS_ADLARI[ayar['gecis']]}")
     if "yazi" in ayar:
         konum = {"ust": "üstte", "orta": "ortada", "alt": "altta"}[ayar["yazi_konum"]]
         s.append(f"🔤 Yazı ({konum}): {ayar['yazi']}")

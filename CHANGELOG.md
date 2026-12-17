@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.2.0 (daha zarif arayüz, simgeler, efektler)
+
+- ✨ Yeni görünüm: emoji yerine BÖRÜ'nün kendi çizgi simgeleri (22 vektör simge), yuvarlatılmış önizleme kartı, başlıklı araç paneli, süreyle orantılı klip kartları, etkin aracın mavi vurgusu, daha nazik mesajlar.
+- ▶️ Tüm projenin canlı önizlemesi (efekt, filtre, geçiş, yazı, müzik dahil); desteklemeyen telefonda basit önizlemeye kendiliğinden geçer.
+- 🪄 7 efekt (yakınlaş, uzaklaş, nabız, sarsıntı, ayna, rüya, ışık), 2 geçiş (kararma, yakınlaşma), 3 yeni filtre (sepya, sıcak, soğuk).
+- ↶ Geri al (son 40 değişiklik); Böl oynatma konumundaki klibi böler.
+- BÖRÜ sözle efekt/geçiş/yeni filtreleri de anlar: "videoya yakınlaşma efekti ekle", "klipler arasına kararma geçişi koy".
+- Robolectric ile cihazsız ekran görüntüsü testi.
+- 21 yeni test (941 → 962).
+
 ## Yayınlanmamış — 🎬 BÖRÜ Video (Android sürüm 35, BÖRÜ Video 0.1.0)
 
 - 🎬 Yeni uygulama BÖRÜ Video (`android/video`, ayrı kurulur): üstte önizleme, ortada klip şeridi, altta araçlar. Birden çok video birleştirme, kırpma, bölme, hız (0,25x–4x), ses kapatma, döndürme, 6 filtre, yazı, oran (9:16, 16:9, 1:1), arka plan müziği, çoğaltma, sıralama; kalite seçerek Galeri'ye dışa aktarma ve paylaşma. İnternet izni yok, video telefonda işlenir. Ayrıntı: docs/BORU_VIDEO.md.
