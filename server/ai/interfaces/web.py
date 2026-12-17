@@ -16,7 +16,7 @@ from flask import Flask, Response, jsonify, render_template_string, request, sen
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from server.ai.core import ayarlar, belge, config, kisisel_hafiza
+from server.ai.core import arka_plan, ayarlar, belge, config, kisisel_hafiza
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
@@ -239,6 +239,7 @@ class _Soru:
     metin: str
     kimlik: Kimlik
     sohbet_id: int | None  # None: sohbet kaydı tutulmuyor (eski istemci)
+    yeni: bool = False  # sohbet bu istekle açıldı (otomatik başlık için)
 
 
 def _soru_al() -> _Soru:
@@ -260,7 +261,8 @@ def _soru_al() -> _Soru:
         raise _IstekHatasi(
             _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
         )
-    return _Soru(text, k, _sohbet_coz(data, k, text))
+    yeni = "sohbet" in data and data.get("sohbet") is None
+    return _Soru(text, k, _sohbet_coz(data, k, text), yeni)
 
 
 def _sohbet_coz(data: dict, k: Kimlik, ilk_metin: str) -> int | None:
@@ -302,8 +304,7 @@ def _sor(s: _Soru, **akis):
     sd = SohbetDeposu() if s.sohbet_id is not None else None
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
-        if sd is not None:
-            brain.history = sd.gecmis(s.sohbet_id)
+        _gecmisi_yukle(sd, s.sohbet_id)
         if belgeler and not _komut_mu(s.metin):
             reply = brain.belge_sor(
                 s.metin,
@@ -320,7 +321,41 @@ def _sor(s: _Soru, **akis):
                 sd.ekle(s.sohbet_id, "Sen", s.metin),
                 sd.ekle(s.sohbet_id, "BÖRÜ", reply.full),
             )
+    if sd is not None:
+        _arka_plan_isleri(sd, s.sohbet_id, s.metin if s.yeni else None, reply.text)
     return reply
+
+
+def _gecmisi_yukle(sd: SohbetDeposu | None, sohbet_id: int | None) -> None:
+    """Beyne sohbetin son mesajlarını ve (varsa) eski kısmın özetini verir."""
+    if sd is None:
+        brain.sohbet_ozeti = ""
+        return
+    brain.history = sd.gecmis(sohbet_id)
+    brain.sohbet_ozeti = sd.ozet(sohbet_id)[0]
+
+
+def _arka_plan_isleri(sd: SohbetDeposu, sohbet_id: int, ilk_soru: str | None, cevap: str):
+    """Cevabı bekletmeden: yeni sohbete başlık, uzayan sohbete özet."""
+    if not arka_plan.acik() or brain.mode == "yerel":
+        return
+    if ilk_soru:
+
+        def baslik():
+            if b := arka_plan.baslik_uret(ilk_soru, cevap):
+                sd.otomatik_baslik(sohbet_id, b)
+
+        arka_plan.calistir(("baslik", sohbet_id), baslik)
+    eski = sd.ozetlenecekler(sohbet_id)
+    if len(eski) >= arka_plan.OZET_ESIGI:
+
+        def ozet():
+            onceki, _ = sd.ozet(sohbet_id)
+            yeni = arka_plan.ozetle(onceki, [(m["rol"], m["metin"]) for m in eski])
+            if yeni:
+                sd.ozet_yaz(sohbet_id, yeni, eski[-1]["id"])
+
+        arka_plan.calistir(("ozet", sohbet_id), ozet)
 
 
 def _cevap_govdesi(s: _Soru, reply) -> dict:
@@ -332,6 +367,7 @@ def _cevap_govdesi(s: _Soru, reply) -> dict:
         govde["soru_id"], govde["cevap_id"] = ids
     if reply.hafiza:
         govde["hafiza"] = [{"id": b["id"], "metin": b["metin"]} for b in reply.hafiza]
+    govde.update(reply.ek)
     return govde
 
 
@@ -464,6 +500,37 @@ def kisisel_hafiza_uc():
     return jsonify({"bilgiler": hafiza.liste(k.cihaz_id), "mod": kisisel_hafiza.mod()})
 
 
+@app.route("/v1/hatirlaticilar", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def hatirlatici_listesi():
+    """Bekleyen hatırlatıcılar (telefon açılışta alarmları bununla yeniden kurar)."""
+    return jsonify({"hatirlaticilar": brain.hatirlaticilar.bekleyenler(kimlik().cihaz_id)})
+
+
+@app.route("/v1/hatirlaticilar/<int:hid>", methods=["DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def hatirlatici_sil(hid: int):
+    if not brain.hatirlaticilar.sil(kimlik().cihaz_id, hid):
+        return jsonify({"hata": "Hatırlatıcı bulunamadı."}), 404
+    return jsonify({"tamam": True})
+
+
+@app.route("/v1/talimat", methods=["GET", "PUT"])
+@kapsam_gerekli(kapsam.SOHBET)
+def ozel_talimat():
+    """BÖRÜ nasıl cevap versin? Cihaz başına serbest metin: {"metin": "..."}."""
+    k = kimlik()
+    if request.method == "PUT":
+        try:
+            metin = brain.kisisel.talimat_yaz(k.cihaz_id, str(_json().get("metin") or ""))
+        except kisisel_hafiza.HafizaHatasi as e:
+            return jsonify({"hata": str(e)}), 400
+        return jsonify({"metin": metin})
+    return jsonify(
+        {"metin": brain.kisisel.talimat(k.cihaz_id), "azami": kisisel_hafiza.AZAMI_TALIMAT}
+    )
+
+
 @app.route("/v1/hafiza/<int:bilgi_id>", methods=["PATCH", "DELETE"])
 @kapsam_gerekli(kapsam.SOHBET)
 def kisisel_bilgi(bilgi_id: int):
@@ -524,7 +591,7 @@ def belge_yukle():
         else "Yüklediğim belgeleri kısaca özetle: her biri ne anlatıyor, önemli noktaları neler?"
     )
     with brain_lock:
-        brain.history = sd.gecmis(sohbet_id)
+        _gecmisi_yukle(sd, sohbet_id)
         reply = brain.belge_sor(
             ilk_soru, belge.baglam_kur(sd.belgeler(sohbet_id), ilk_soru), cihaz_id=k.cihaz_id
         )
@@ -662,8 +729,7 @@ def gorsel_analizi():
         return e.cevap
     sd = SohbetDeposu() if sohbet_id is not None else None
     with brain_lock:
-        if sd is not None:
-            brain.history = sd.gecmis(sohbet_id)
+        _gecmisi_yukle(sd, sohbet_id)
         reply = brain.gorsel_analiz(resimler, soru, tur)
         if sd is not None:
             sd.ekle(sohbet_id, "Sen", f"[{etiket}]")

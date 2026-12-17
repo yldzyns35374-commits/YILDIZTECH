@@ -13,6 +13,7 @@ BÖRÜ, telefonunda çalışan, öğrenen bir Türkçe yapay zekâ asistanıdır
 ## Telefonunda saklananlar
 - Sohbet mesajların ve BÖRÜ'nün cevapları (bağlam ve alışkanlık önerileri için olay günlüğünde).
 - Sohbet geçmişi: ⋮ → 💬 Sohbetler listesindeki sohbetler. Bir sohbete belge (PDF, Word, metin) eklediysen belgenin yazısı da o sohbetle birlikte saklanır; sohbeti silince belge de silinir. Fotoğraf/video sorularında yalnızca yazdığın soru ve cevap tutulur, görselin kendisi tutulmaz.
+- Hatırlatıcılar ve cevap tarzı: kurduğun hatırlatıcılar (zaman ve kısa metin) ve ⚙️ ayarlarına yazdığın cevap tarzı isteği. Hatırlatıcılar internet gerekmeden telefonda kurulur ve bildirimi telefon gösterir.
 - Kişisel hafıza: kendinden bahsettiğinde (ör. işin, şehrin, ilgi alanların) ya da "hatırla: …" dediğinde BÖRÜ'nün senin hakkında hatırladığı kısa bilgiler. Her cihazın hafızası ayrıdır. Şifre, PIN, kart/kimlik/IBAN ve telefon numarası saklanmaz; sağlık, din, siyaset gibi hassas konular kendiliğinden kaydedilmez. ⋮ → ⚙️ Yapay zekâ ayarları → 🧠 Kişisel hafıza bölümünden hepsini görebilir, düzeltebilir, silebilir ya da özelliği kapatabilirsin.
 - Hafıza: senin öğrettiğin bilgiler, kaydettiğin bulut cevapları, araştırmayla öğrenilen bilgiler ve kaynak adresleri.
 - Geri bildirimlerin (👍/👎, düzeltmeler), karar istatistikleri, görev geçmişi, hata kayıtları ve güvenlik denetim kaydı.
@@ -26,7 +27,7 @@ Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. A
 
 ## Telefonunun dışına giden veriler
 
-**Groq (yalnızca kendi anahtarını girersen).** Sohbet sorularına cevap üretmek için o sohbetteki son mesajların (en çok 24), hafızandan en çok 20 kayıt ve BÖRÜ'nün kişilik talimatı Groq'a (api.groq.com) gönderilir. Kişisel hafıza açıksa senin hakkında hatırlanan kısa bilgiler de bu talimata eklenir; ayrıca kendinden bahsettiğin mesajlar, kalıcı bilgi çıkarmak için Groq'a ayrıca gönderilir (ayarlardan "yalnızca hatırla: deyince" ya da "kapalı" seçilebilir). Anahtar girmezsen hiçbir mesaj Groq'a gitmez. Groq'un veri işleme koşulları için Groq'un kendi gizlilik politikasına bak.
+**Groq (yalnızca kendi anahtarını girersen).** Sohbet sorularına cevap üretmek için o sohbetteki son mesajların (en çok 24), hafızandan en çok 20 kayıt ve BÖRÜ'nün kişilik talimatı Groq'a (api.groq.com) gönderilir. Kişisel hafıza açıksa senin hakkında hatırlanan kısa bilgiler, yazdıysan cevap tarzı isteğin ve uzun sohbetlerde sohbetin eski kısmının kısa özeti de bu talimata eklenir. Yeni bir sohbetin ilk sorusu ve cevabı kısa bir başlık üretmek için, uzayan sohbetlerin eski mesajları özetlenmek için Groq'a ayrıca gönderilir; ayrıca kendinden bahsettiğin mesajlar, kalıcı bilgi çıkarmak için Groq'a ayrıca gönderilir (ayarlardan "yalnızca hatırla: deyince" ya da "kapalı" seçilebilir). Anahtar girmezsen hiçbir mesaj Groq'a gitmez. Groq'un veri işleme koşulları için Groq'un kendi gizlilik politikasına bak.
 
 **Fotoğraf ve video analizi (yalnızca 📎 ile eklediğinde ve Groq anahtarın varsa).** Seçtiğin fotoğraf telefonunda küçültülür ve tek bir görsel olarak, videodan ise yalnızca üç durağan kare (başı, ortası, sonu; ses yok) yazdığın soruyla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez. BÖRÜ görselleri hafızaya ya da diske kaydetmez; yalnızca o cevap için kullanır. Görsellerdeki yüzlerden kişi tanıma yapılmaz.
 

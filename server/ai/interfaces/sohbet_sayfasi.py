@@ -302,6 +302,8 @@ SOHBET_HTML = """
     #sesli-mod button { border: none; border-radius: 999px; padding: .75rem 1.3rem; font-size: 1rem; cursor: pointer; }
     #sesli-bitir { background: #d6334a; color: white; }
     #sesli-atla { background: rgba(73,150,255,.25); color: #cfe0ff; }
+    #talimat { background: #050b1c; color: var(--yazi); border: 1px solid rgba(73,150,255,.4); border-radius: 10px; padding: .55rem; font: inherit; font-size: .9rem; resize: vertical; }
+    .hatirlatici-liste { display: flex; flex-direction: column; gap: .3rem; color: var(--soluk); font-size: .85rem; }
     #hafiza-liste { display: flex; flex-direction: column; gap: .3rem; color: var(--soluk); font-size: .85rem; }
     #bildir-pencere {
       position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.8);
@@ -420,6 +422,12 @@ SOHBET_HTML = """
       <div id="ayar-govde"></div>
       <h3>🔊 Sesli cevap</h3>
       <label class="model-satiri"><input type="checkbox" id="sesli-oku"><span><b>Cevapları sesli oku</b><small>Mikrofonla sorduğunda zaten sesli okunur</small></span></label>
+      <h3>✍️ Cevap tarzı</h3>
+      <p class="ayar-not">BÖRÜ nasıl cevap versin? Örn: "Kısa ve maddeler halinde yaz", "Bana öğretmen gibi adım adım anlat", "Kod örneklerini Python ile ver".</p>
+      <textarea id="talimat" maxlength="1000" rows="3" placeholder="Cevap tarzı isteğin (boş bırakılabilir)"></textarea>
+      <div class="hafiza-ekle"><span class="ayar-not" id="talimat-durum" style="flex:1"></span><button id="talimat-kaydet" type="button">Kaydet</button></div>
+      <h3>⏰ Hatırlatıcılar</h3>
+      <div id="hatirlatici-liste" class="hatirlatici-liste"></div>
       <h3>🧠 Kişisel hafıza</h3>
       <div id="hafiza-govde"></div>
       <h3>🎨 Resim çizme</h3>
@@ -904,6 +912,7 @@ SOHBET_HTML = """
         balonuDoldur(balon, (son && son.reply) || akan || 'Cevap alınamadı.', text);
         if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
         if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
+        hatirlaticiOlaylari(son);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
       } catch (e) {
@@ -1345,6 +1354,8 @@ SOHBET_HTML = """
         sec.addEventListener('change', () => ayarKaydet({ web_arama: sec.value }));
         govde.appendChild(sec);
         hafizaBolumu(a);
+        talimatBolumu();
+        hatirlaticiBolumu();
         if (!a.yonetici) {
           const n = document.createElement('p'); n.className = 'ayar-not';
           n.textContent = 'Model, web araması ve hafıza ayarını yalnızca BÖRÜ’nün sahibi değiştirebilir.';
@@ -1690,6 +1701,97 @@ SOHBET_HTML = """
     });
     $('sesli-bitir').addEventListener('click', sesliBitir);
     $('sesli-sohbet').addEventListener('click', sesliBaslat);
+
+    // Hatırlatıcılar: telefonda AlarmManager bildirimi, tarayıcıda sayfa açıkken bildirim
+    const tarayiciAlarmlari = {};
+    function tarayiciBildirimi(h) {
+      const kalan = h.zaman_ms - Date.now();
+      if (kalan <= 0 || kalan > 2147483000) return;
+      clearTimeout(tarayiciAlarmlari[h.id]);
+      tarayiciAlarmlari[h.id] = setTimeout(() => {
+        delete tarayiciAlarmlari[h.id];
+        const yazi = h.metin || 'Hatırlatma zamanı geldi.';
+        if (window.Notification && Notification.permission === 'granted') new Notification('⏰ BÖRÜ hatırlatıyor', { body: yazi });
+        addBubble('⏰ Hatırlatma: ' + yazi, 'ai');
+      }, kalan);
+    }
+    function hatirlaticiKur(h) {
+      if (window.BoruAndroid && window.BoruAndroid.hatirlat) { window.BoruAndroid.hatirlat(h.id, h.zaman_ms, h.metin || ''); return; }
+      if (window.Notification && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+      tarayiciBildirimi(h);
+    }
+    function hatirlaticiIptal(id) {
+      if (window.BoruAndroid && window.BoruAndroid.hatirlaticiIptal) window.BoruAndroid.hatirlaticiIptal(id);
+      clearTimeout(tarayiciAlarmlari[id]); delete tarayiciAlarmlari[id];
+    }
+    function hatirlaticiOlaylari(son) {
+      if (!son) return;
+      if (son.hatirlatici) hatirlaticiKur(son.hatirlatici);
+      if (son.hatirlatici_iptal) hatirlaticiIptal(son.hatirlatici_iptal);
+    }
+    async function hatirlaticilariGetir() {
+      const res = await fetch('/v1/hatirlaticilar', { headers: basliklar() });
+      if (!res.ok) return null;
+      return (await res.json()).hatirlaticilar || [];
+    }
+    async function hatirlaticilariEsitle() {
+      try {
+        const liste = await hatirlaticilariGetir();
+        if (!liste) return;
+        if (window.BoruAndroid && window.BoruAndroid.hatirlaticilariEsitle) window.BoruAndroid.hatirlaticilariEsitle(JSON.stringify(liste));
+        else liste.forEach(tarayiciBildirimi);
+      } catch (e) { /* çevrimdışı: telefon kendi kayıtlı alarmlarını tutar */ }
+    }
+    if (!(TOKEN_MODU && !token())) hatirlaticilariEsitle();
+
+    // Ayarlar: cevap tarzı (özel talimat) ve bekleyen hatırlatıcılar
+    async function talimatBolumu() {
+      const alan = $('talimat'), durum = $('talimat-durum');
+      durum.textContent = '';
+      try {
+        const res = await fetch('/v1/talimat', { headers: basliklar() });
+        const d = await res.json();
+        alan.value = d.metin || '';
+      } catch (e) { durum.textContent = 'Yüklenemedi: ' + e.message; }
+    }
+    $('talimat-kaydet').addEventListener('click', async () => {
+      const durum = $('talimat-durum');
+      durum.textContent = 'Kaydediliyor…';
+      try {
+        const res = await fetch('/v1/talimat', { method: 'PUT', headers: basliklar(), body: JSON.stringify({ metin: $('talimat').value }) });
+        const d = await res.json().catch(() => ({}));
+        durum.textContent = res.ok ? (d.metin ? 'Kaydedildi ✓ Sonraki cevaplardan itibaren geçerli.' : 'Temizlendi ✓') : (d.hata || 'Kaydedilemedi');
+      } catch (e) { durum.textContent = 'Bağlantı hatası: ' + e.message; }
+    });
+    function zamanYaz(ms) {
+      const d = new Date(ms), bugun = new Date();
+      const yarin = new Date(); yarin.setDate(bugun.getDate() + 1);
+      const saat = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+      if (d.toDateString() === bugun.toDateString()) return 'Bugün ' + saat;
+      if (d.toDateString() === yarin.toDateString()) return 'Yarın ' + saat;
+      return d.toLocaleDateString('tr-TR', { weekday: 'short', day: '2-digit', month: 'short' }) + ' ' + saat;
+    }
+    async function hatirlaticiBolumu() {
+      const kutu = $('hatirlatici-liste');
+      kutu.textContent = 'Yükleniyor…';
+      try {
+        const liste = await hatirlaticilariGetir();
+        kutu.textContent = '';
+        if (!liste || !liste.length) { kutu.textContent = 'Bekleyen hatırlatıcı yok. Örnek: "yarın 9’da toplantıyı hatırlat"'; return; }
+        for (const h of liste) {
+          const satir = document.createElement('div'); satir.className = 'hafiza-satiri';
+          const yazi = document.createElement('span'); yazi.textContent = h.metin || 'Hatırlatma';
+          const z = document.createElement('small'); z.textContent = '⏰ ' + zamanYaz(h.zaman_ms); yazi.appendChild(z);
+          const sil = document.createElement('button'); sil.type = 'button'; sil.textContent = '✕'; sil.title = 'Sil';
+          sil.addEventListener('click', async () => {
+            const r = await fetch('/v1/hatirlaticilar/' + h.id, { method: 'DELETE', headers: basliklar() }).catch(() => null);
+            if (r && (r.ok || r.status === 404)) { hatirlaticiIptal(h.id); hatirlaticiBolumu(); }
+          });
+          satir.append(yazi, sil);
+          kutu.appendChild(satir);
+        }
+      } catch (e) { kutu.textContent = 'Yüklenemedi: ' + e.message; }
+    }
 
     $('duzenleme-iptal').addEventListener('click', () => { duzenlemeyiBirak(); input.value = ''; dugmeyiGuncelle(); });
 

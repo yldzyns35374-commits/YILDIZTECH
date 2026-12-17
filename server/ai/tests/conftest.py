@@ -21,6 +21,7 @@ os.environ["BORU_DATA_DIR"] = str(_TMP_DATA)
 os.environ["BORU_OGRENME"] = "kapali"
 # Kişisel hafızanın otomatik çıkarması da (dil modeline istek) testlerde kapalı
 os.environ["BORU_KISISEL_CIKARMA"] = "kapali"
+os.environ["BORU_ARKA_PLAN"] = "kapali"  # otomatik başlık ve sohbet özeti
 
 
 def _snapshot() -> dict[str, str]:

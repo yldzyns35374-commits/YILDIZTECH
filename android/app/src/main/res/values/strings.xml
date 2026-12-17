@@ -14,6 +14,9 @@
     <string name="no_picker">Bu cihazda dosya seçici bulunamadı.</string>
     <string name="kopyalandi">Kopyalandı</string>
     <string name="menu_resim_key">Resim anahtarı (Pollinations)</string>
+    <string name="hatirlatici_kanal">Hatırlatıcılar</string>
+    <string name="hatirlatici_baslik">⏰ BÖRÜ hatırlatıyor</string>
+    <string name="hatirlatici_bos">Hatırlatma zamanı geldi.</string>
     <string name="paylas_baslik">Sohbeti paylaş</string>
     <string name="paylas_yok">Paylaşacak uygulama bulunamadı.</string>
     <string name="key_kesik">Anahtar eksik kopyalanmış (sonunda … var). Sitede yeni anahtar oluşturup tamamını kopyala.</string>

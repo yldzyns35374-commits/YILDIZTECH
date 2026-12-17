@@ -390,6 +390,24 @@ public class MainActivity extends Activity {
             return sonuc.toString();
         }
 
+        /** Sohbette kurulan hatırlatıcı: alarm kurulur, gerekirse bildirim izni istenir. */
+        @JavascriptInterface
+        public void hatirlat(int id, double zamanMs, String metin) {
+            Hatirlatici.kur(MainActivity.this, id, (long) zamanMs, metin == null ? "" : metin);
+            runOnUiThread(MainActivity.this::bildirimIzniIste);
+        }
+
+        @JavascriptInterface
+        public void hatirlaticiIptal(int id) {
+            Hatirlatici.iptal(MainActivity.this, id);
+        }
+
+        /** Açılışta sunucudaki bekleyen hatırlatıcılarla eşitler (JSON dizi). */
+        @JavascriptInterface
+        public void hatirlaticilariEsitle(String json) {
+            Hatirlatici.esitle(MainActivity.this, json);
+        }
+
         /** Sohbeti (Markdown metin) telefonun paylaş menüsüyle gönderir. */
         @JavascriptInterface
         public void paylas(String baslik, String metin) {
@@ -613,6 +631,14 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    private void bildirimIzniIste() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_BILDIRIM);
+        }
     }
 
     // ------------------------------------------------------------ sunucu modu

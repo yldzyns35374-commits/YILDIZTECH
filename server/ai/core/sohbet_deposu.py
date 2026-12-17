@@ -58,6 +58,14 @@ class SohbetDeposu:
                 );
                 CREATE INDEX IF NOT EXISTS belge_sohbet ON belge(sohbet_id, id);
                 """)
+            sutunlar = {r["name"] for r in c.execute("PRAGMA table_info(sohbet)")}
+            for ad, tanim in (
+                ("ozet", "TEXT NOT NULL DEFAULT ''"),
+                ("ozet_son", "INTEGER NOT NULL DEFAULT 0"),
+                ("baslik_elle", "INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if ad not in sutunlar:
+                    c.execute(f"ALTER TABLE sohbet ADD COLUMN {ad} {tanim}")
 
     def _baglan(self):
         c = sqlite3.connect(self.yol)
@@ -105,13 +113,60 @@ class SohbetDeposu:
             if row is None:
                 return None
             c.execute("DELETE FROM mesaj WHERE sohbet_id = ? AND id >= ?", (sohbet_id, mesaj_id))
+            # Özet silinen mesajları kapsıyorsa geçersiz kalır
+            c.execute(
+                "UPDATE sohbet SET ozet = '', ozet_son = 0 WHERE id = ? AND ozet_son >= ?",
+                (sohbet_id, mesaj_id),
+            )
             return row["metin"]
 
     def yeniden_adlandir(self, sohbet_id: int, baslik: str) -> str:
         baslik = baslik_uret(baslik)
         with closing(self._baglan()) as c, c:
-            c.execute("UPDATE sohbet SET baslik = ? WHERE id = ?", (baslik, sohbet_id))
+            c.execute(
+                "UPDATE sohbet SET baslik = ?, baslik_elle = 1 WHERE id = ?", (baslik, sohbet_id)
+            )
         return baslik
+
+    def otomatik_baslik(self, sohbet_id: int, baslik: str) -> bool:
+        """Kullanıcı adını değiştirmediyse başlığı günceller."""
+        with closing(self._baglan()) as c, c:
+            cur = c.execute(
+                "UPDATE sohbet SET baslik = ? WHERE id = ? AND baslik_elle = 0",
+                (baslik_uret(baslik), sohbet_id),
+            )
+            return cur.rowcount > 0
+
+    # --- Uzun sohbet özeti ---
+    def ozet(self, sohbet_id: int) -> tuple[str, int]:
+        with closing(self._baglan()) as c:
+            row = c.execute(
+                "SELECT ozet, ozet_son FROM sohbet WHERE id = ?", (sohbet_id,)
+            ).fetchone()
+        return (row["ozet"], row["ozet_son"]) if row else ("", 0)
+
+    def ozet_yaz(self, sohbet_id: int, ozet: str, son_id: int) -> None:
+        with closing(self._baglan()) as c, c:
+            c.execute(
+                "UPDATE sohbet SET ozet = ?, ozet_son = ? WHERE id = ?", (ozet, son_id, sohbet_id)
+            )
+
+    def ozetlenecekler(self, sohbet_id: int, pencere: int = 24) -> list[dict]:
+        """Son `pencere` mesajdan önceki ve henüz özete girmemiş mesajlar (eskiden yeniye)."""
+        with closing(self._baglan()) as c:
+            row = c.execute(
+                "SELECT id FROM mesaj WHERE sohbet_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?",
+                (sohbet_id, max(1, pencere) - 1),
+            ).fetchone()
+            if row is None:
+                return []
+            _, son = self.ozet(sohbet_id)
+            rows = c.execute(
+                "SELECT id, rol, metin FROM mesaj WHERE sohbet_id = ? AND id > ? AND id < ? "
+                "ORDER BY id",
+                (sohbet_id, son, row["id"]),
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def ara(self, cihaz_id: int | None, aranan: str, son: int = 50) -> list[dict]:
         """Başlıkta ya da mesajlarda geçen sohbetler (Türkçe büyük/küçük harf duyarsız)."""

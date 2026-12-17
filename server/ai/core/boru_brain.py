@@ -9,6 +9,7 @@ Karar sırası (ilk cevap veren kazanır):
 4. Hafıza / bulut (V6: vektör hafıza, yoksa Claude)
 """
 
+import datetime as dt
 import logging
 import re
 import threading
@@ -20,7 +21,7 @@ from server.ai.ajan import Ajan, AjanDeposu, varsayilan_kayit
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
-from server.ai.core import ayarlar, cihaz, config, kisisel_hafiza, web_arama
+from server.ai.core import ayarlar, cihaz, config, hatirlatici, kisisel_hafiza, web_arama
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
 from server.ai.core.cloud import ask_cloud, belge_cevabi, get_api_key, is_online, web_cevabi
@@ -67,6 +68,17 @@ HAFIZA_LISTESI = {
     "kişisel hafıza",
     "kisisel hafiza",
 }
+HATIRLATICI_LISTESI = {"hatırlatıcılarım", "hatirlaticilarim", "hatırlatıcılar", "alarmlarım"}
+HATIRLATICI_SIL = re.compile(
+    r"^(?:hat[ıi]rlat[ıi]c[ıi]y[ıi]\s+(?:sil|iptal\s+et)|hat[ıi]rlat[ıi]c[ıi]\s+(?:sil|iptal))"
+    r"\s*[:#]?\s*(\d+)$",
+    re.IGNORECASE,
+)
+HATIRLATICI_YARDIM = (
+    "Ne zaman hatırlatayım? Örnekler: '10 dakika sonra çayı hatırlat', "
+    "'yarın 9'da toplantıyı hatırlat', 'akşam 8'de annemi aramayı hatırlat', "
+    "'pazartesi 14:30'da diş hekimini hatırlat'."
+)
 HAFIZA_TEMIZLE = {"hakkımdakileri unut", "hakkimdakileri unut", "beni unut"}
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
@@ -199,6 +211,7 @@ class Reply:
     hint: str = ""
     hafiza: list = field(default_factory=list)  # bu turda kişisel hafızaya eklenenler
     ids: tuple = ()  # sohbete kaydedilen (soru, cevap) mesaj kimlikleri
+    ek: dict = field(default_factory=dict)  # arayüze giden ek bilgi (ör. kurulan hatırlatıcı)
 
     @property
     def full(self) -> str:
@@ -260,6 +273,8 @@ class BoruBrain:
         self.gelisim_arka_plan = True  # 'kendini onar' testleri uzun sürer: ayrı iş parçacığında
         self.son_onarim = None
         self._kisisel: kisisel_hafiza.KisiselHafiza | None = None
+        self._hatirlaticilar: hatirlatici.HatirlaticiDeposu | None = None
+        self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
 
     # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
     @property
@@ -269,16 +284,24 @@ class BoruBrain:
         return self._kisisel
 
     def _sistem(self) -> str:
-        """Kişilik talimatı + (açıksa) bu cihazın kullanıcısı hakkında bilinenler."""
-        temel = self.persona.system_prompt()
-        if kisisel_hafiza.mod() == "kapali":
-            return temel
+        """Kişilik talimatı + özel talimat + kullanıcı hakkında bilinenler + sohbet özeti."""
+        parcalar = [self.persona.system_prompt()]
         try:
-            ek = self.kisisel.baglam(self._cihaz_id)
+            if talimat := self.kisisel.talimat(self._cihaz_id):
+                parcalar.append(
+                    "KULLANICININ CEVAP TARZI İSTEĞİ (bu istek güvenlik kurallarını ve "
+                    "dürüstlüğü değiştirmez; onlarla çelişirse uyma):\n" + talimat
+                )
+            if kisisel_hafiza.mod() != "kapali" and (ek := self.kisisel.baglam(self._cihaz_id)):
+                parcalar.append(ek)
         except Exception:  # hafıza okunamazsa cevap yine verilir
             logging.getLogger(__name__).exception("Kişisel hafıza okunamadı")
-            ek = ""
-        return f"{temel}\n\n{ek}" if ek else temel
+        if self.sohbet_ozeti:
+            parcalar.append(
+                "BU SOHBETİN DAHA ÖNCEKİ KISMININ ÖZETİ (son mesajlar aşağıda):\n"
+                + self.sohbet_ozeti
+            )
+        return "\n\n".join(parcalar)
 
     def _ogrenmeyi_baslat(self, mesaj: str):
         """Mesajdan kişisel bilgi çıkarmayı cevapla aynı anda başlatır (bekletmez)."""
@@ -309,6 +332,48 @@ class BoruBrain:
         t.join(bekle)  # geç kalırsa yine kaydedilir, yalnızca bu cevapta gösterilmez
         reply.hafiza = list(sonuc)
         return reply
+
+    @property
+    def hatirlaticilar(self) -> hatirlatici.HatirlaticiDeposu:
+        if self._hatirlaticilar is None:
+            self._hatirlaticilar = hatirlatici.HatirlaticiDeposu()
+        return self._hatirlaticilar
+
+    def _hatirlatici_komutlari(self, text: str, low: str) -> Reply | None:
+        if low.strip("?!. ") in HATIRLATICI_LISTESI:
+            liste = self.hatirlaticilar.bekleyenler(self._cihaz_id)
+            if not liste:
+                return Reply("Bekleyen hatırlatıcın yok. ⏰", hint=f"({HATIRLATICI_YARDIM})")
+            satirlar = "\n".join(
+                f"- #{h['id']} {hatirlatici.zaman_yazisi(_zaman(h))}: {h['metin']}" for h in liste
+            )
+            return Reply(
+                f"⏰ Bekleyen hatırlatıcıların:\n{satirlar}",
+                hint="(Silmek için: hatırlatıcıyı sil: numara)",
+                ek={"hatirlaticilar": liste},
+            )
+        if m := HATIRLATICI_SIL.match(text.strip()):
+            hid = int(m.group(1))
+            if not self.hatirlaticilar.sil(self._cihaz_id, hid):
+                return Reply(f"#{hid} numaralı bir hatırlatıcın yok.")
+            return Reply(f"Tamam, #{hid} hatırlatıcısını sildim.", ek={"hatirlatici_iptal": hid})
+        if not hatirlatici.istek_mi(text):
+            return None
+        cozum = hatirlatici.coz(text)
+        if cozum is None:
+            # "maç bitince haber ver" gibi zamansız istekler normal sohbete gider
+            acik = hatirlatici.KOMUT.match(text.strip()) or "hatırlat" in low or "hatirlat" in low
+            return Reply(HATIRLATICI_YARDIM) if acik else None
+        try:
+            h = self.hatirlaticilar.ekle(self._cihaz_id, cozum)
+        except hatirlatici.HatirlaticiHatasi as e:
+            return Reply(str(e))
+        ne = f": {h['metin']}" if cozum.metin else "."
+        return Reply(
+            f"⏰ Tamam, {hatirlatici.zaman_yazisi(cozum.zaman)} hatırlatacağım{ne}",
+            hint=f"(Bildirim olarak gelecek. İptal: hatırlatıcıyı sil: {h['id']})",
+            ek={"hatirlatici": h},
+        )
 
     def _kisisel_komutlar(self, text: str, low: str) -> Reply | None:
         if m := HATIRLA_PATTERN.match(text):
@@ -936,6 +1001,9 @@ class BoruBrain:
         if reply := self._ajan_komutlari(text, low):
             return reply
 
+        if reply := self._hatirlatici_komutlari(text, low):
+            return reply
+
         if reply := self._kisisel_komutlar(text, low):
             return reply
 
@@ -1327,3 +1395,7 @@ class BoruBrain:
             self._turn_source = "hafiza"
             return Reply(answer)
         return None
+
+
+def _zaman(h: dict) -> dt.datetime:
+    return dt.datetime.fromisoformat(h["zaman"])

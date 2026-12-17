@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Hatırlatıcılar, cevap tarzı, otomatik başlık, uzun sohbet özeti (Android sürüm 18)
+- **⏰ Hatırlatıcılar:** "10 dakika sonra çayı hatırlat", "yarın 9'da toplantıyı hatırlat", "akşam 8'de annemi aramayı hatırlat", "pazartesi 14:30'da …", "alarm: 07:00 kalk". Zaman Türkçe ifadeden kurallarla çözülür (internet gerekmez). Telefonda bildirim olarak gelir (AlarmManager; telefon yeniden açılınca alarmlar geri kurulur, ilk hatırlatıcıda bildirim izni istenir); tarayıcıda sayfa açıkken bildirim. `hatırlatıcılarım`, `hatırlatıcıyı sil: 3`; ⚙️ ayarlarında liste ve silme. Yeni `core/hatirlatici.py`, `Hatirlatici.java`, `GET /v1/hatirlaticilar`, `DELETE /v1/hatirlaticilar/<id>`
+- **✍️ Cevap tarzı (özel talimat):** ⚙️ ayarlarına "Kısa ve maddeler halinde yaz" gibi bir istek yazılır, tüm cevaplara uygulanır (güvenlik kurallarını değiştirmez). Cihaz başına; `GET/PUT /v1/talimat`
+- **Otomatik sohbet başlığı:** yeni sohbetin ilk cevabından sonra arka planda 2-6 kelimelik başlık (adı elle değiştirdiysen dokunulmaz)
+- **Uzun sohbet özeti:** modele son 24 mesaj gider; daha eski mesajlar arka planda kısa bir özette toplanıp cevaplara eklenir, böylece BÖRÜ uzun sohbetin başını unutmaz. Yeni `core/arka_plan.py`
+- 33 yeni test (654 → 687)
+
 ## Yayınlanmamış — BÖRÜ seni tanıyor: kişisel hafıza, düzenle, arama, sesli sohbet (Android sürüm 17)
 - **🧠 Kişisel hafıza:** Kendinden bahsettiğinde (iş, şehir, ilgi alanları, tercihler…) BÖRÜ bunu cevapla aynı anda çıkarır, cevabın altında "🧠 Hatırladım: … [Unut]" diye gösterir ve sonraki sohbetlerde kullanır. Komutlar: `hatırla: …`, `hakkımda ne biliyorsun`, `unut: kelime`, `hakkımdakileri unut`. ⚙️ ayarlarında liste (düzelt/sil/ekle/hepsini sil) ve mod: otomatik / yalnızca "hatırla:" / kapalı. Her cihazın hafızası ayrı; şifre, PIN, kart/kimlik/IBAN/telefon numarası hiç saklanmaz, hassas konular kendiliğinden kaydedilmez. Yeni `core/kisisel_hafiza.py`, `GET/POST/DELETE /v1/hafiza`, `PATCH/DELETE /v1/hafiza/<id>`
 - **✏️ Düzenle / 🔁 Yeniden üret:** her mesajın altında ✏️ (mesajı düzeltip yeniden sor; sonraki mesajlar silinir), son cevapta 🔁. `POST /v1/sohbetler/<id>/kes`; cevaplar artık `soru_id`/`cevap_id` taşır

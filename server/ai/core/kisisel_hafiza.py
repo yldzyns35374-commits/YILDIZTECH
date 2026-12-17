@@ -20,6 +20,7 @@ from server.ai.core import ayarlar, config
 
 AZAMI_BILGI = 60
 AZAMI_UZUNLUK = 200
+AZAMI_TALIMAT = 1000
 BAGLAM_SINIRI = 2500  # modele giden kişisel bilgi (karakter)
 MODLAR = ("otomatik", "elle", "kapali")
 CIKARMA_MODELI = "llama-3.3-70b-versatile"  # hızlı, Türkçesi iyi, akıl yürütme tokenı yok
@@ -84,6 +85,11 @@ class KisiselHafiza:
                     ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE INDEX IF NOT EXISTS bilgi_cihaz ON bilgi(cihaz_id, id);
+                CREATE TABLE IF NOT EXISTS talimat (
+                    cihaz_id INTEGER,
+                    metin TEXT NOT NULL,
+                    ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 """)
 
     def _baglan(self):
@@ -146,6 +152,26 @@ class KisiselHafiza:
         for b in silinen:
             self.sil(cihaz_id, b["id"])
         return [b["metin"] for b in silinen]
+
+    # --- Özel talimat: "BÖRÜ nasıl cevap versin?" (cihaz başına tek metin) ---
+    def talimat(self, cihaz_id: int | None) -> str:
+        with closing(self._baglan()) as c:
+            row = c.execute(
+                "SELECT metin FROM talimat WHERE cihaz_id IS ? ORDER BY rowid DESC LIMIT 1",
+                (cihaz_id,),
+            ).fetchone()
+        return row["metin"] if row else ""
+
+    def talimat_yaz(self, cihaz_id: int | None, metin: str) -> str:
+        metin = "\n".join(" ".join(s.split()) for s in str(metin or "").strip().splitlines())
+        metin = metin.strip()
+        if len(metin) > AZAMI_TALIMAT:
+            raise HafizaHatasi(f"Talimat çok uzun (en fazla {AZAMI_TALIMAT} karakter).")
+        with closing(self._baglan()) as c, c:
+            c.execute("DELETE FROM talimat WHERE cihaz_id IS ?", (cihaz_id,))
+            if metin:
+                c.execute("INSERT INTO talimat (cihaz_id, metin) VALUES (?, ?)", (cihaz_id, metin))
+        return metin
 
     def baglam(self, cihaz_id: int | None) -> str:
         """Sistem istemine eklenecek bölüm (bilgi yoksa boş)."""
