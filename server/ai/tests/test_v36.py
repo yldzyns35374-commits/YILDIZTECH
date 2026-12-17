@@ -95,5 +95,7 @@ def test_geri_al_ve_onizleme():
 
 def test_surum():
     g = (KOK / "android/video/build.gradle.kts").read_text(encoding="utf-8")
-    assert 'videoSurum = "0.2.0"' in g and "videoDerleme = 2" in g
+    m = re.search(r'videoSurum = "(\d+)\.(\d+)\.(\d+)"', g)
+    assert m and (int(m.group(1)), int(m.group(2))) >= (0, 2)
+    assert int(re.search(r"videoDerleme = (\d+)", g).group(1)) >= 2
     assert "INTERNET" not in (V / "AndroidManifest.xml").read_text(encoding="utf-8")

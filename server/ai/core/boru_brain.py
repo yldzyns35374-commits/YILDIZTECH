@@ -379,8 +379,12 @@ class BoruBrain:
             metin += " Şu ayarları hazırladım:\n" + "\n".join(f"- {x}" for x in satirlar)
         return Reply(
             metin,
-            hint="(Videonu seç, ayarları önizlemede kontrol et ve ⬆️ Dışa aktar'a bas. "
-            "Video telefonundan çıkmaz.)",
+            hint=(
+                "(Fotoğraflarını seç; istersen 🎵 Müzik ekle, sonra ⬆️ Dışa aktar'a bas. "
+                if ayar.get("slayt")
+                else "(Videonu seç, ayarları önizlemede kontrol et ve ⬆️ Dışa aktar'a bas. "
+            )
+            + "Video telefonundan çıkmaz.)",
             ek={"video_duzen": ayar},
         )
 

@@ -5,8 +5,8 @@ plugins {
 }
 
 // BÖRÜ Video: BÖRÜ'den ayrı kurulan, telefonda (internetsiz) video düzenleyen uygulama.
-val videoSurum = "0.2.0"
-val videoDerleme = 2
+val videoSurum = "0.3.0"
+val videoDerleme = 3
 
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")

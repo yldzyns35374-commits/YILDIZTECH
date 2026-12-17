@@ -9,7 +9,8 @@
 | Tür / Ücret | Uygulama · Ücretsiz · Reklam yok · Uygulama içi satın alma yok |
 | Kategori | Verimlilik (alternatif: Eğitim) |
 | Etiketler | Asistan, Eğitim, Yapay zekâ |
-| Geliştirici adı | YILDIZTECH |
+| Geliştirici adı | Yunex Teknoloji |
+| Slogan | Geleceği geliştiriyoruz |
 | İletişim e-postası | (senin yazacağın adres; dosyaya koymadım) |
 | Gizlilik politikası | https://github.com/yldzyns35374-commits/YILDIZTECH/blob/main/docs/GIZLILIK.md (dal main'e birleşince) |
 

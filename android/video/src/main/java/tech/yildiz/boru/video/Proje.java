@@ -2,6 +2,10 @@ package tech.yildiz.boru.video;
 
 import android.net.Uri;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +18,9 @@ final class Proje {
     String muzikAdi;
     boolean orijinalSes = true;
     String gecis = "yok";       // klipler arası: yok / kararma / yakinlasma
+    float muzikSes = 0.8f;      // müzik seviyesi: 0 – 1
+    String kimlik;              // taslak dosyasının adı (ilk kayıtta verilir)
+    String ad;                  // kullanıcının verdiği ad (boşsa tarih gösterilir)
 
     /** Geri al için tam kopya. */
     Proje kopya() {
@@ -25,6 +32,9 @@ final class Proje {
         p.muzikAdi = muzikAdi;
         p.orijinalSes = orijinalSes;
         p.gecis = gecis;
+        p.muzikSes = muzikSes;
+        p.kimlik = kimlik;
+        p.ad = ad;
         return p;
     }
 
@@ -37,6 +47,38 @@ final class Proje {
         muzikAdi = p.muzikAdi;
         orijinalSes = p.orijinalSes;
         gecis = p.gecis;
+        muzikSes = p.muzikSes;
+        kimlik = p.kimlik;
+        ad = p.ad;
+    }
+
+    /** Yeni boş proje (taslak kimliği sıfırlanır). */
+    void temizle() {
+        yukle(new Proje());
+    }
+
+    JSONObject json() throws JSONException {
+        JSONArray k = new JSONArray();
+        for (Klip x : klipler) k.put(x.json());
+        JSONObject j = new JSONObject().put("surum", 1).put("klipler", k).put("oran", oran)
+                .put("kalite", kalite).put("orijinalSes", orijinalSes).put("gecis", gecis)
+                .put("muzikSes", muzikSes).put("sureMs", toplamSureMs());
+        if (ad != null) j.put("ad", ad);
+        if (muzik != null) j.put("muzik", muzik.toString()).put("muzikAdi", muzikAdi);
+        return j;
+    }
+
+    /** Klipler hariç proje ayarlarını okur (klipler ayrıca, dosyaları yeniden açılarak eklenir). */
+    void ayarlariOku(JSONObject j) {
+        oran = j.optString("oran", "orijinal");
+        kalite = j.optInt("kalite", 0);
+        orijinalSes = j.optBoolean("orijinalSes", true);
+        gecis = j.optString("gecis", "yok");
+        muzikSes = (float) Math.max(0, Math.min(1, j.optDouble("muzikSes", 0.8)));
+        ad = j.has("ad") ? j.optString("ad") : null;
+        String m = j.optString("muzik", "");
+        muzik = m.isEmpty() ? null : Uri.parse(m);
+        muzikAdi = j.optString("muzikAdi", "müzik");
     }
 
     /** i. klibin çıktıdaki başlangıcı (ms). */

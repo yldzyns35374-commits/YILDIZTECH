@@ -13,6 +13,9 @@ import androidx.media3.common.C;
 import androidx.media3.common.Effect;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.SpeedParameters;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.audio.DefaultGainProvider;
+import androidx.media3.common.audio.GainProcessor;
 import androidx.media3.common.audio.SpeedProvider;
 import androidx.media3.effect.Brightness;
 import androidx.media3.effect.Contrast;
@@ -59,6 +62,7 @@ final class Disari {
         if (p.muzik != null) {
             EditedMediaItem muzik = new EditedMediaItem.Builder(MediaItem.fromUri(p.muzik))
                     .setRemoveVideo(true)
+                    .setEffects(new Effects(sesAyari(p.muzikSes), Collections.emptyList()))
                     .build();
             diziler.add(new EditedMediaItemSequence.Builder(
                     Collections.singleton(C.TRACK_TYPE_AUDIO))
@@ -71,13 +75,16 @@ final class Disari {
 
     private static EditedMediaItem oge(Klip k, int en, int boy, boolean orijinalSes,
                                        String gecis, boolean giris, boolean cikis) {
-        MediaItem mi = new MediaItem.Builder()
-                .setUri(k.uri)
-                .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(k.basMs)
-                        .setEndPositionMs(k.sonMs)
-                        .build())
-                .build();
+        MediaItem.Builder mb = new MediaItem.Builder().setUri(k.uri);
+        if (k.resim) {
+            mb.setImageDurationMs(k.sonMs - k.basMs);
+        } else {
+            mb.setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(k.basMs)
+                    .setEndPositionMs(k.sonMs)
+                    .build());
+        }
+        MediaItem mi = mb.build();
         List<Effect> video = new ArrayList<>();
         if (k.dondur != 0) {
             // Media3'te pozitif açı saat yönünün tersidir
@@ -91,11 +98,13 @@ final class Disari {
         video.addAll(Efektler.efekt(k.efekt, kaynakUs));
         video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
         video.addAll(Efektler.gecis(gecis, giris, cikis, kaynakUs));
-        if (k.yazi != null && !k.yazi.trim().isEmpty()) video.add(yazi(k, boy));
+        if (k.yaziVar()) video.add(katmanlar(k, boy));
+        float ses = orijinalSes ? k.sesSeviyesi() : 0f;
         EditedMediaItem.Builder b = new EditedMediaItem.Builder(mi)
-                .setRemoveAudio(k.sessiz || !orijinalSes)
-                .setEffects(new Effects(Collections.emptyList(), video));
-        if (k.hiz != 1f) b.setSpeed(new SpeedParameters(sabitHiz(k.hiz), true));
+                .setRemoveAudio(ses <= 0f)
+                .setEffects(new Effects(ses > 0f ? sesAyari(ses) : Collections.emptyList(), video));
+        if (k.resim) b.setFrameRate(30);
+        else if (k.hiz != 1f) b.setSpeed(new SpeedParameters(sabitHiz(k.hiz), true));
         return b.build();
     }
 
@@ -111,21 +120,54 @@ final class Disari {
         }
     }
 
-    private static Effect yazi(Klip k, int boy) {
-        SpannableString s = new SpannableString(" " + k.yazi.trim() + " ");
+    /** Ses seviyesi (1 = olduğu gibi). */
+    static List<AudioProcessor> sesAyari(float seviye) {
+        List<AudioProcessor> l = new ArrayList<>();
+        if (Math.abs(seviye - 1f) > 0.01f) l.add(new GainProcessor(new DefaultGainProvider.Builder(seviye).build()));
+        return l;
+    }
+
+    /** Yazı/çıkartmanın çıktıdaki yazı boyutu (piksel); önizlemedeki tutamak da bunu kullanır. */
+    static float katmanPiksel(Katman y, int boy) {
+        return Math.max(14, boy / (y.cikartmaMi() ? 9f : 16f) * y.boyut);
+    }
+
+    static SpannableString katmanMetni(Katman y, int boy) {
+        return katmanMetni(y, katmanPiksel(y, boy));
+    }
+
+    /** piksel: yazı boyutu (önizlemede ekrana göre küçültülmüş olarak verilir). */
+    static SpannableString katmanMetni(Katman y, float piksel) {
+        String m = y.cikartmaMi() ? y.metin.trim() : " " + y.metin.trim() + " ";
+        SpannableString s = new SpannableString(m);
         int f = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
-        s.setSpan(new ForegroundColorSpan(Color.WHITE), 0, s.length(), f);
-        s.setSpan(new BackgroundColorSpan(0x99000000), 0, s.length(), f);
-        s.setSpan(new AbsoluteSizeSpan(Math.max(18, boy / 16)), 0, s.length(), f);
+        int yaziRengi = y.renk;
+        if ("renkli".equals(y.stil)) {
+            s.setSpan(new BackgroundColorSpan(y.renk), 0, s.length(), f);
+            yaziRengi = acikMi(y.renk) ? 0xFF111111 : Color.WHITE;
+        } else if ("kutu".equals(y.stil) && !y.cikartmaMi()) {
+            s.setSpan(new BackgroundColorSpan(0x99000000), 0, s.length(), f);
+        }
+        s.setSpan(new ForegroundColorSpan(yaziRengi), 0, s.length(), f);
+        s.setSpan(new AbsoluteSizeSpan(Math.max(1, Math.round(piksel))), 0, s.length(), f);
         s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), f);
-        float y = "ust".equals(k.yaziKonum) ? 0.85f : "orta".equals(k.yaziKonum) ? 0f : -0.85f;
-        float cipa = y > 0 ? 1f : y < 0 ? -1f : 0f;
-        StaticOverlaySettings ayar = new StaticOverlaySettings.Builder()
-                .setBackgroundFrameAnchor(0f, y)
-                .setOverlayFrameAnchor(0f, cipa)
-                .build();
+        return s;
+    }
+
+    static boolean acikMi(int renk) {
+        return Color.red(renk) * 0.299 + Color.green(renk) * 0.587 + Color.blue(renk) * 0.114 > 160;
+    }
+
+    private static Effect katmanlar(Klip k, int boy) {
         List<TextureOverlay> liste = new ArrayList<>();
-        liste.add(TextOverlay.createStaticTextOverlay(s, ayar));
+        for (Katman y : k.katmanlar) {
+            if (y.metin.trim().isEmpty()) continue;
+            StaticOverlaySettings ayar = new StaticOverlaySettings.Builder()
+                    .setBackgroundFrameAnchor(Katman.sinir(y.x), Katman.sinir(y.y))
+                    .setOverlayFrameAnchor(0f, 0f)
+                    .build();
+            liste.add(TextOverlay.createStaticTextOverlay(katmanMetni(y, boy), ayar));
+        }
         return new OverlayEffect(liste);
     }
 

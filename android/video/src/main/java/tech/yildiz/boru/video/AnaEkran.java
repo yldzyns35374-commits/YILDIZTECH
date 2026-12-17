@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -19,7 +18,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
-import android.provider.OpenableColumns;
 import android.text.InputType;
 import android.util.Log;
 import android.util.TypedValue;
@@ -65,7 +63,7 @@ import java.util.concurrent.Executors;
 public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     static final String DUZENLE = "tech.yildiz.boru.video.DUZENLE";
     private static final String ETIKET = "BORU_VIDEO";
-    private static final int REQ_VIDEO = 1, REQ_MUZIK = 2;
+    private static final int REQ_VIDEO = 1, REQ_MUZIK = 2, REQ_FOTO = 3;
 
     // BÖRÜ renkleri
     static final int ARKA = 0xFF050B1C, KART = 0xFF0C1836, KART2 = 0xFF13224A, MAVI = 0xFF2F8CFF,
@@ -76,14 +74,17 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     private final ExecutorService arka = Executors.newSingleThreadExecutor();
     private final Handler ana = new Handler(Looper.getMainLooper());
     private final Runnable onizlemeYenile = this::onizlemeyiYenile;
+    private final Runnable otomatikKayit = this::kaydetSessiz;
     private int secili = -1;
     private String aracAdi;
+    private int seciliKatman = -1;
     private JSONObject bekleyenAyar;
 
     private Onizleyici onizleyici;
     private FrameLayout onizlemeKutu;
-    private LinearLayout bosDurum, serit, aracPaneli, aracIcerik, araclar;
-    private TextView altBaslik, zamanYazi, basitRozet, onizlemeYazi, aracBaslik;
+    private FrameLayout katmanKutu;
+    private LinearLayout bosDurum, projelerListesi, serit, aracPaneli, aracIcerik, araclar;
+    private TextView altBaslik, zamanYazi, basitRozet, aracBaslik;
     private ImageView oynatIkon, geriAlIkon;
     private View disaDugme;
     private SeekBar konum;
@@ -113,6 +114,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     protected void onPause() {
         super.onPause();
         onizleyici.durdur();
+        kaydetSessiz();
     }
 
     @Override
@@ -127,12 +129,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     public void onBackPressed() {
         if (aracAdi != null) { aracGoster(null); return; }
         if (proje.klipler.isEmpty()) { super.onBackPressed(); return; }
-        new AlertDialog.Builder(this)
-                .setTitle("Çıkmak istediğine emin misin?")
-                .setMessage("Dışa aktarmadığın düzenlemeler kaybolacak.")
-                .setPositiveButton("Çık", (d, w) -> finish())
-                .setNegativeButton("Düzenlemeye dön", null)
-                .show();
+        // Proje kendiliğinden kaydedilir; geri tuşu projeler ekranına döner
+        kaydetSessiz();
+        yeniProje();
+        Toast.makeText(this, "Proje kaydedildi", Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -145,6 +145,199 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         basitRozet.setVisibility(View.VISIBLE);
         Toast.makeText(this, neden + ". Basit önizlemeye geçtim; dışa aktarılan video yine tüm efektleri içerir.", Toast.LENGTH_LONG).show();
         yenile();
+    }
+
+    // ------------------------------------------------------------ projeler (taslaklar)
+
+    /** Değişiklikten bir saniye sonra arka planda kaydet. */
+    private void kaydetSessiz() {
+        ana.removeCallbacks(otomatikKayit);
+        if (proje.klipler.isEmpty()) return;
+        try {
+            Taslaklar.kaydet(this, proje);
+        } catch (Exception e) {
+            Log.w(ETIKET, "proje kaydedilemedi", e);
+        }
+    }
+
+    private void yeniProje() {
+        onizleyici.durdur();
+        proje.temizle();
+        gecmis.clear();
+        seciliKatman = -1;
+        aracAdi = null;
+        sec(-1);
+    }
+
+    private String projeAdi(Taslaklar.Ozet o) {
+        if (o.ad != null && !o.ad.isEmpty()) return o.ad;
+        return "Proje · " + new java.text.SimpleDateFormat("d MMM HH:mm", new Locale("tr")).format(new java.util.Date(o.degisti));
+    }
+
+    private void projelerPenceresi() {
+        kaydetSessiz();
+        List<Taslaklar.Ozet> l = Taslaklar.listele(this);
+        LinearLayout kutu = new LinearLayout(this);
+        kutu.setOrientation(LinearLayout.VERTICAL);
+        kutu.setPadding(dp(12), dp(8), dp(12), dp(4));
+        android.widget.ScrollView kaydir = new android.widget.ScrollView(this);
+        kaydir.addView(kutu);
+        AlertDialog pencere = new AlertDialog.Builder(this)
+                .setTitle("Projelerim")
+                .setView(kaydir)
+                .setPositiveButton("＋ Yeni proje", (d, w) -> { yeniProje(); videoSec(); })
+                .setNegativeButton("Kapat", null)
+                .create();
+        if (l.isEmpty()) {
+            TextView t = yazi("Henüz kayıtlı proje yok. Düzenlediğin videolar burada kendiliğinden saklanır.", 13, SOLUK, false);
+            t.setPadding(dp(8), dp(8), dp(8), dp(8));
+            kutu.addView(t);
+        }
+        for (Taslaklar.Ozet o : l) kutu.addView(projeSatiri(o, pencere));
+        pencere.show();
+    }
+
+    /** Projeler listesindeki bir satır: kapak, ad, süre; dokun → aç, uzun bas → yeniden adlandır / sil. */
+    private View projeSatiri(Taslaklar.Ozet o, AlertDialog pencere) {
+        LinearLayout r = satir();
+        r.setPadding(dp(8), dp(8), dp(8), dp(8));
+        r.setBackground(yuvarlak(KART2, dp(12), 0));
+        ImageView kapak = new ImageView(this);
+        kapak.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (o.kapak != null) kapak.setImageBitmap(o.kapak);
+        else kapak.setImageResource(R.drawable.ic_resim);
+        kapak.setBackground(yuvarlak(KART, dp(8), 0));
+        Onizleyici.yuvarlat(kapak, dp(8));
+        r.addView(kapak, new LinearLayout.LayoutParams(dp(56), dp(40)));
+        LinearLayout metin = new LinearLayout(this);
+        metin.setOrientation(LinearLayout.VERTICAL);
+        metin.setPadding(dp(12), 0, 0, 0);
+        TextView ad = yazi(projeAdi(o), 14, Color.WHITE, true);
+        ad.setSingleLine(true);
+        ad.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        metin.addView(ad);
+        metin.addView(yazi(o.klipSayisi + " klip · " + sure(o.sureMs), 12, SOLUK, false));
+        r.addView(metin, new LinearLayout.LayoutParams(0, -2, 1));
+        r.setOnClickListener(v -> { if (pencere != null) pencere.dismiss(); projeAc(o.kimlik); });
+        r.setOnLongClickListener(v -> { projeSecenekleri(o, pencere); return true; });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(4), 0, dp(4));
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    private void projeSecenekleri(Taslaklar.Ozet o, AlertDialog pencere) {
+        new AlertDialog.Builder(this)
+                .setTitle(projeAdi(o))
+                .setItems(new String[]{"Aç", "Yeniden adlandır", "Sil"}, (d, w) -> {
+                    if (w == 0) { if (pencere != null) pencere.dismiss(); projeAc(o.kimlik); }
+                    else if (w == 1) yenidenAdlandir(o, pencere);
+                    else new AlertDialog.Builder(this)
+                            .setTitle("Proje silinsin mi?")
+                            .setMessage("Yalnızca düzenleme kaydı silinir; galerideki videoların ve dışa aktardıkların yerinde kalır.")
+                            .setPositiveButton("Sil", (d2, w2) -> {
+                                Taslaklar.sil(this, o.kimlik);
+                                if (o.kimlik.equals(proje.kimlik)) proje.kimlik = null;
+                                if (pencere != null) pencere.dismiss();
+                                projeleriListele();
+                                Toast.makeText(this, "Proje silindi", Toast.LENGTH_SHORT).show();
+                            })
+                            .setNegativeButton("Vazgeç", null)
+                            .show();
+                })
+                .show();
+    }
+
+    private void yenidenAdlandir(Taslaklar.Ozet o, AlertDialog pencere) {
+        EditText giris = new EditText(this);
+        giris.setText(o.ad == null ? "" : o.ad);
+        giris.setSingleLine(true);
+        giris.setHint("Proje adı");
+        FrameLayout f = new FrameLayout(this);
+        f.setPadding(dp(20), dp(8), dp(20), 0);
+        f.addView(giris);
+        new AlertDialog.Builder(this)
+                .setTitle("Yeniden adlandır")
+                .setView(f)
+                .setPositiveButton("Kaydet", (d, w) -> {
+                    String ad = giris.getText().toString().trim();
+                    try {
+                        Taslaklar.yenidenAdlandir(this, o.kimlik, ad);
+                        if (o.kimlik.equals(proje.kimlik)) proje.ad = ad.isEmpty() ? null : ad;
+                    } catch (Exception e) {
+                        Log.w(ETIKET, "ad değiştirilemedi", e);
+                    }
+                    if (pencere != null) pencere.dismiss();
+                    projeleriListele();
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
+    }
+
+    /** Kayıtlı projeyi açar: dosyalar yeniden okunur, düzenlemeler üstüne uygulanır. */
+    private void projeAc(String kimlik) {
+        if (kimlik.equals(proje.kimlik) && !proje.klipler.isEmpty()) return;
+        kaydetSessiz();
+        Toast.makeText(this, "Proje açılıyor…", Toast.LENGTH_SHORT).show();
+        arka.execute(() -> {
+            Proje yeni = new Proje();
+            int kayip = 0;
+            try {
+                org.json.JSONObject j = Taslaklar.oku(this, kimlik);
+                yeni.ayarlariOku(j);
+                org.json.JSONArray k = j.optJSONArray("klipler");
+                for (int i = 0; k != null && i < k.length(); i++) {
+                    org.json.JSONObject kj = k.getJSONObject(i);
+                    try {
+                        Klip x = Medya.klipOku(this, Uri.parse(kj.getString("uri")), dp(72));
+                        x.uygula(kj);
+                        yeni.klipler.add(x);
+                    } catch (Exception e) {
+                        kayip++;
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(ETIKET, "proje açılamadı", e);
+            }
+            yeni.kimlik = kimlik;
+            final int kayipSayi = kayip;
+            ana.post(() -> {
+                if (yeni.klipler.isEmpty()) {
+                    new AlertDialog.Builder(this).setTitle("Proje açılamadı")
+                            .setMessage("Bu projedeki videolara artık erişilemiyor (silinmiş ya da taşınmış olabilir).")
+                            .setPositiveButton("Tamam", null).show();
+                    return;
+                }
+                onizleyici.durdur();
+                proje.yukle(yeni);
+                gecmis.clear();
+                seciliKatman = -1;
+                sec(0);
+                if (kayipSayi > 0) Toast.makeText(this, kayipSayi + " dosyaya artık erişilemiyor, onları atladım", Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    /** Boş ekrandaki "Son projeler" listesi. */
+    private void projeleriListele() {
+        if (projelerListesi == null) return;
+        projelerListesi.removeAllViews();
+        if (!proje.klipler.isEmpty()) return;
+        List<Taslaklar.Ozet> l = Taslaklar.listele(this);
+        if (l.isEmpty()) return;
+        LinearLayout bas = satir();
+        ImageView klasor = new ImageView(this);
+        klasor.setImageResource(R.drawable.ic_proje);
+        klasor.setImageTintList(ColorStateList.valueOf(SOLUK));
+        bas.addView(klasor, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        TextView baslik = yazi("  Son projeler", 13, Color.WHITE, true);
+        bas.addView(baslik, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView tumu = yazi(l.size() > 3 ? "Tümü (" + l.size() + ")" : "Tümü", 13, MAVI, true);
+        tumu.setPadding(dp(8), dp(4), dp(4), dp(4));
+        tumu.setOnClickListener(v -> projelerPenceresi());
+        bas.addView(tumu);
+        projelerListesi.addView(bas);
+        for (int i = 0; i < Math.min(3, l.size()); i++) projelerListesi.addView(projeSatiri(l.get(i), null));
     }
 
     // ------------------------------------------------------------ arayüz
@@ -172,11 +365,14 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         GradientDrawable logoArka = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF0A1A44, 0xFF1E6BEA});
         logoArka.setCornerRadius(dp(11));
         logo.setBackground(logoArka);
+        logo.setContentDescription("Projelerim");
+        logo.setOnClickListener(v -> projelerPenceresi());
         ust.addView(logo, new LinearLayout.LayoutParams(dp(38), dp(38)));
         LinearLayout baslik = new LinearLayout(this);
         baslik.setOrientation(LinearLayout.VERTICAL);
         baslik.setPadding(dp(12), 0, 0, 0);
         TextView ad = yazi("BÖRÜ Video", 18, Color.WHITE, true);
+        ad.setSingleLine(true);
         ad.setLetterSpacing(0.02f);
         baslik.addView(ad);
         altBaslik = yazi("", 12, SOLUK, false);
@@ -207,17 +403,26 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         b1.setPadding(0, dp(14), 0, dp(4));
         b1.setGravity(Gravity.CENTER);
         bosDurum.addView(b1);
-        TextView b2 = yazi("Birden çok video seçebilirsin; sırayla birleştirilir.", 13, SOLUK, false);
+        TextView b2 = yazi("Video ve fotoğrafları birlikte seçebilirsin; sırayla birleştirilir.", 13, SOLUK, false);
         b2.setGravity(Gravity.CENTER);
-        b2.setPadding(dp(24), 0, dp(24), 0);
+        b2.setPadding(dp(24), 0, dp(24), dp(10));
         bosDurum.addView(b2);
-        bosDurum.setOnClickListener(v -> videoSec());
+        View slayt = hapIkonlu(R.drawable.ic_resim, "Fotoğraflardan video", false);
+        slayt.setOnClickListener(v -> medyaSec(true));
+        bosDurum.addView(slayt, new LinearLayout.LayoutParams(-2, -2));
+        projelerListesi = new LinearLayout(this);
+        projelerListesi.setOrientation(LinearLayout.VERTICAL);
+        projelerListesi.setPadding(dp(16), dp(18), dp(16), 0);
+        bosDurum.addView(projelerListesi, new LinearLayout.LayoutParams(-1, -2));
+        TextView imza = yazi("Yunex Teknoloji · Geleceği geliştiriyoruz", 11, 0x889FB3D9, false);
+        imza.setGravity(Gravity.CENTER);
+        imza.setPadding(0, dp(18), 0, 0);
+        bosDurum.addView(imza, new LinearLayout.LayoutParams(-1, -2));
+        ekleDaire.setOnClickListener(v -> videoSec());
+        b1.setOnClickListener(v -> videoSec());
         onizlemeKutu.addView(bosDurum, new FrameLayout.LayoutParams(-1, -1));
-        onizlemeYazi = yazi("", 17, Color.WHITE, true);
-        onizlemeYazi.setBackground(yuvarlak(0x99000000, dp(6), 0));
-        onizlemeYazi.setPadding(dp(8), dp(2), dp(8), dp(2));
-        onizlemeYazi.setVisibility(View.GONE);
-        onizlemeKutu.addView(onizlemeYazi, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+        katmanKutu = new FrameLayout(this);
+        onizlemeKutu.addView(katmanKutu, new FrameLayout.LayoutParams(-1, -1));
         basitRozet = yazi("Basit önizleme", 11, Color.WHITE, false);
         basitRozet.setBackground(yuvarlak(0x99000000, dp(10), 0));
         basitRozet.setPadding(dp(8), dp(3), dp(8), dp(3));
@@ -229,7 +434,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         op.setMargins(dp(12), dp(2), dp(12), dp(6));
         kok.addView(onizlemeKutu, op);
         onizlemeKutu.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {
-            if (onizleyici != null && (r - l != or - ol || bt - t != ob - ot)) onizleyici.boyutla();
+            if (onizleyici != null && (r - l != or - ol || bt - t != ob - ot)) {
+                onizleyici.boyutla();
+                v.post(this::katmanlariCiz);
+            }
         });
 
         // Oynatma satırı
@@ -297,6 +505,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         arac(R.drawable.ic_efekt, "Efekt", "efekt");
         arac(R.drawable.ic_filtre, "Filtre", "filtre");
         arac(R.drawable.ic_yazi, "Yazı", "yazi");
+        arac(R.drawable.ic_cikartma, "Çıkartma", "cikartma");
         arac(R.drawable.ic_gecis, "Geçiş", "gecis");
         arac(R.drawable.ic_dondur, "Döndür", "dondur");
         arac(R.drawable.ic_oran, "Oran", "oran");
@@ -323,10 +532,28 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 bekleyenAyar = new JSONObject();
             }
             if (i.getData() != null) uriler.add(i.getData());
+            boolean slayt = bekleyenAyar.optBoolean("slayt", false);
             if (uriler.isEmpty() && proje.klipler.isEmpty()) {
-                ana.postDelayed(this::videoSec, 300);
+                ana.postDelayed(() -> medyaSec(slayt), 300);
             } else if (uriler.isEmpty()) {
-                ayarlariUygula(proje.klipler);
+                // açık bir proje var: BÖRÜ'nün ayarları ona mı, yeni projeye mi?
+                JSONObject ayar = bekleyenAyar;
+                new AlertDialog.Builder(this)
+                        .setTitle("BÖRÜ'nün ayarları")
+                        .setMessage("Açık projene mi uygulayayım, yoksa yeni bir proje mi başlatalım? (Açık proje kaydedildi.)")
+                        .setPositiveButton("Yeni proje", (d, w) -> {
+                            kaydetSessiz();
+                            yeniProje();
+                            bekleyenAyar = ayar;
+                            medyaSec(slayt);
+                        })
+                        .setNegativeButton("Açık projeye", (d, w) -> {
+                            gecmiseKaydet();
+                            bekleyenAyar = ayar;
+                            ayarlariUygula(proje.klipler);
+                            projeDegisti();
+                        })
+                        .show();
             }
         } else if (Intent.ACTION_SEND.equals(eylem)) {
             Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
@@ -352,15 +579,20 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             if (a.has("sondan_sn")) k.sonMs = sinirla(sure - (long) (a.optDouble("sondan_sn") * 1000), k.basMs + 500, sure);
             if (a.has("son_kalan_sn")) k.basMs = sinirla(sure - (long) (a.optDouble("son_kalan_sn") * 1000), 0, k.sonMs - 500);
             if (a.optBoolean("sessiz", false)) k.sessiz = true;
+            if (a.has("ses")) k.ses = (float) Math.max(0, Math.min(2, a.optDouble("ses", 100) / 100));
+            if (k.resim && a.has("foto_sn")) k.sonMs = sinirla((long) (a.optDouble("foto_sn") * 1000), 1000, Klip.FOTO_AZAMI_MS);
             if (a.has("hiz")) k.hiz = (float) Math.max(0.25, Math.min(4, a.optDouble("hiz", 1)));
             if (a.has("dondur")) k.dondur = ((a.optInt("dondur") % 360) + 360) % 360 / 90 * 90;
             if (a.has("filtre")) k.filtre = a.optString("filtre", "yok");
             if (a.has("efekt")) k.efekt = a.optString("efekt", "yok");
-            if (a.has("yazi")) {
-                k.yazi = a.optString("yazi", "");
-                k.yaziKonum = a.optString("yazi_konum", "alt");
+            if (a.has("yazi") && k == yeniler.get(0)) {
+                // yazı yalnızca ilk klibe (videonun başına) eklenir
+                Katman y = Katman.yazi(a.optString("yazi", ""), a.optString("yazi_konum", "alt"));
+                if (a.has("yazi_renk")) y.renk = Katman.renkAdi(a.optString("yazi_renk"));
+                k.katmanlar.add(y);
             }
         }
+        if (a.has("muzik_ses")) proje.muzikSes = (float) Math.max(0, Math.min(1, a.optDouble("muzik_ses", 80) / 100));
         if (a.has("oran")) proje.oran = a.optString("oran", "orijinal");
         if (a.has("kalite")) proje.kalite = a.optInt("kalite", 0);
         if (a.has("gecis")) proje.gecis = a.optString("gecis", "yok");
@@ -374,12 +606,18 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     // ------------------------------------------------------------ dosya seçme
 
     private void videoSec() {
+        medyaSec(false);
+    }
+
+    /** Video ve fotoğraf seçici; yalnizFoto: fotoğraflardan video (slayt gösterisi). */
+    private void medyaSec(boolean yalnizFoto) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("video/*")
                 .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        if (yalnizFoto) i.setType("image/*");
+        else i.setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"video/*", "image/*"});
         try {
-            startActivityForResult(i, REQ_VIDEO);
+            startActivityForResult(i, yalnizFoto ? REQ_FOTO : REQ_VIDEO);
         } catch (ActivityNotFoundException e) {
             Toast.makeText(this, "Dosya seçici bulunamadı", Toast.LENGTH_SHORT).show();
         }
@@ -400,7 +638,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     protected void onActivityResult(int istek, int sonuc, Intent veri) {
         super.onActivityResult(istek, sonuc, veri);
         if (sonuc != RESULT_OK || veri == null) {
-            if (istek == REQ_VIDEO) bekleyenAyar = null;
+            if (istek == REQ_VIDEO || istek == REQ_FOTO) bekleyenAyar = null;
             return;
         }
         List<Uri> uriler = new ArrayList<>();
@@ -416,7 +654,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 // kalıcı izin verilmeyen kaynaklar: bu oturumda yine okunur
             }
         }
-        if (istek == REQ_VIDEO) klipleriEkle(uriler);
+        if (istek == REQ_VIDEO || istek == REQ_FOTO) klipleriEkle(uriler);
         else if (istek == REQ_MUZIK && !uriler.isEmpty()) {
             gecmiseKaydet();
             proje.muzik = uriler.get(0);
@@ -426,13 +664,13 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     }
 
     private void klipleriEkle(List<Uri> uriler) {
-        Toast.makeText(this, "Videolar hazırlanıyor…", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "Hazırlanıyor…", Toast.LENGTH_SHORT).show();
         arka.execute(() -> {
             List<Klip> yeniler = new ArrayList<>();
             List<String> hatalar = new ArrayList<>();
             for (Uri u : uriler) {
                 try {
-                    yeniler.add(klipOku(u));
+                    yeniler.add(Medya.klipOku(this, u, dp(72)));
                 } catch (Exception e) {
                     Log.w(ETIKET, "klip okunamadı", e);
                     hatalar.add(dosyaAdi(u));
@@ -455,40 +693,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         });
     }
 
-    private Klip klipOku(Uri u) throws Exception {
-        MediaMetadataRetriever r = new MediaMetadataRetriever();
-        try {
-            r.setDataSource(this, u);
-            long sure = Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
-            int en = sayi(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH));
-            int boy = sayi(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT));
-            int aci = sayi(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION));
-            if (en <= 0 || boy <= 0 || sure <= 0) throw new IllegalArgumentException("video değil");
-            if (aci % 180 != 0) { int t = en; en = boy; boy = t; }
-            boolean ses = "yes".equals(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO));
-            Bitmap kare = r.getFrameAtTime(Math.min(sure, 1000) * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-            if (kare != null) {
-                int h = dp(72);
-                kare = Bitmap.createScaledBitmap(kare, Math.max(1, kare.getWidth() * h / kare.getHeight()), h, true);
-            }
-            return new Klip(u, sure, en, boy, ses, kare);
-        } finally {
-            r.release();
-        }
-    }
-
-    private static int sayi(String s) {
-        try { return s == null ? 0 : Integer.parseInt(s); } catch (NumberFormatException e) { return 0; }
-    }
-
     private String dosyaAdi(Uri u) {
-        try (Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (c != null && c.moveToFirst()) return c.getString(0);
-        } catch (Exception ignored) {
-            // ad okunamazsa son yol parçası kullanılır
-        }
-        String s = u.getLastPathSegment();
-        return s == null ? "dosya" : s;
+        return Medya.dosyaAdi(this, u);
     }
 
     // ------------------------------------------------------------ geri al ve güncelleme
@@ -505,6 +711,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             return;
         }
         proje.yukle(gecmis.pop());
+        seciliKatman = -1;
         secili = Math.min(secili, proje.klipler.size() - 1);
         if (secili < 0 && !proje.klipler.isEmpty()) secili = 0;
         projeDegisti();
@@ -515,6 +722,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         yenile();
         ana.removeCallbacks(onizlemeYenile);
         ana.postDelayed(onizlemeYenile, 250);
+        ana.removeCallbacks(otomatikKayit);
+        ana.postDelayed(otomatikKayit, 1000);
     }
 
     private void onizlemeyiYenile() {
@@ -527,7 +736,9 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
 
     /** Klibi seç ve başına git. */
     private void sec(int n) {
+        int once = secili;
         secili = proje.klipler.isEmpty() ? -1 : Math.max(0, Math.min(n, proje.klipler.size() - 1));
+        if (secili != once) seciliKatman = -1;
         onizleyici.guncelle(proje, secili);
         if (secili >= 0) onizleyici.git(proje.baslangicMs(secili));
         yenile();
@@ -561,6 +772,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 int i = (int) konumdakiKlip(poz)[0];
                 if (i >= 0 && i != secili) {
                     secili = i;
+                    seciliKatman = -1;
                     seridiCiz();
                     if (aracAdi != null) aracGoster(aracAdi);
                 }
@@ -585,8 +797,9 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             konum.setProgress(0);
         }
         seridiCiz();
-        onizlemeYazisi();
+        projeleriListele();
         aracGoster(aracAdi);
+        katmanlariCiz();
     }
 
     private void seridiCiz() {
@@ -627,7 +840,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             if (k.sessiz) isaretler.addView(kucukIkon(R.drawable.ic_sessiz));
             if (!"yok".equals(k.efekt)) isaretler.addView(kucukIkon(R.drawable.ic_efekt));
             if (!"yok".equals(k.filtre)) isaretler.addView(kucukIkon(R.drawable.ic_filtre));
-            if (!k.yazi.isEmpty()) isaretler.addView(kucukIkon(R.drawable.ic_yazi));
+            if (k.resim) isaretler.addView(kucukIkon(R.drawable.ic_resim));
+            if (k.yaziVar()) isaretler.addView(kucukIkon(R.drawable.ic_yazi));
             FrameLayout.LayoutParams ip = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
             ip.setMargins(dp(4), dp(4), 0, 0);
             kart.addView(isaretler, ip);
@@ -640,7 +854,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         ekle.setImageResource(R.drawable.ic_ekle);
         ekle.setPadding(dp(16), dp(16), dp(16), dp(16));
         ekle.setBackground(yuvarlak(0x222F8CFF, dp(10), CIZGI));
-        ekle.setContentDescription("Video ekle");
+        ekle.setContentDescription("Video ya da fotoğraf ekle");
         ekle.setOnClickListener(v -> videoSec());
         serit.addView(ekle, new LinearLayout.LayoutParams(dp(56), dp(56)));
         if (proje.muzik != null) {
@@ -657,20 +871,103 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         }
     }
 
-    /** Basit önizlemede yazı katmanı (gelişmiş modda yazı videonun içinde görünür). */
-    private void onizlemeYazisi() {
+    /**
+     * Önizlemenin üstündeki yazı/çıkartma tutamakları. Gelişmiş önizlemede yazı videonun içinde
+     * çizilir; burada yalnızca seçili katmanın çerçevesi görünür ve sürüklenebilir. Basit
+     * önizlemede katmanların kendisi de burada gösterilir.
+     */
+    private void katmanlariCiz() {
+        if (katmanKutu == null) return;
+        katmanKutu.removeAllViews();
         Klip k = seciliKlip();
-        if (k == null || k.yazi.isEmpty() || !onizleyici.basitMi()) {
-            onizlemeYazi.setVisibility(View.GONE);
-            return;
+        int[] alan = onizleyici == null ? null : onizleyici.alan();
+        if (k == null || alan == null) return;
+        boolean panelAcik = "yazi".equals(aracAdi) || "cikartma".equals(aracAdi);
+        boolean basit = onizleyici.basitMi();
+        int[] cikti = proje.ciktiBoyutu();
+        float olcek = (float) alan[3] / cikti[1];
+        for (int i = 0; i < k.katmanlar.size(); i++) {
+            Katman y = k.katmanlar.get(i);
+            if (y.metin.trim().isEmpty()) continue;
+            boolean sec = panelAcik && i == seciliKatman;
+            if (!basit && !sec && !panelAcik) continue;
+            TextView t = new TextView(this);
+            float piksel = Disari.katmanPiksel(y, cikti[1]) * olcek;
+            t.setText(Disari.katmanMetni(y, piksel));
+            t.setTextSize(TypedValue.COMPLEX_UNIT_PX, piksel);
+            t.setIncludeFontPadding(false);
+            if (!basit) t.setTextColor(Color.TRANSPARENT);   // videonun içindeki yazı görünsün
+            if (!basit) t.setText(t.getText().toString());
+            if (sec) {
+                GradientDrawable g = new GradientDrawable();
+                g.setStroke(dp(2), Color.WHITE, dp(6), dp(4));
+                g.setCornerRadius(dp(6));
+                t.setBackground(g);
+            } else if (panelAcik && !basit) {
+                GradientDrawable g = new GradientDrawable();
+                g.setStroke(dp(1), 0x88FFFFFF, dp(4), dp(4));
+                g.setCornerRadius(dp(6));
+                t.setBackground(g);
+            }
+            t.setPadding(dp(2), dp(2), dp(2), dp(2));
+            t.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+            int w = t.getMeasuredWidth(), h = t.getMeasuredHeight();
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+            lp.leftMargin = Math.round(alan[0] + (y.x + 1) / 2 * alan[2] - w / 2f);
+            lp.topMargin = Math.round(alan[1] + (1 - y.y) / 2 * alan[3] - h / 2f);
+            final int sira = i;
+            if (panelAcik) t.setOnTouchListener(new Surukle(sira, alan));
+            katmanKutu.addView(t, lp);
         }
-        onizlemeYazi.setText(k.yazi);
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) onizlemeYazi.getLayoutParams();
-        lp.gravity = Gravity.CENTER_HORIZONTAL | ("ust".equals(k.yaziKonum) ? Gravity.TOP
-                : "orta".equals(k.yaziKonum) ? Gravity.CENTER_VERTICAL : Gravity.BOTTOM);
-        lp.setMargins(dp(10), dp(16), dp(10), dp(16));
-        onizlemeYazi.setLayoutParams(lp);
-        onizlemeYazi.setVisibility(View.VISIBLE);
+    }
+
+    /** Katmanı önizlemede parmakla taşı; bırakınca yeni konum kaydedilir. */
+    private final class Surukle implements View.OnTouchListener {
+        private final int sira;
+        private final int[] alan;
+        private float dx, dy;
+        private boolean tasindi;
+
+        Surukle(int sira, int[] alan) {
+            this.sira = sira;
+            this.alan = alan;
+        }
+
+        @Override
+        public boolean onTouch(View v, android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    dx = v.getX() - e.getRawX();
+                    dy = v.getY() - e.getRawY();
+                    tasindi = false;
+                    return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    v.setX(e.getRawX() + dx);
+                    v.setY(e.getRawY() + dy);
+                    tasindi = true;
+                    return true;
+                case android.view.MotionEvent.ACTION_UP: {
+                    Klip k = seciliKlip();
+                    if (k == null || sira >= k.katmanlar.size()) return true;
+                    if (!tasindi) {
+                        seciliKatman = sira;
+                        aracGoster(aracAdi);
+                        katmanlariCiz();
+                        return true;
+                    }
+                    gecmiseKaydet();
+                    Katman y = k.katmanlar.get(sira);
+                    float mx = v.getX() + v.getWidth() / 2f, my = v.getY() + v.getHeight() / 2f;
+                    y.x = Katman.sinir((mx - alan[0]) / alan[2] * 2 - 1);
+                    y.y = Katman.sinir(1 - (my - alan[1]) / alan[3] * 2);
+                    seciliKatman = sira;
+                    projeDegisti();
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
     }
 
     // ------------------------------------------------------------ araçlar
@@ -759,6 +1056,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             ((TextView) v.getChildAt(1)).setTextColor(aktif ? Color.WHITE : SOLUK);
         }
         aracIcerik.removeAllViews();
+        if (katmanKutu != null) katmanKutu.post(this::katmanlariCiz);
         Klip k = seciliKlip();
         boolean projeAraci = "oran".equals(kimlik) || "muzik".equals(kimlik) || "gecis".equals(kimlik);
         if (kimlik == null || (k == null && !projeAraci)) {
@@ -768,20 +1066,21 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         aracPaneli.setVisibility(View.VISIBLE);
         switch (kimlik) {
             case "kirp":
-                aracBaslik.setText("Kırp");
-                kirpPaneli(k);
+                aracBaslik.setText(k.resim ? "Fotoğrafın süresi" : "Kırp");
+                if (k.resim) fotoSuresiPaneli(k);
+                else kirpPaneli(k);
                 break;
             case "hiz":
                 aracBaslik.setText("Hız");
+                if (k.resim) { not("Fotoğraflarda hız yok; ne kadar görüneceğini Kırp'tan ayarlayabilirsin."); break; }
                 secenekler(new String[]{"0.25x", "0.5x", "0.75x", "1x", "1.5x", "2x", "3x", "4x"}, hizYazi(k.hiz),
                         s -> { gecmiseKaydet(); k.hiz = Float.parseFloat(s.replace("x", "")); projeDegisti(); });
                 not("Hız değişince ses tonu korunur.");
                 break;
             case "ses":
                 aracBaslik.setText("Bu klibin sesi");
-                secenekler(new String[]{"Açık", "Kapalı"}, k.sessiz ? "Kapalı" : "Açık",
-                        s -> { gecmiseKaydet(); k.sessiz = "Kapalı".equals(s); projeDegisti(); });
-                if (!k.sesVar) not("Bu videoda ses kaydı yok.");
+                if (!k.sesVar) { not(k.resim ? "Fotoğrafların sesi yok; müzik ekleyebilirsin." : "Bu videoda ses kaydı yok."); break; }
+                sesPaneli(k);
                 break;
             case "efekt":
                 aracBaslik.setText("Efekt");
@@ -795,7 +1094,11 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 break;
             case "yazi":
                 aracBaslik.setText("Yazı");
-                yaziPaneli(k);
+                katmanPaneli(k, false);
+                break;
+            case "cikartma":
+                aracBaslik.setText("Çıkartma");
+                katmanPaneli(k, true);
                 break;
             case "gecis":
                 aracBaslik.setText("Klipler arası geçiş");
@@ -841,29 +1144,195 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         aracIcerik.addView(son);
     }
 
-    private void yaziPaneli(Klip k) {
-        LinearLayout s = satir();
-        EditText giris = new EditText(this);
-        giris.setText(k.yazi);
-        giris.setHint("Yazını buraya yaz");
-        giris.setTextColor(Color.WHITE);
-        giris.setHintTextColor(SOLUK);
-        giris.setBackgroundTintList(ColorStateList.valueOf(MAVI));
-        giris.setSingleLine(true);
-        giris.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        s.addView(giris, new LinearLayout.LayoutParams(0, -2, 1));
-        Button tamam = hapDugme("Uygula", true);
-        tamam.setOnClickListener(v -> { gecmiseKaydet(); k.yazi = giris.getText().toString().trim(); projeDegisti(); });
-        s.addView(tamam);
+    private void fotoSuresiPaneli(Klip k) {
+        TextView deger = yazi(saniyeYazi(k.sonMs), 13, Color.WHITE, true);
+        aracIcerik.addView(deger);
+        SeekBar s = kaydirici((int) (Klip.FOTO_AZAMI_MS - 1000) / 500, (int) (k.sonMs - 1000) / 500);
+        s.setOnSeekBarChangeListener(new SeekBarDinleyici(this::gecmiseKaydet, p -> {
+            k.sonMs = 1000 + p * 500L;
+            deger.setText(saniyeYazi(k.sonMs));
+        }, this::projeDegisti));
         aracIcerik.addView(s);
-        secenekler(new String[]{"Üstte", "Ortada", "Altta"},
-                "ust".equals(k.yaziKonum) ? "Üstte" : "orta".equals(k.yaziKonum) ? "Ortada" : "Altta",
-                x -> {
+        secenekler(new String[]{"2 sn", "3 sn", "5 sn", "10 sn"}, (k.sonMs / 1000) + " sn", x -> {
+            gecmiseKaydet();
+            k.sonMs = Long.parseLong(x.replace(" sn", "")) * 1000;
+            projeDegisti();
+        });
+        Button hepsi = hapDugme("Tüm fotoğraflara uygula", false);
+        hepsi.setOnClickListener(v -> {
+            gecmiseKaydet();
+            for (Klip x : proje.klipler) if (x.resim) x.sonMs = k.sonMs;
+            projeDegisti();
+            Toast.makeText(this, "Tüm fotoğraflar " + saniyeYazi(k.sonMs), Toast.LENGTH_SHORT).show();
+        });
+        aracIcerik.addView(hepsi);
+        not("İpucu: Efekt → Yakınlaş ile fotoğraf canlı görünür.");
+    }
+
+    private static String saniyeYazi(long ms) {
+        float sn = ms / 1000f;
+        return (sn == (int) sn ? String.valueOf((int) sn) : String.format(Locale.US, "%.1f", sn).replace('.', ',')) + " saniye";
+    }
+
+    private void sesPaneli(Klip k) {
+        LinearLayout s = satir();
+        TextView deger = yazi("", 13, Color.WHITE, true);
+        Runnable yaz = () -> deger.setText(k.sessiz ? "Sessiz" : "%" + Math.round(k.ses * 100));
+        yaz.run();
+        SeekBar kay = kaydirici(200, k.sessiz ? 0 : Math.round(k.ses * 100));
+        kay.setOnSeekBarChangeListener(new SeekBarDinleyici(this::gecmiseKaydet, p -> {
+            k.ses = p / 100f;
+            k.sessiz = p == 0;
+            yaz.run();
+        }, this::projeDegisti));
+        s.addView(kay, new LinearLayout.LayoutParams(0, -2, 1));
+        s.addView(deger, new LinearLayout.LayoutParams(dp(56), -2));
+        aracIcerik.addView(s);
+        secenekler(new String[]{"Sessiz", "%50", "%100", "%150", "%200"}, k.sessiz ? "Sessiz" : "%" + Math.round(k.ses * 100), x -> {
+            gecmiseKaydet();
+            k.sessiz = "Sessiz".equals(x);
+            if (!k.sessiz) k.ses = Integer.parseInt(x.substring(1)) / 100f;
+            projeDegisti();
+        });
+        not("%100 üstü sesi yükseltir; çok yükseltmek cızırtı yapabilir.");
+    }
+
+    /** Yazı ya da çıkartma katmanları: listele, ekle, düzenle, sil. */
+    private void katmanPaneli(Klip k, boolean cikartma) {
+        List<Integer> bunlar = new ArrayList<>();
+        for (int i = 0; i < k.katmanlar.size(); i++) if (k.katmanlar.get(i).cikartmaMi() == cikartma) bunlar.add(i);
+        if (seciliKatman >= 0 && (seciliKatman >= k.katmanlar.size() || k.katmanlar.get(seciliKatman).cikartmaMi() != cikartma)) {
+            seciliKatman = -1;
+        }
+        if (seciliKatman < 0 && !bunlar.isEmpty()) seciliKatman = bunlar.get(bunlar.size() - 1);
+
+        // Katman seçimi + yeni
+        HorizontalScrollView kaydir = new HorizontalScrollView(this);
+        kaydir.setHorizontalScrollBarEnabled(false);
+        LinearLayout sira = satir();
+        sira.setPadding(0, dp(6), 0, dp(6));
+        for (int n = 0; n < bunlar.size(); n++) {
+            int i = bunlar.get(n);
+            Katman y = k.katmanlar.get(i);
+            String ad = cikartma ? y.metin : kisalt(y.metin.isEmpty() ? "Yazı " + (n + 1) : y.metin, 12);
+            Button b = hapDugme(ad, i == seciliKatman);
+            b.setOnClickListener(v -> { seciliKatman = i; aracGoster(aracAdi); katmanlariCiz(); });
+            sira.addView(b);
+        }
+        if (!cikartma) {
+            Button yeni = hapDugme("＋ Yeni yazı", false);
+            yeni.setOnClickListener(v -> {
+                gecmiseKaydet();
+                Katman y = Katman.yazi("", bunlar.isEmpty() ? "alt" : "orta");
+                k.katmanlar.add(y);
+                seciliKatman = k.katmanlar.size() - 1;
+                aracGoster(aracAdi);
+            });
+            sira.addView(yeni);
+        }
+        kaydir.addView(sira);
+        aracIcerik.addView(kaydir);
+
+        if (cikartma) {
+            // Çıkartma seçimi: dokun → ekle (seçili varsa onu değiştirmek için uzun bas)
+            HorizontalScrollView ek = new HorizontalScrollView(this);
+            ek.setHorizontalScrollBarEnabled(false);
+            LinearLayout emoji = satir();
+            for (String e : Katman.CIKARTMALAR) {
+                TextView t = yazi(e, 26, Color.WHITE, false);
+                t.setPadding(dp(6), dp(2), dp(6), dp(2));
+                t.setOnClickListener(v -> {
                     gecmiseKaydet();
-                    k.yaziKonum = "Üstte".equals(x) ? "ust" : "Ortada".equals(x) ? "orta" : "alt";
-                    k.yazi = giris.getText().toString().trim();
+                    Katman y = Katman.cikartma(e);
+                    y.x = Katman.sinir((float) (Math.random() * 0.8 - 0.4));
+                    k.katmanlar.add(y);
+                    seciliKatman = k.katmanlar.size() - 1;
                     projeDegisti();
                 });
+                emoji.addView(t);
+            }
+            ek.addView(emoji);
+            aracIcerik.addView(ek);
+        }
+
+        Katman y = seciliKatman >= 0 ? k.katmanlar.get(seciliKatman) : null;
+        if (y == null) {
+            not(cikartma ? "Bir çıkartmaya dokun; videoya eklenir. Önizlemede sürükleyerek taşıyabilirsin."
+                    : "＋ Yeni yazı ile başla.");
+            return;
+        }
+        if (!cikartma) {
+            LinearLayout s = satir();
+            EditText giris = new EditText(this);
+            giris.setText(y.metin);
+            giris.setHint("Yazını buraya yaz");
+            giris.setTextColor(Color.WHITE);
+            giris.setHintTextColor(SOLUK);
+            giris.setBackgroundTintList(ColorStateList.valueOf(MAVI));
+            giris.setSingleLine(true);
+            giris.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+            s.addView(giris, new LinearLayout.LayoutParams(0, -2, 1));
+            Button tamam = hapDugme("Uygula", true);
+            tamam.setOnClickListener(v -> { gecmiseKaydet(); y.metin = giris.getText().toString().trim(); projeDegisti(); });
+            s.addView(tamam);
+            aracIcerik.addView(s);
+            // Renk
+            HorizontalScrollView rk = new HorizontalScrollView(this);
+            rk.setHorizontalScrollBarEnabled(false);
+            LinearLayout renkler = satir();
+            renkler.setPadding(0, dp(8), 0, dp(4));
+            for (int i = 0; i < Katman.RENKLER.length; i++) {
+                int renk = Katman.RENKLER[i];
+                View d = new View(this);
+                d.setBackground(yuvarlak(renk, dp(14), renk == y.renk ? MAVI : 0x55FFFFFF));
+                d.setContentDescription(Katman.RENK_ADLARI[i]);
+                d.setOnClickListener(v -> { gecmiseKaydet(); y.renk = renk; y.metin = giris.getText().toString().trim(); projeDegisti(); });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(28));
+                lp.setMargins(dp(4), 0, dp(4), 0);
+                renkler.addView(d, lp);
+            }
+            rk.addView(renkler);
+            aracIcerik.addView(rk);
+            secenekler(Katman.STIL_ADLARI, Efektler.ad(Katman.STILLER, Katman.STIL_ADLARI, y.stil), x -> {
+                gecmiseKaydet();
+                y.stil = Efektler.kimlik(Katman.STILLER, Katman.STIL_ADLARI, x);
+                y.metin = giris.getText().toString().trim();
+                projeDegisti();
+            });
+        }
+        // Boyut + konum + sil
+        LinearLayout b = satir();
+        b.addView(yazi("Boyut", 12, SOLUK, false), new LinearLayout.LayoutParams(dp(48), -2));
+        SeekBar boyut = kaydirici(25, Math.round((y.boyut - 0.5f) * 10));
+        boyut.setOnSeekBarChangeListener(new SeekBarDinleyici(this::gecmiseKaydet, p -> {
+            y.boyut = 0.5f + p / 10f;
+            katmanlariCiz();
+        }, this::projeDegisti));
+        b.addView(boyut, new LinearLayout.LayoutParams(0, -2, 1));
+        aracIcerik.addView(b);
+        LinearLayout alt = satir();
+        String[] konumlar = {"Üst", "Orta", "Alt"};
+        float[] yler = {0.75f, 0f, -0.75f};
+        for (int i = 0; i < 3; i++) {
+            float hedef = yler[i];
+            Button d = hapDugme(konumlar[i], Math.abs(y.y - hedef) < 0.05f && Math.abs(y.x) < 0.05f);
+            d.setOnClickListener(v -> { gecmiseKaydet(); y.x = 0; y.y = hedef; projeDegisti(); });
+            alt.addView(d);
+        }
+        View bosluk = new View(this);
+        alt.addView(bosluk, new LinearLayout.LayoutParams(0, 1, 1));
+        Button sil = hapDugme("Sil", false);
+        sil.setOnClickListener(v -> {
+            gecmiseKaydet();
+            k.katmanlar.remove(seciliKatman);
+            seciliKatman = -1;
+            projeDegisti();
+        });
+        alt.addView(sil);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+        ap.setMargins(0, dp(4), 0, 0);
+        aracIcerik.addView(alt, ap);
+        not("Önizlemede sürükleyerek istediğin yere taşıyabilirsin. Yazı bu klip boyunca görünür; bir kısmında görünsün istersen klibi Böl.");
     }
 
     private void muzikPaneli() {
@@ -879,6 +1348,20 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             s.addView(kaldir);
         }
         aracIcerik.addView(s);
+        if (proje.muzik != null) {
+            LinearLayout ms = satir();
+            ms.setPadding(0, dp(6), 0, 0);
+            ms.addView(yazi("Müzik sesi", 12, SOLUK, false), new LinearLayout.LayoutParams(dp(76), -2));
+            TextView deger = yazi("%" + Math.round(proje.muzikSes * 100), 12, Color.WHITE, true);
+            SeekBar kay = kaydirici(100, Math.round(proje.muzikSes * 100));
+            kay.setOnSeekBarChangeListener(new SeekBarDinleyici(this::gecmiseKaydet, p -> {
+                proje.muzikSes = p / 100f;
+                deger.setText("%" + p);
+            }, this::projeDegisti));
+            ms.addView(kay, new LinearLayout.LayoutParams(0, -2, 1));
+            ms.addView(deger, new LinearLayout.LayoutParams(dp(44), -2));
+            aracIcerik.addView(ms);
+        }
         aracIcerik.addView(yazi("Videoların kendi sesi", 12, SOLUK, false));
         secenekler(new String[]{"Açık", "Kapalı"}, proje.orijinalSes ? "Açık" : "Kapalı",
                 x -> { gecmiseKaydet(); proje.orijinalSes = "Açık".equals(x); projeDegisti(); });

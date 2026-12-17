@@ -1,4 +1,4 @@
-# YILDIZTECH AI — Proje Durumu
+# BÖRÜ AI (Yunex Teknoloji) — Proje Durumu
 
 **Sürüm:** 0.10.0 · **Testler:** 635 geçiyor · **Kapsam:** %97 · **Altın set:** 38/38 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
 

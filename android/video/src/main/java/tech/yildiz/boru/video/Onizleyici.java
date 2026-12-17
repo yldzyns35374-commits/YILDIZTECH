@@ -36,6 +36,7 @@ final class Onizleyici {
     private boolean hazir;
 
     private VideoView video;
+    private android.widget.ImageView foto;
     private boolean basit;
     private android.net.Uri basitUri;
 
@@ -94,12 +95,16 @@ final class Onizleyici {
         video.setOnPreparedListener(mp -> {
             Klip k = seciliKlip();
             if (k == null) return;
-            float ses = (k.sessiz || !proje.orijinalSes) ? 0f : 1f;
+            float ses = proje.orijinalSes ? Math.min(1f, k.sesSeviyesi()) : 0f;
             mp.setVolume(ses, ses);
             video.seekTo((int) k.basMs);
         });
         video.setOnCompletionListener(mp -> dinleyici.oynamaDegisti(false));
         video.setOnErrorListener((mp, a, b) -> true);
+        foto = new android.widget.ImageView(etkinlik);
+        foto.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        foto.setVisibility(View.GONE);
+        kutu.addView(foto, 0, new FrameLayout.LayoutParams(-1, -1));
         if (proje != null) guncelle(proje, secili);
         dinleyici.basitModaGecildi(neden);
     }
@@ -117,7 +122,17 @@ final class Onizleyici {
         boolean bos = p.klipler.isEmpty();
         if (basit) {
             Klip k = seciliKlip();
-            video.setVisibility(bos ? View.INVISIBLE : View.VISIBLE);
+            boolean resim = k != null && k.resim;
+            video.setVisibility(bos || resim ? View.INVISIBLE : View.VISIBLE);
+            foto.setVisibility(resim ? View.VISIBLE : View.GONE);
+            if (resim) {
+                if (!k.uri.equals(basitUri)) {
+                    basitUri = k.uri;
+                    if (video.isPlaying()) video.pause();
+                    foto.setImageURI(k.uri);
+                }
+                return;
+            }
             if (k != null && !k.uri.equals(basitUri)) {
                 basitUri = k.uri;
                 video.setVideoURI(k.uri);
@@ -148,6 +163,17 @@ final class Onizleyici {
         }
     }
 
+    /** Çıktı karesinin kutu içindeki yeri: {sol, üst, en, boy} (katman tutamakları için). */
+    int[] alan() {
+        if (proje == null || proje.klipler.isEmpty() || kutu.getWidth() == 0) return null;
+        int[] b = proje.ciktiBoyutu();
+        int kw = kutu.getWidth(), kh = kutu.getHeight();
+        float o = (float) b[0] / b[1];
+        int w = kw, h = Math.round(kw / o);
+        if (h > kh) { h = kh; w = Math.round(kh * o); }
+        return new int[]{(kw - w) / 2, (kh - h) / 2, w, h};
+    }
+
     /** Yüzeyi çıktı oranına göre kutuya sığdırır. */
     void boyutla() {
         View hedef = basit ? null : yuzey;
@@ -172,7 +198,7 @@ final class Onizleyici {
         if (proje == null || proje.klipler.isEmpty()) return;
         if (basit) {
             Klip k = seciliKlip();
-            if (k == null) return;
+            if (k == null || k.resim) return;
             if (video.isPlaying()) { video.pause(); dinleyici.oynamaDegisti(false); return; }
             int poz = video.getCurrentPosition();
             if (poz < k.basMs || poz >= k.sonMs - 100) video.seekTo((int) k.basMs);
@@ -199,6 +225,7 @@ final class Onizleyici {
         if (!basit) return oyuncu.getCurrentPosition();
         Klip k = seciliKlip();
         if (k == null) return 0;
+        if (k.resim) return proje.baslangicMs(secili);
         long yerel = (long) (Math.max(0, video.getCurrentPosition() - k.basMs) / k.hiz);
         return proje.baslangicMs(secili) + Math.min(yerel, k.sureMs());
     }
@@ -208,7 +235,7 @@ final class Onizleyici {
         if (proje == null || proje.klipler.isEmpty()) return;
         if (!basit) { oyuncu.seekTo(Math.max(0, ms)); return; }
         Klip k = seciliKlip();
-        if (k == null) return;
+        if (k == null || k.resim) return;
         long yerel = Math.max(0, ms - proje.baslangicMs(secili));
         video.seekTo((int) Math.min(k.sonMs, k.basMs + (long) (yerel * k.hiz)));
     }
@@ -217,7 +244,7 @@ final class Onizleyici {
     void tik() {
         if (!basit) return;
         Klip k = seciliKlip();
-        if (k != null && video.isPlaying() && video.getCurrentPosition() >= k.sonMs) {
+        if (k != null && !k.resim && video.isPlaying() && video.getCurrentPosition() >= k.sonMs) {
             video.pause();
             video.seekTo((int) k.basMs);
             dinleyici.oynamaDegisti(false);

@@ -1,5 +1,7 @@
 # 🎬 BÖRÜ Video
 
+*Yunex Teknoloji — Geleceği geliştiriyoruz.*
+
 BÖRÜ'den ayrı kurulan, videoyu **telefonda** düzenleyen uygulama (`android/video`, paket
 `tech.yildiz.boru.video`). İnternet izni yoktur: video hiçbir yere gönderilmez. Düzenleme ve
 dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım kodlayıcısında yapılır.
@@ -22,6 +24,17 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Filtreler:** siyah beyaz, sepya, sıcak, soğuk, canlı, soluk, parlak, kontrast, negatif.
 - **Geçişler (tüm klipler arası):** kararma (videonun başına/sonuna da yumuşak giriş-çıkış),
   yakınlaşma.
+- **Yazı katmanları (klip başına, birden çok):** 8 renk, 3 stil (koyu kutu, sade, renkli
+  kutu), boyut; Üst/Orta/Alt ya da önizlemede **parmakla sürükleyerek** istenen yere konur.
+- **Çıkartmalar:** 24 emoji (🐺 dahil); dokununca eklenir, sürüklenir, boyutlanır.
+- **Ses:** klip sesi %0–%200 (kaydırıcı), müzik sesi %0–%100.
+- **Fotoğraflar:** video ile birlikte seçilebilir ya da "Fotoğraflardan video" ile slayt
+  gösterisi yapılır; her fotoğrafın süresi 1–30 sn (Kırp → süre, "Tüm fotoğraflara uygula").
+  Efekt → Yakınlaş fotoğrafı canlandırır.
+- **Projelerim:** düzenleme kendiliğinden kaydedilir (telefonun uygulama alanına; videolar
+  kopyalanmaz, yalnızca adresleri saklanır). Boş ekranda "Son projeler", logoya dokununca tüm
+  liste; uzun basınca yeniden adlandır / sil. Geri tuşu projeyi kaydedip listeye döner. Bir
+  dosya silinmiş ya da taşınmışsa proje açılırken atlanır ve söylenir.
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
@@ -31,7 +44,9 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - Sözle: "videonun ilk 5 saniyesini kes, sesini kapat", "videoyu 2 kat hızlandır ve siyah beyaz
   yap", "bu videoyu tiktok için dikey yap, üste "Merhaba" yazısı ekle", "videoyu 10 ile 25.
   saniye arasını al", "videoyu küçült", "videoya yakınlaşma efekti ekle", "klipler arasına kararma geçişi koy",
-  "videoya sepya filtre uygula". BÖRÜ isteği ayarlara çevirir (`server/ai/core/video_duzen.py`),
+  "videoya sepya filtre uygula", "fotoğraflarımdan video yap, her fotoğraf 2 saniye olsun",
+  "videonun sesini %50 yap", "müziğin sesini %30 yap", "videoya sarı yazıyla "Merhaba" ekle".
+  BÖRÜ Video'da açık bir proje varsa ayarların ona mı yeni projeye mi uygulanacağı sorulur. BÖRÜ isteği ayarlara çevirir (`server/ai/core/video_duzen.py`),
   BÖRÜ Video bu ayarlarla açılır, video seçilince ayarlar uygulanır. Dışa aktarmayı her zaman
   kullanıcı başlatır. Soru cümleleri ("video nasıl kesilir?") normal soru olarak cevaplanır.
 - Galeride bir videoda Paylaş ya da Düzenle → BÖRÜ Video.
@@ -50,10 +65,11 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
-Örnek: [boru-video/ekran-0.2.0.jpg](boru-video/ekran-0.2.0.jpg).
+Örnek: [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
-## Bilinen sınırlar (0.2.0)
+## Bilinen sınırlar (0.3.0)
 
 - Gerçek telefonda henüz denenmedi; dışa aktarma hızı, canlı önizleme ve desteklenen biçimler
   telefonun kodlayıcısına bağlıdır.
-- Geçiş tüm klipler için tektir; çıkartma, ses seviyesi ayarı, birden çok yazı, proje kaydetme yok.
+- Geçiş tüm klipler için tektir; yazı/çıkartma tüm klip boyunca görünür (bir kısmı için klibi böl).
+- Fotoğrafların yönü (EXIF) Media3'e bırakıldı; telefonda denenmedi.

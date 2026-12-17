@@ -17,8 +17,13 @@ _VIDEO = re.compile(
 _ACIK_KOMUT = re.compile(
     r"^\s*(?:video\s+düzenle|videoyu\s+düzenle|börü\s+video(?:['’]?yu)?\s+aç)\s*[:!.]?\s*"
 )
+# "fotoğraflarımdan video yap", "bu resimlerle slayt gösterisi hazırla"
+_SLAYT = re.compile(
+    r"(?<!\w)(?:(?:fotoğraf|foto|resim)\w*\s+(?:ile\s+|ve\s+müzikle\s+)?(?:bir\s+)?(?:video|slayt|klip)\w*"
+    r"|slayt\s*(?:gösterisi)?)\s+(?:yap|hazırla|oluştur|çıkar)"
+)
 _FIIL = re.compile(
-    r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
+    r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun)(?!\w)"
 )
 _SORU = re.compile(
@@ -87,6 +92,27 @@ GECISLER = {
     "yakinlasma": r"yakınlaşma\s+geçiş\w*|yakınlaşarak\s+geç\w*|zoom\s+geçiş\w*",
 }
 GECIS_ADLARI = {"kararma": "kararma", "yakinlasma": "yakınlaşma"}
+# Yazı renkleri (BÖRÜ Video'daki Katman.renkAdi ile aynı kimlikler)
+YAZI_RENKLERI = {
+    "sari": r"sarı",
+    "kirmizi": r"kırmızı",
+    "mavi": r"mavi",
+    "yesil": r"yeşil",
+    "pembe": r"pembe",
+    "turuncu": r"turuncu",
+    "siyah": r"siyah",
+    "beyaz": r"beyaz",
+}
+YAZI_RENK_ADLARI = {
+    "sari": "sarı",
+    "kirmizi": "kırmızı",
+    "mavi": "mavi",
+    "yesil": "yeşil",
+    "pembe": "pembe",
+    "turuncu": "turuncu",
+    "siyah": "siyah",
+    "beyaz": "beyaz",
+}
 ORAN_ADLARI = {"9:16": "dikey 9:16", "16:9": "yatay 16:9", "1:1": "kare 1:1"}
 
 
@@ -108,6 +134,8 @@ def _sn_yazi(sn: float) -> str:
 def video_istegi_mi(metin: str) -> bool:
     low = _kucuk(metin.strip())
     if _ACIK_KOMUT.match(low):
+        return True
+    if _SLAYT.search(low) and not _SORU.search(low):
         return True
     return bool(_VIDEO.search(low) and _FIIL.search(low) and not _SORU.search(low))
 
@@ -140,8 +168,34 @@ def coz(metin: str) -> dict | None:
         else:
             ayar["sondan_sn"] = sn
 
-    if re.search(r"ses(?:i|ini|siz)?\s*(?:kapat|sil|kaldır|kıs|at)|sessiz", low):
+    if _SLAYT.search(low):
+        ayar["slayt"] = True
+        if m := re.search(
+            r"(?:her\s+(?:fotoğraf|foto|resim)\w*|fotoğraf\s+başına)\s+" + _ZAMAN + _SN, low
+        ):
+            ayar["foto_sn"] = min(30.0, max(1.0, _saniye(m.group(1))))
+
+    muzik_metni = re.search(r"müzi[kğ]\w*\s+ses\w*[^,.;]*", low)
+    if muzik_metni:
+        parca = muzik_metni.group(0)
+        if m := re.search(r"%\s*(\d{1,3})|(\d{1,3})\s*%|yüzde\s*(\d{1,3})", parca):
+            ayar["muzik_ses"] = min(100, int(next(g for g in m.groups() if g)))
+        elif re.search(r"kıs|azalt|düşür|alçalt", parca):
+            ayar["muzik_ses"] = 40
+        elif re.search(r"aç|artır|yükselt", parca):
+            ayar["muzik_ses"] = 100
+        low = low.replace(parca, " ")
+
+    if re.search(r"ses(?:i|ini|siz)?\s*(?:kapat|sil|kaldır|at)(?!\w)|sessiz", low):
         ayar["sessiz"] = True
+    elif m := re.search(
+        r"ses\w*\s+(?:seviyesini\s+)?(?:%\s*(\d{1,3})|(\d{1,3})\s*%|yüzde\s*(\d{1,3}))", low
+    ):
+        ayar["ses"] = min(200, int(next(g for g in m.groups() if g)))
+    elif re.search(r"ses\w*\s+(?:biraz\s+)?(?:kıs|azalt|düşür|alçalt)", low):
+        ayar["ses"] = 50
+    elif re.search(r"ses\w*\s+(?:biraz\s+)?(?:artır|yükselt|aç)", low):
+        ayar["ses"] = 150
 
     if m := _HIZ_KAT.search(low):
         kat = float(m.group(1).replace(",", "."))
@@ -190,6 +244,12 @@ def coz(metin: str) -> dict | None:
 
     if tirnakli and re.search(r"yaz[ıi]|ekle|başlık", low):
         ayar["yazi"] = tirnakli.group(1).strip()
+        for ad, kalip in YAZI_RENKLERI.items():
+            if re.search(
+                r"(?<!\w)" + kalip + r"\s+(?:renkli\s+|renkte\s+)?(?:yazı|harf|başlık)", low
+            ):
+                ayar["yazi_renk"] = ad
+                break
         if re.search(r"üst(?:e|te|ünde)", low):
             ayar["yazi_konum"] = "ust"
         elif re.search(r"orta(?:ya|da|sına)", low):
@@ -214,8 +274,15 @@ def ozet(ayar: dict) -> list[str]:
         s.append(f"✂️ Son {_sn_yazi(ayar['sondan_sn'])} saniye kesilecek")
     if "son_kalan_sn" in ayar:
         s.append(f"✂️ Yalnızca son {_sn_yazi(ayar['son_kalan_sn'])} saniye kalacak")
+    if ayar.get("slayt"):
+        sn = ayar.get("foto_sn")
+        s.append("🖼️ Fotoğraflardan video" + (f" (her fotoğraf {_sn_yazi(sn)} sn)" if sn else ""))
     if ayar.get("sessiz"):
         s.append("🔇 Ses kapatılacak")
+    if "ses" in ayar:
+        s.append(f"🔊 Ses seviyesi %{ayar['ses']}")
+    if "muzik_ses" in ayar:
+        s.append(f"🎵 Müzik sesi %{ayar['muzik_ses']}")
     if "hiz" in ayar:
         s.append(f"⚡ Hız {ayar['hiz']:g}x".replace(".", ","))
     if "dondur" in ayar:
@@ -229,7 +296,8 @@ def ozet(ayar: dict) -> list[str]:
         s.append(f"🔀 Geçiş: {GECIS_ADLARI[ayar['gecis']]}")
     if "yazi" in ayar:
         konum = {"ust": "üstte", "orta": "ortada", "alt": "altta"}[ayar["yazi_konum"]]
-        s.append(f"🔤 Yazı ({konum}): {ayar['yazi']}")
+        renk = f", {YAZI_RENK_ADLARI[ayar['yazi_renk']]}" if "yazi_renk" in ayar else ""
+        s.append(f"🔤 Yazı ({konum}{renk}): {ayar['yazi']}")
     if "oran" in ayar:
         s.append(f"📐 Oran: {ORAN_ADLARI[ayar['oran']]}")
     if "kalite" in ayar:

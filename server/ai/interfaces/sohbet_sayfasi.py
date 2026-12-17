@@ -300,6 +300,8 @@ SOHBET_HTML = """
     .kontrol-duzelt { margin-top: .4rem; background: var(--mavi); color: white; border: none; border-radius: 10px; padding: .35rem .8rem; cursor: pointer; }
     #kontrol-ozet { font-weight: 600; min-height: 1.2em; }
     #kontrol-surum { font-size: .78rem; color: var(--soluk); }
+    #menu .imza { padding: .55rem .9rem .35rem; margin-top: .25rem; border-top: 1px solid rgba(127,160,220,.18); font-size: .72rem; line-height: 1.35; color: var(--soluk); text-align: center; }
+    #menu .imza b { color: inherit; font-weight: 600; letter-spacing: .02em; }
     .kontrol-dugmeler { display: flex; gap: .5rem; }
     .kontrol-dugmeler button { flex: 1; }
     .bildir {
@@ -584,6 +586,7 @@ SOHBET_HTML = """
       <button id="android-ayarlar" style="display:none">⚙️ Uygulama ayarları</button>
       <a href="/gizlilik">🔒 Gizlilik politikası</a>
       {% if token_modu %}<button id="cikis">🚪 Bu cihazın eşleşmesini unut</button>{% endif %}
+      <div class="imza">BÖRÜ AI · <b>Yunex Teknoloji</b><br><i>Geleceği geliştiriyoruz</i></div>
     </div>
 
     <div id="tuval" role="dialog" aria-label="Düzenleme alanı">

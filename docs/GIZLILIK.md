@@ -88,5 +88,5 @@ BÖRÜ 13 yaşın altındaki çocuklara yönelik değildir ve bilerek çocuklard
 Bu politika değişirse yeni sürüm bu sayfada yayımlanır ve "Son güncelleme" tarihi değişir.
 
 ## İletişim
-Geliştirici: YILDIZTECH
+Geliştirici: Yunex Teknoloji
 E-posta: ILETISIM_EPOSTASI

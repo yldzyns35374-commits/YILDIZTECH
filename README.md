@@ -1,4 +1,6 @@
-# 🐺 YILDIZTECH AI — BÖRÜ
+# 🐺 BÖRÜ AI — Yunex Teknoloji
+
+*Geleceği geliştiriyoruz.*
 
 Türkçe konuşan, kullandıkça öğrenen, **yerel + bulut hibrit** yapay zeka asistanı.
 İnternet yokken kendi sinir ağı ve hafızasıyla çalışır; internet ve API anahtarı varsa Claude'la desteklenir.

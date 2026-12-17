@@ -69,7 +69,7 @@ def respond(intent: str, text: str, memory_count: int, history: list) -> tuple[s
     if intent == "selam":
         return "Merhaba! Ben BÖRÜ. Sana nasıl yardımcı olabilirim? 🐺", False
     if intent == "kimlik":
-        return "Ben YILDIZTECH projesinin yapay zeka asistanı BÖRÜ'yüm.", False
+        return "Ben Yunex Teknoloji'nin yapay zeka asistanı BÖRÜ'yüm.", False
     if intent == "yardim":
         return HELP_TEXT, False
     if intent == "saat":

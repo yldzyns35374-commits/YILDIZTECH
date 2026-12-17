@@ -96,8 +96,10 @@ class Personality:
 
     def identity(self) -> str:
         if self.formal:
-            return "Ben YILDIZTECH projesinin yapay zeka asistanı BÖRÜ'yüm."
-        return "Ben BÖRÜ! YILDIZTECH'in yapay zeka asistanıyım, seninle birlikte büyüyorum. 🐺"
+            return "Ben Yunex Teknoloji'nin yapay zeka asistanı BÖRÜ'yüm."
+        return (
+            "Ben BÖRÜ! Yunex Teknoloji'nin yapay zeka asistanıyım, seninle birlikte büyüyorum. 🐺"
+        )
 
     def goodbye(self) -> str:
         if self.formal:
@@ -134,7 +136,8 @@ class Personality:
         gunler = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
         simdi = datetime.datetime.now()
         return (
-            "Sen BÖRÜ'sün: YILDIZTECH projesinin Türkçe yapay zeka asistanı. "
+            "Sen BÖRÜ'sün: Yunex Teknoloji'nin Türkçe yapay zeka asistanı "
+            '(Yunex Teknoloji — "Geleceği geliştiriyoruz"). '
             f"Karakterin: {hitap} bir asistan. "
             f"Bugün {simdi:%d.%m.%Y}, {gunler[simdi.weekday()]}; saat {simdi:%H:%M}. "
             "Cevabın uzunluğunu soruya göre ayarla: selamlaşma ve basit sorulara bir iki cümle, "

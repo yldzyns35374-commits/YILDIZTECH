@@ -24,7 +24,7 @@ import java.lang.reflect.Method;
 /** Arayüzün ekran görüntüsünü üretir (cihaz/emülatör olmadan göz kontrolü için). */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 35, qualifiers = "w393dp-h873dp-port-xxhdpi")
+@Config(sdk = 35, qualifiers = "w360dp-h800dp-port-xxhdpi")
 public class EkranGoruntusuTest {
 
     static void kaydet(android.app.Activity a, String ad) throws Exception {
@@ -76,7 +76,11 @@ public class EkranGoruntusuTest {
         Klip k1 = new Klip(Uri.parse("content://x/1"), 8000, 1080, 1920, true, kare(0xFF1E3C72, 0xFFFF7E5F));
         Klip k2 = new Klip(Uri.parse("content://x/2"), 4500, 1080, 1920, true, kare(0xFF134E5E, 0xFF71B280));
         Klip k3 = new Klip(Uri.parse("content://x/3"), 12000, 1080, 1920, true, kare(0xFF41295A, 0xFF2F0743));
-        k1.efekt = "yakinlas"; k1.yazi = "Merhaba"; k2.filtre = "sepya";
+        k1.efekt = "yakinlas"; k2.filtre = "sepya";
+        Katman y = Katman.yazi("Merhaba", "alt");
+        y.renk = Katman.RENKLER[1];
+        k1.katmanlar.add(y);
+        k1.katmanlar.add(Katman.cikartma("🐺"));
         p.klipler.add(k1); p.klipler.add(k2); p.klipler.add(k3);
         p.gecis = "kararma";
         cagir(a, "sec", new Class<?>[]{int.class}, 0);
@@ -88,5 +92,18 @@ public class EkranGoruntusuTest {
         kaydet(a, "4-filtre");
         cagir(a, "aracSecildi", new Class<?>[]{String.class}, "gecis");
         kaydet(a, "5-gecis");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "yazi");
+        kaydet(a, "6-yazi");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "cikartma");
+        kaydet(a, "7-cikartma");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "ses");
+        kaydet(a, "8-ses");
+        Taslaklar.kaydet(a, p);
+        Proje p2 = new Proje();
+        p2.klipler.add(new Klip(Uri.parse("content://x/4"), 0, 1080, 1350, false, kare(0xFFF7971E, 0xFFFFD200), true));
+        p2.ad = "Doğum günü";
+        Taslaklar.kaydet(a, p2);
+        cagir(a, "yeniProje", new Class<?>[]{});
+        kaydet(a, "9-projeler");
     }
 }
