@@ -60,7 +60,12 @@ final class Disari {
                 .experimentalSetForceAudioTrack(true)
                 .build());
         if (p.muzik != null) {
-            EditedMediaItem muzik = new EditedMediaItem.Builder(MediaItem.fromUri(p.muzik))
+            MediaItem.ClippingConfiguration.Builder kirp = new MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(p.muzikBasMs);
+            if (p.muzikBitisMs > p.muzikBasMs) kirp.setEndPositionMs(p.muzikBitisMs);
+            MediaItem muzikOgesi = new MediaItem.Builder().setUri(p.muzik)
+                    .setClippingConfiguration(kirp.build()).build();
+            EditedMediaItem muzik = new EditedMediaItem.Builder(muzikOgesi)
                     .setRemoveVideo(true)
                     .setEffects(new Effects(sesAyari(p.muzikSes), Collections.emptyList()))
                     .build();

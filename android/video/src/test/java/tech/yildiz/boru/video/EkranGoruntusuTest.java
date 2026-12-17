@@ -98,6 +98,15 @@ public class EkranGoruntusuTest {
         kaydet(a, "7-cikartma");
         cagir(a, "aracSecildi", new Class<?>[]{String.class}, "ses");
         kaydet(a, "8-ses");
+        p.muzik = Uri.parse("content://x/muzik.mp3");
+        p.muzikAdi = "Yaz akşamı.mp3";
+        p.muzikSureMs = 200_000;
+        p.muzikBasMs = 42_000;
+        p.muzikBitisMs = 66_000;
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "muzik");
+        kaydet(a, "10-muzik");
+        cagir(a, "aracSecildi", new Class<?>[]{String.class}, "efekt");
+        kaydet(a, "11-efekt");
         Taslaklar.kaydet(a, p);
         Proje p2 = new Proje();
         p2.klipler.add(new Klip(Uri.parse("content://x/4"), 0, 1080, 1350, false, kare(0xFFF7971E, 0xFFFFD200), true));

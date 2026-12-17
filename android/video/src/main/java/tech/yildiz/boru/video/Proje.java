@@ -19,6 +19,9 @@ final class Proje {
     boolean orijinalSes = true;
     String gecis = "yok";       // klipler arası: yok / kararma / yakinlasma
     float muzikSes = 0.8f;      // müzik seviyesi: 0 – 1
+    long muzikBasMs;            // müziğin kullanılan bölümü: başlangıç
+    long muzikBitisMs;          // bitiş (0 = sonuna kadar)
+    long muzikSureMs;           // müziğin tamamı (bilinmiyorsa 0)
     String kimlik;              // taslak dosyasının adı (ilk kayıtta verilir)
     String ad;                  // kullanıcının verdiği ad (boşsa tarih gösterilir)
 
@@ -33,6 +36,9 @@ final class Proje {
         p.orijinalSes = orijinalSes;
         p.gecis = gecis;
         p.muzikSes = muzikSes;
+        p.muzikBasMs = muzikBasMs;
+        p.muzikBitisMs = muzikBitisMs;
+        p.muzikSureMs = muzikSureMs;
         p.kimlik = kimlik;
         p.ad = ad;
         return p;
@@ -48,6 +54,9 @@ final class Proje {
         orijinalSes = p.orijinalSes;
         gecis = p.gecis;
         muzikSes = p.muzikSes;
+        muzikBasMs = p.muzikBasMs;
+        muzikBitisMs = p.muzikBitisMs;
+        muzikSureMs = p.muzikSureMs;
         kimlik = p.kimlik;
         ad = p.ad;
     }
@@ -64,7 +73,10 @@ final class Proje {
                 .put("kalite", kalite).put("orijinalSes", orijinalSes).put("gecis", gecis)
                 .put("muzikSes", muzikSes).put("sureMs", toplamSureMs());
         if (ad != null) j.put("ad", ad);
-        if (muzik != null) j.put("muzik", muzik.toString()).put("muzikAdi", muzikAdi);
+        if (muzik != null) {
+            j.put("muzik", muzik.toString()).put("muzikAdi", muzikAdi)
+                    .put("muzikBas", muzikBasMs).put("muzikBitis", muzikBitisMs).put("muzikSure", muzikSureMs);
+        }
         return j;
     }
 
@@ -79,6 +91,16 @@ final class Proje {
         String m = j.optString("muzik", "");
         muzik = m.isEmpty() ? null : Uri.parse(m);
         muzikAdi = j.optString("muzikAdi", "müzik");
+        muzikBasMs = Math.max(0, j.optLong("muzikBas", 0));
+        muzikBitisMs = Math.max(0, j.optLong("muzikBitis", 0));
+        muzikSureMs = Math.max(0, j.optLong("muzikSure", 0));
+    }
+
+    /** Müziğin kullanılan bölümünün sonu (bitiş seçilmediyse müziğin sonu). */
+    long muzikSonMs(long tamSure) {
+        long tam = tamSure > 0 ? tamSure : muzikSureMs;
+        if (muzikBitisMs > muzikBasMs) return tam > 0 ? Math.min(muzikBitisMs, tam) : muzikBitisMs;
+        return tam > 0 ? tam : Long.MAX_VALUE / 4;
     }
 
     /** i. klibin çıktıdaki başlangıcı (ms). */

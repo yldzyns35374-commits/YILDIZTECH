@@ -12,21 +12,25 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Önizleme:** tüm proje canlı oynar (Media3 CompositionPlayer): kırpma, hız, filtre, efekt,
   geçiş, döndürme, yazı, oran ve müzik önizlemede görünür; altta oynat/durdur, konum çubuğu ve
   süre. Oynarken klip şeridindeki seçim ilerler. Telefon canlı önizlemeyi desteklemezse
-  otomatik olarak **basit önizlemeye** (seçili klip, "Basit önizleme" rozeti) geçilir; dışa
-  aktarılan video yine tüm ayarları içerir.
+  otomatik olarak **basit önizlemeye** geçilir: klipler (video ve fotoğraf) sırayla oynar, müzik
+  seçilen bölümüyle birlikte çalar, hız ve ses seviyesi uygulanır; efekt ve filtreler yalnızca
+  dışa aktarılan videoda görünür. "Basit önizleme" rozetine dokununca nedeni gösterilir.
 - **Klip şeridi:** genişlik süreyle orantılı; köşedeki küçük simgeler o klipte efekt/filtre/yazı
   olduğunu gösterir, klipler arasındaki mavi nokta geçişi açar; ＋ ile video eklenir.
 - **Araç çubuğu** (BÖRÜ'nün kendi vektör simgeleri): Kırp · Böl (oynatma konumundan) · Hız
   (0,25x–4x) · Ses · Efekt · Filtre · Yazı · Geçiş · Döndür · Oran · Müzik · Çoğalt · Sola · Sağa
   · Sil. Seçilen araç başlıklı bir panelde açılır.
-- **Efektler (klip başına):** yakınlaş, uzaklaş (yavaş kamera hareketi), nabız (ritimli
-  büyüme), sarsıntı (el kamerası), ayna, rüya (yumuşak bulanıklık), ışık (ritimli parlama).
+- **Efektler (klip başına, 14):** yakınlaş, uzaklaş, sağa kay, yukarı kay (kayan kamera),
+  zıpla, nabız, sarsıntı, flaş, eski film, ayna, rüya, ışık, renk döngüsü, kalp atışı;
+  "Tüm kliplere uygula".
 - **Filtreler:** siyah beyaz, sepya, sıcak, soğuk, canlı, soluk, parlak, kontrast, negatif.
 - **Geçişler (tüm klipler arası):** kararma (videonun başına/sonuna da yumuşak giriş-çıkış),
   yakınlaşma.
 - **Yazı katmanları (klip başına, birden çok):** 8 renk, 3 stil (koyu kutu, sade, renkli
   kutu), boyut; Üst/Orta/Alt ya da önizlemede **parmakla sürükleyerek** istenen yere konur.
 - **Çıkartmalar:** 24 emoji (🐺 dahil); dokununca eklenir, sürüklenir, boyutlanır.
+- **Müzik bölümü:** başlangıç/bitiş kaydırıcıları, "▶ Bu bölümü dinle", "Videoya sığdır",
+  "Tamamı"; seçilen bölüm video boyunca tekrarlanır.
 - **Ses:** klip sesi %0–%200 (kaydırıcı), müzik sesi %0–%100. Ses panelinde **Ses ekle**:
   📱 Cihazdan (dosya seçici) ya da 🌐 İnternetten (Pixabay müzik/ses efektleri, Free Music
   Archive, Freesound tarayıcıda açılır; indirip dönünce eklemen önerilir). BÖRÜ Video'nun
@@ -70,7 +74,7 @@ anahtarıyla imzalanır.
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
 Örnek: [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
-## Bilinen sınırlar (0.3.0)
+## Bilinen sınırlar (0.4.0)
 
 - Gerçek telefonda henüz denenmedi; dışa aktarma hızı, canlı önizleme ve desteklenen biçimler
   telefonun kodlayıcısına bağlıdır.

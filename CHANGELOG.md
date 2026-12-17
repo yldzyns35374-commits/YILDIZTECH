@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.4.0 (Android sürüm 38)
+
+- ▶️ Basit önizleme yeniden yazıldı: fotoğraflar ve videolar sırayla oynar, müzik birlikte çalar (önceden fotoğraflarda oynat çalışmıyordu), hız ve ses seviyesi önizlemede uygulanır. "Basit önizleme" rozetine dokununca nedeni gösterilir ve kopyalanabilir.
+- 🎚️ Müziğin hangi bölümü kullanılacak: başlangıç/bitiş kaydırıcıları, "▶ Bu bölümü dinle", "Videoya sığdır", "Tamamı". Müzik eklenince panel kendiliğinden açılır.
+- ✨ 7 yeni efekt (toplam 14): sağa kay, yukarı kay, zıpla, flaş, eski film, renk döngüsü, kalp atışı; her efektin açıklaması; efekt ve filtrede "Tüm kliplere uygula".
+- BÖRÜ sözle yeni efektleri de anlar.
+- 11 yeni test (986 → 997).
+
 ## Yayınlanmamış — Yunex Teknoloji, BÖRÜ Video 0.3.0 (Android sürüm 37)
 
 - 🏷️ Şirket adı **Yunex Teknoloji**, slogan **"Geleceği geliştiriyoruz"**: BÖRÜ kendini Yunex Teknoloji'nin asistanı olarak tanıtır; menünün altında, BÖRÜ Video'nun açılış ekranında, gizlilik politikasında ve mağaza bilgilerinde yeni ad. Ürün adları (BÖRÜ AI, BÖRÜ Video) ve paket kimliği değişmedi; uygulama güncelleme olarak kurulur.
