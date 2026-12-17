@@ -1,0 +1,102 @@
+name: APK
+
+on:
+  push:
+    paths:
+      - "android/**"
+      - "server/ai/video/**"
+      - ".github/workflows/apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git zip unzip autoconf automake libtool pkg-config \
+            zlib1g-dev libncurses-dev libffi-dev libssl-dev cmake lld file
+          pip install --upgrade pip buildozer cython
+
+      - name: Video motorunu uygulamaya kopyala
+        run: |
+          rm -rf android/boru_video
+          cp -r server/ai/video android/boru_video
+          rm -f android/boru_video/whisper_kur.sh
+
+      - name: FFmpeg (statik, arm64)
+        run: |
+          set -e
+          mkdir -p android/libs/arm64-v8a ffmpeg_tmp
+          if docker create --platform linux/arm64 --name ff mwader/static-ffmpeg:7.1.1 >/dev/null; then
+            docker cp ff:/ffmpeg ffmpeg_tmp/ffmpeg
+            docker cp ff:/ffprobe ffmpeg_tmp/ffprobe
+            docker rm ff >/dev/null
+          else
+            curl -fsSL -o ff.tar.xz https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-arm64-static.tar.xz
+            tar -xf ff.tar.xz
+            cp ffmpeg-*-arm64-static/ffmpeg ffmpeg-*-arm64-static/ffprobe ffmpeg_tmp/
+          fi
+          file ffmpeg_tmp/ffmpeg ffmpeg_tmp/ffprobe
+          file ffmpeg_tmp/ffmpeg | grep -q "aarch64" || { echo "FFmpeg arm64 değil"; exit 1; }
+          file ffmpeg_tmp/ffmpeg | grep -Eq "statically linked|static-pie" || { echo "FFmpeg statik değil"; exit 1; }
+          cp ffmpeg_tmp/ffmpeg android/libs/arm64-v8a/libffmpeg.so
+          cp ffmpeg_tmp/ffprobe android/libs/arm64-v8a/libffprobe.so
+          ls -la android/libs/arm64-v8a
+
+      - name: Buildozer önbelleği
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            android/.buildozer
+          key: buildozer-${{ runner.os }}-${{ hashFiles('android/buildozer.spec') }}
+          restore-keys: buildozer-${{ runner.os }}-
+
+      - name: APK derle
+        working-directory: android
+        run: yes | buildozer android debug
+
+      - name: APK kontrolü
+        run: |
+          APK=$(ls android/bin/*.apk | head -1)
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          ls -la android/bin
+          unzip -l "$APK" | grep -E "libffmpeg.so|libffprobe.so" || { echo "FFmpeg APK'da yok"; exit 1; }
+          cp "$APK" BORU_Video.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BORU_Video-apk
+          path: BORU_Video.apk
+
+      - name: Telefondan indirme için yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-son"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" BORU_Video.apk \
+            --target "${{ github.sha }}" --prerelease \
+            --title "BÖRÜ Video APK (son derleme)" \
+            --notes "Dal: ${{ github.ref_name }} · Commit: ${{ github.sha }}. Telefonda indir, kur (bilinmeyen kaynaklara izin vermen gerekebilir)."

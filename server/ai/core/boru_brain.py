@@ -5,6 +5,7 @@ Karar sırası (ilk cevap veren kazanır):
 2. Kurallar      (selam, kimlik, yardım, saat, tarih, matematik, çeviri, hava...)
 2.5. Araç        (araba çalıştır, ilerle, sağa dön, fren yap...)
 2.6. Cihaz       (pil, wifi, konum, ses, fener, titreşim, bildirim)
+2.7. Video       (ilk 10 saniyeyi kes, dikey yap, altyazı ekle... → server.ai.video)
 3. Sinir ağı     (V5: niyet tanıma, güven eşiği altında pas geçer)
 4. Hafıza / bulut (V6: vektör hafıza, yoksa Claude)
 """
@@ -23,13 +24,15 @@ from server.ai.core.entities import extract_city, extract_number
 from server.ai.core.habit import get_patterns, predict
 from server.ai.core.hybrid import MODES, pick_engine
 from server.ai.core.intent import IntentClassifier
-from server.ai.core.matcher import find_best, normalize
+from server.ai.core.matcher import normalize
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.core.sensor_log import log_event
 from server.ai.core.ses import dinle
 from server.ai.core.translator import translate
 from server.ai.core.vector_memory import search as vector_search
 from server.ai.core.weather import get_weather
+from server.ai.video import handle as video_handle
+from server.ai.video import is_video_command
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
@@ -75,7 +78,15 @@ class BoruBrain:
         log_event("message", {"text": text})
 
         reply = None
-        for step in (self._commands, self._rules, self._arac, self._cihaz, self._neural, self._hybrid):
+        for step in (
+            self._commands,
+            self._rules,
+            self._arac,
+            self._cihaz,
+            self._video,
+            self._neural,
+            self._hybrid,
+        ):
             reply = step(text, text.lower())
             if reply:
                 break
@@ -234,6 +245,13 @@ class BoruBrain:
             return None
         return Reply(self.arac.handle(intent, text))
 
+    # --- 2.7. Video düzenleme ---
+    def _video(self, text: str, low: str) -> Reply | None:
+        if not is_video_command(text):
+            return None
+        self._status("🎬 Video işleniyor...")
+        return Reply(video_handle(text))
+
     # --- 2.6. Cihaz kontrolü ---
     def _cihaz(self, text: str, low: str) -> Reply | None:
         intent, conf = classify(self.classifier, text)
@@ -278,6 +296,7 @@ class BoruBrain:
         has_key = get_api_key() is not None
         need_cloud = self.mode != "yerel" and has_key and (self.mode == "bulut" or not answer)
         engine = pick_engine(answer, self.mode, is_online() if need_cloud else False, has_key)
+        err = None
 
         if engine == "bulut":
             self._status("Buluttan düşünüyorum... ☁️")
@@ -290,7 +309,9 @@ class BoruBrain:
             engine = "yerel" if answer else "yok"
 
         if engine == "yok":
-            return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+            if err:
+                return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+            return Reply(self.persona.unknown())
 
         if engine == "yerel":
             return Reply(answer)

@@ -4,3 +4,8 @@ __pycache__/
 *.bak
 *.bak_*
 database/sensors.jsonl
+yildiztech_ai.egg-info/
+android/.buildozer/
+android/bin/
+android/libs/
+android/boru_video/

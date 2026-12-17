@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dependencies = [
     "flask>=3.0.0",
     "python-dotenv>=1.0.0",
+    "flask-httpauth>=4.8",
 ]
 
 [project.optional-dependencies]
@@ -26,6 +27,7 @@ dev = [
 boru = "server.ai.boru.cli:run"
 boru-web = "server.ai.interfaces.web:main"
 boru-train = "server.ai.training.train:main"
+boruvideo = "server.ai.video.__main__:main"
 
 [tool.setuptools.packages.find]
 include = ["server*"]
@@ -33,6 +35,7 @@ include = ["server*"]
 [tool.setuptools.package-data]
 "server.ai.training" = ["intents.json"]
 "server.ai.interfaces" = ["static/*"]
+"server.ai.video" = ["whisper_kur.sh"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
