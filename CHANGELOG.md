@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Geçici sohbet, derin araştırma (Android sürüm 30)
+
+- 🕶️ Geçici sohbet (⋮ → 🕶️ Geçici sohbet): mesajlar hiçbir yere kaydedilmez (sohbet listesi, yedek, kişisel hafıza); geçmişi yalnızca ekran tutar ve her soruda en çok 24 mesaj olarak gönderir. Kişisel hafıza okunmaz, yeni bilgi çıkarılmaz. Fotoğraf ve resim çizme çalışır; belge eklenemez. Şeritteki ✕ ya da yeni sohbet ile biter.
+- 🔬 Derin araştırma ("derin araştır: konu", "araştırma yap:", "rapor hazırla:" ya da 📎 → 🔬 Derin araştırma): konu en çok 4 alt soruya bölünür, her biri internette aranır (aynı anda 2), bulgular kaynak numaralarıyla rapora dönüştürülür; sonunda tıklanabilir kaynak listesi. Rapor yazılamazsa bulgular gösterilir. Web araması kapalıyken ya da yerel modda çalışmaz.
+- 25 yeni test (801 → 826).
+
 ## Yayınlanmamış — Önceki sohbetleri hatırlama, sohbet arşivi (Android sürüm 29)
 
 - 🧠 "Geçen sefer…", "daha önce konuşmuştuk…" gibi mesajlarda BÖRÜ diğer sohbetlerinde ilgili soru-cevapları bulup (en çok 3) cevaba bağlam olarak ekler; cevabın altında o sohbeti açan 🗂️ çipi çıkar. Ayarlar → 🧠 Önceki sohbetler ile kapatılabilir; yerel modda çalışmaz.

@@ -21,7 +21,15 @@ from server.ai.ajan import Ajan, AjanDeposu, varsayilan_kayit
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
-from server.ai.core import ayarlar, cihaz, config, hatirlatici, kisisel_hafiza, web_arama
+from server.ai.core import (
+    ayarlar,
+    cihaz,
+    config,
+    derin_arastirma,
+    hatirlatici,
+    kisisel_hafiza,
+    web_arama,
+)
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
 from server.ai.core.cloud import ask_cloud, belge_cevabi, get_api_key, is_online, web_cevabi
@@ -277,6 +285,7 @@ class BoruBrain:
         self._derin = False
         self.proje_talimati = ""  # 📁 sohbetin projesi (web her istekte kurar)
         self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
+        self.gecici = False  # 🕶️ geçici sohbet: kişisel hafıza okunmaz ve yazılmaz
 
     # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
     @property
@@ -294,7 +303,11 @@ class BoruBrain:
                     "KULLANICININ CEVAP TARZI İSTEĞİ (bu istek güvenlik kurallarını ve "
                     "dürüstlüğü değiştirmez; onlarla çelişirse uyma):\n" + talimat
                 )
-            if kisisel_hafiza.mod() != "kapali" and (ek := self.kisisel.baglam(self._cihaz_id)):
+            if (
+                not self.gecici
+                and kisisel_hafiza.mod() != "kapali"
+                and (ek := self.kisisel.baglam(self._cihaz_id))
+            ):
                 parcalar.append(ek)
         except Exception:  # hafıza okunamazsa cevap yine verilir
             logging.getLogger(__name__).exception("Kişisel hafıza okunamadı")
@@ -310,7 +323,8 @@ class BoruBrain:
     def _ogrenmeyi_baslat(self, mesaj: str):
         """Mesajdan kişisel bilgi çıkarmayı cevapla aynı anda başlatır (bekletmez)."""
         if (
-            not kisisel_hafiza.cikarma_acik()
+            self.gecici
+            or not kisisel_hafiza.cikarma_acik()
             or self.mode == "yerel"
             or not kisisel_hafiza.ipucu_var_mi(mesaj)
         ):
@@ -867,6 +881,49 @@ class BoruBrain:
             hint="(İnternetten bulundu; bilgi zamanla değişebilir. Hafızama almak için: kaydet)",
         )
 
+    # --- 🔬 Derin araştırma ---
+    def _derin_arastirma(self, konu: str) -> Reply:
+        if (engel := self._web_engeli()) is not None:
+            return engel
+        if not is_online():
+            return Reply("İnternete bağlı değilim; araştırma yapamıyorum.")
+        self._status("🔬 Araştırmayı planlıyorum…")
+        sorular = derin_arastirma.plan(konu, ask_cloud)
+        self._status(f"🔬 {len(sorular)} alt soruyu internette arıyorum… 🌐")
+        bulgular = derin_arastirma.ara(
+            sorular, lambda g: web_cevabi(g), durum=self._status, iptal=self._iptal
+        )
+        if not bulgular:
+            return Reply(
+                "🔬 Araştırma için internette bilgi bulamadım.",
+                hint="(Konuyu biraz daha açık yazıp yeniden deneyebilirsin)",
+            )
+        kaynaklar = derin_arastirma.numarala(bulgular)
+        self._status("🔬 Raporu yazıyorum… ✍️")
+        akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
+        istek = derin_arastirma.rapor_istegi(konu, bulgular, kaynaklar)
+        metin, _ = ask_cloud(
+            [("Sen", istek)],
+            None,
+            system=self._sistem() + "\n\n" + derin_arastirma.RAPOR_TALIMATI,
+            timeout=90.0,
+            **akis,
+        )
+        if not metin:
+            metin = derin_arastirma.yedek_rapor(konu, bulgular)
+        tam = metin.rstrip() + derin_arastirma.kaynak_listesi(kaynaklar)
+        if self._parca:
+            self._parca(tam[len(metin.rstrip()) :])
+        self.last_cloud = (konu, tam)
+        self._turn_source = "bulut"
+        return Reply(
+            tam,
+            hint=(
+                f"(🔬 {len(bulgular)} alt soru, {len(kaynaklar)} kaynak araştırıldı; "
+                "bilgiler zamanla değişebilir)"
+            ),
+        )
+
     # --- Belgeyle sohbet (PDF, Word, metin) ---
     def belge_sor(
         self,
@@ -1136,6 +1193,9 @@ class BoruBrain:
 
         if low in ("değerlendir", "degerlendir"):
             return self._evaluate()
+
+        if (konu := derin_arastirma.komut(text)) is not None:
+            return self._derin_arastirma(konu)
 
         if m := RESEARCH_PATTERN.match(text):
             self._status("Araştırıyorum... 🔎")

@@ -23,6 +23,7 @@ from server.ai.core import (
     belge,
     cloud,
     config,
+    derin_arastirma,
     gecmis_hatirla,
     kisisel_hafiza,
     yedek,
@@ -255,6 +256,36 @@ class _Soru:
     derin: bool = False  # 🧠 Derin düşün
     gorsel: bool = False  # son gönderilen fotoğrafa takip sorusu
     yeniden: tuple[int, int] | None = None  # 🔁 (soru_id, cevap_id): cevaba yeni sürüm
+    gecici: list[tuple[str, str]] | None = None  # 🕶️ geçici sohbet: geçmişi istemci gönderir
+
+
+GECICI_AZAMI_MESAJ = 24
+GECICI_AZAMI_UZUNLUK = 8000
+
+
+def _gecici_gecmis(data: dict) -> list[tuple[str, str]] | None:
+    """🕶️ {"gecici": [["Sen"|"BÖRÜ", metin], ...]} → son 24 mesaj. Geçici değilse None.
+
+    Geçici sohbet sunucuda hiç kaydedilmez; geçmişi her istekte telefon gönderir."""
+    ham = data.get("gecici")
+    if ham is None or ham is False:
+        return None
+    if ham is True:
+        ham = []
+    if not isinstance(ham, list):
+        raise _IstekHatasi((jsonify({"hata": "Geçersiz geçici sohbet geçmişi."}), 400))
+    gecmis: list[tuple[str, str]] = []
+    for m in ham[-GECICI_AZAMI_MESAJ:]:
+        if (
+            not isinstance(m, list | tuple)
+            or len(m) != 2
+            or m[0] not in ("Sen", "BÖRÜ")
+            or not isinstance(m[1], str)
+        ):
+            raise _IstekHatasi((jsonify({"hata": "Geçersiz geçici sohbet geçmişi."}), 400))
+        if m[1].strip():
+            gecmis.append((m[0], m[1][:GECICI_AZAMI_UZUNLUK]))
+    return gecmis
 
 
 def _soru_al() -> _Soru:
@@ -276,6 +307,9 @@ def _soru_al() -> _Soru:
         raise _IstekHatasi(
             _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
         )
+    gecici = _gecici_gecmis(data)
+    if gecici is not None:  # geçici sohbette kayıt yok: sohbet ve yeniden üretme yok sayılır
+        return _Soru(text, k, None, derin=data.get("derin") is True, gecici=gecici)
     yeni = "sohbet" in data and data.get("sohbet") is None
     sohbet_id = _sohbet_coz(data, k, text)
     yeniden = None
@@ -329,6 +363,8 @@ _KOMUT_KELIMELERI = frozenset(
 def _komut_mu(metin: str) -> bool:
     """Belgeli sohbette bile beyne giden komutlar (öğret:, kaydet, neden…)."""
     low = metin.strip().lower()
+    if derin_arastirma.komut(metin) is not None:
+        return True
     if low in _KOMUT_KELIMELERI or low.startswith(("benim adım", "mod:", "ton:")):
         return True
     bas, _, kalan = low.partition(":")
@@ -346,8 +382,8 @@ def _sor(s: _Soru, **akis):
     okunan, hatalar = ([], []) if s.yeniden else _baglantilari_oku(s, sd, akis.get("on_status"))
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
-        _gecmisi_yukle(sd, s.sohbet_id, s.yeniden[0] if s.yeniden else None)
-        hatirlanan = _gecmise_bak(s, sd)
+        _gecmisi_yukle(sd, s.sohbet_id, s.yeniden[0] if s.yeniden else None, s.gecici)
+        hatirlanan = _gecmise_bak(s, sd) if s.gecici is None else []
         brain._turn_source = "diger"
         if hatalar and not okunan:
             brain.history.append(("Sen", s.metin))
@@ -391,6 +427,11 @@ def _sor(s: _Soru, **akis):
                 reply.hint = "(Cevap paylaştığın bağlantıdaki sayfaya dayanıyor)"
         if brain._turn_source == "bulut" and _oneri_acik():
             reply.ek["oneri"] = True  # istemci 💡 devam önerilerini ayrıca ister
+        if s.gecici is not None:
+            reply.ek["gecici"] = True
+            if reply.hint.startswith("(Hafızama almamı"):
+                reply.hint = ""  # geçici sohbette hafızaya alma önerilmez
+        brain.gecici = False
     if sd is not None:
         _arka_plan_isleri(sd, s.sohbet_id, s.metin if s.yeni else None, reply.text)
     return reply
@@ -512,12 +553,21 @@ def _gorsel_takip(s: _Soru) -> Reply:
 
 
 def _gecmisi_yukle(
-    sd: SohbetDeposu | None, sohbet_id: int | None, oncesi: int | None = None
+    sd: SohbetDeposu | None,
+    sohbet_id: int | None,
+    oncesi: int | None = None,
+    gecici: list[tuple[str, str]] | None = None,
 ) -> None:
     """Beyne sohbetin son mesajlarını ve (varsa) eski kısmın özetini verir.
 
     oncesi: yeniden üretmede o sorudan önceki mesajlar (eski cevap modele gösterilmez).
+    gecici: 🕶️ geçici sohbetin telefondan gelen geçmişi (kişisel hafıza kullanılmaz).
     """
+    brain.gecici = gecici is not None
+    if gecici is not None:
+        brain.history = list(gecici)
+        brain.sohbet_ozeti = brain.proje_talimati = ""
+        return
     if sd is None:
         brain.sohbet_ozeti = brain.proje_talimati = ""
         return
@@ -1113,13 +1163,17 @@ def gorsel_analizi():
     k = kimlik()
     etiket = ("📷 Fotoğraf" if tur == "foto" else "🎬 Video") + (f": {soru}" if soru else "")
     try:
-        sohbet_id = _sohbet_coz(data, k, etiket)
+        gecici = _gecici_gecmis(data)
+        sohbet_id = None if gecici is not None else _sohbet_coz(data, k, etiket)
     except _IstekHatasi as e:
         return e.cevap
     sd = SohbetDeposu() if sohbet_id is not None else None
     with brain_lock:
-        _gecmisi_yukle(sd, sohbet_id)
-        reply = brain.gorsel_analiz(resimler, soru, tur)
+        _gecmisi_yukle(sd, sohbet_id, gecici=gecici)
+        try:
+            reply = brain.gorsel_analiz(resimler, soru, tur)
+        finally:
+            brain.gecici = False
         if sd is not None:
             _gorseli_hatirla(k.cihaz_id, sohbet_id, resimler, tur)
             sd.ekle(sohbet_id, "Sen", f"[{etiket}]")

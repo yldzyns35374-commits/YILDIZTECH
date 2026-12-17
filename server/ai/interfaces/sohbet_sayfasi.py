@@ -338,6 +338,8 @@ SOHBET_HTML = """
     #duzenleme.acik { display: flex; }
     .mod-serit { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 .7rem .35rem; padding: .35rem .7rem; border-radius: 10px; background: rgba(140,110,255,.18); color: #ddd3ff; font-size: .82rem; }
     .mod-serit.acik { display: flex; }
+    .gecici-serit { background: rgba(120,130,150,.22); color: #dfe6f2; }
+    body.gecici #log { box-shadow: inset 0 0 0 2px rgba(150,160,180,.25); }
     #gorsel-serit { background: rgba(60,200,150,.16); color: #c4f5df; }
     .mod-serit button { background: none; border: none; color: var(--soluk); font-size: 1rem; cursor: pointer; }
     #duzenleme button { background: none; border: none; color: var(--soluk); font-size: 1rem; cursor: pointer; }
@@ -522,6 +524,7 @@ SOHBET_HTML = """
     <div id="menu" role="menu">
       {% if not token_modu and not play %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
       <button id="sohbetler-ac">💬 Sohbetler</button>
+      <button id="gecici-ac">🕶️ Geçici sohbet</button>
       <button id="kaydedilenler-ac">⭐ Kaydedilenler</button>
       <button id="bul-ac">🔍 Sohbette bul</button>
       <button id="asistanlar-ac">🤖 Asistanlar</button>
@@ -546,6 +549,7 @@ SOHBET_HTML = """
     <div id="log" aria-live="polite"></div>
 
     <div id="mod-seritleri">
+      <div id="gecici-serit" class="mod-serit gecici-serit"><span>🕶️ Geçici sohbet: kaydedilmez, hafızaya alınmaz</span><button type="button" id="gecici-kapat" title="Geçici sohbetten çık" aria-label="Geçici sohbetten çık">✕</button></div>
       <div id="derin-serit" class="mod-serit"><span>🧠 Derin düşünme açık: zor sorularda daha uzun ve dikkatli düşünür</span><button type="button" id="derin-kapat" title="Kapat" aria-label="Derin düşünmeyi kapat">✕</button></div>
       <div id="alinti-serit" class="mod-serit"><span></span><button type="button" id="alinti-kapat" title="Alıntıyı kaldır" aria-label="Alıntıyı kaldır">✕</button></div>
       <div id="gorsel-serit" class="mod-serit"><span>📷 Fotoğraf hakkında soruyorsun</span><button type="button" id="gorsel-kapat" title="Kapat" aria-label="Fotoğraf sorularını bitir">✕</button></div>
@@ -561,6 +565,7 @@ SOHBET_HTML = """
         <button id="resim-ciz">🎨 Resim çiz</button>
         <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
         <button id="derin-dugme">🧠 Derin düşün</button>
+        <button id="arastirma-dugme">🔬 Derin araştırma</button>
       </div>
       <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.tsv,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
@@ -1112,6 +1117,7 @@ SOHBET_HTML = """
       { yazi: '🎨 Resim çiz', metin: 'çiz: ', doldur: true },
       { yazi: '⏰ 10 dakika sonra hatırlat', metin: '10 dakika sonra çayı hatırlat' },
       { yazi: '🌐 Bugün gündemde ne var?', metin: 'ara: bugün Türkiye gündemi' },
+      { yazi: '🔬 Derin araştırma yap', metin: 'derin araştır: ', doldur: true },
       { yazi: '💡 Bana ilginç bir bilgi ver', metin: 'Bana bugün öğrenebileceğim ilginç bir bilgi ver' },
     ];
     function baslangicOnerileri() {
@@ -1141,6 +1147,7 @@ SOHBET_HTML = """
 
     function yeniSohbet() {
       if (aktifAkis) aktifAkis.abort();
+      geciciModu(false);
       sohbetiAyarla(null);
       yeniProje = null; projeEtiketi(null);
       yeniAsistan = null; asistanEtiketi(null); input.placeholder = 'Mesaj yaz...';
@@ -1158,6 +1165,7 @@ SOHBET_HTML = """
         if (!res.ok) { sohbetiAyarla(null); return false; }
         const data = await res.json();
         log.textContent = '';
+        geciciModu(false);
         sohbetiAyarla(id);
         duzenlemeyiBirak();
         gorselTakip = false; $('gorsel-serit').classList.remove('acik');
@@ -1248,7 +1256,7 @@ SOHBET_HTML = """
       try {
         const res = await fetch('/ask/akis', {
           method: 'POST', headers: basliklar(), signal: aktifAkis.signal,
-          body: JSON.stringify({ text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId, proje: sohbetId ? undefined : yeniProje, asistan: sohbetId ? undefined : (yeniAsistan || undefined), yeniden: secenek && secenek.yeniden })
+          body: JSON.stringify(geciciMod ? { text, derin: derinAcik, gecici: geciciGecmis.slice(-24) } : { text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId, proje: sohbetId ? undefined : yeniProje, asistan: sohbetId ? undefined : (yeniAsistan || undefined), yeniden: secenek && secenek.yeniden })
         });
         if (TOKEN_MODU && res.status === 401) {
           localStorage.removeItem(TOKEN_KEY);
@@ -1283,6 +1291,7 @@ SOHBET_HTML = """
           }
         }
         if (son && son.sohbet) sohbetiAyarla(son.sohbet);
+        if (geciciMod && son && son.gecici && son.reply) geciciGecmis.push(['Sen', text], ['BÖRÜ', son.reply]);
         balonuDoldur(balon, (son && son.reply) || akan || 'Cevap alınamadı.', text);
         if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
         if (son && son.cevap_id) cevapIslemleri(balon, son.cevap_id, false);
@@ -1495,10 +1504,11 @@ SOHBET_HTML = """
       try {
         const headers = { 'Content-Type': 'application/json' };
         if (TOKEN_MODU) headers['Authorization'] = 'Bearer ' + (token() || '');
-        const res = await fetch('/v1/gorsel', { method: 'POST', headers, body: JSON.stringify({ tur, resimler, soru, sohbet: sohbetId }) });
+        const res = await fetch('/v1/gorsel', { method: 'POST', headers, body: JSON.stringify(geciciMod ? { tur, resimler, soru, gecici: geciciGecmis.slice(-24) } : { tur, resimler, soru, sohbet: sohbetId }) });
         const data = await res.json().catch(() => ({ reply: 'Görsel gönderilemedi (HTTP ' + res.status + ').' }));
         if (data.sohbet) sohbetiAyarla(data.sohbet);
         balonuDoldur(balon, data.reply || data.hata, etiket);
+        if (geciciMod && res.ok && data.reply) geciciGecmis.push(['Sen', '[' + etiket + ']'], ['BÖRÜ', data.reply]);
         benim.querySelector('.tik').classList.add('okundu');
         if (res.ok && data.takip) gorselModu(true);
         durumYaz('Çevrimiçi');
@@ -1915,6 +1925,10 @@ SOHBET_HTML = """
       onerileriKaldir();
       dosyalar = Array.from(dosyalar || []).filter(Boolean);
       if (!dosyalar.length) return;
+      if (geciciMod) {
+        addBubble('🕶️ Geçici sohbette belge eklenemez, çünkü belgeler sohbete kaydedilir. Belge için geçici sohbetten çık (✕).', 'ai');
+        return;
+      }
       if (dosyalar.length > AZAMI_DOSYA) {
         addBubble('Bir seferde en fazla ' + AZAMI_DOSYA + ' belge ekleyebilirsin; ilk ' + AZAMI_DOSYA + ' tanesini ekliyorum.', 'ai');
         dosyalar = dosyalar.slice(0, AZAMI_DOSYA);
@@ -1982,7 +1996,7 @@ SOHBET_HTML = """
       const sinir = setTimeout(() => iptal.abort(), RESIM_SINIRI);
       const bitir = () => { clearInterval(zamanlayici); clearTimeout(sinir); metin.textContent = ''; };
       try {
-        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), signal: iptal.signal, body: JSON.stringify({ tarif, sohbet: sohbetId }) });
+        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), signal: iptal.signal, body: JSON.stringify({ tarif, sohbet: geciciMod ? undefined : sohbetId }) });
         const data = await res.json().catch(() => ({ hata: 'Resim alınamadı (HTTP ' + res.status + ').' }));
         bitir();
         if (data.sohbet && balon.isConnected && !sohbetId) sohbetiAyarla(data.sohbet);
@@ -3131,6 +3145,37 @@ SOHBET_HTML = """
       const once = serit.querySelector('.proje-cip.islem');
       serit.insertBefore(b, once);
     }
+    // 🕶️ Geçici sohbet: hiçbir yere kaydedilmez; geçmiş yalnızca bu ekranda tutulur
+    var geciciMod = false;
+    var geciciGecmis = [];
+    function geciciModu(acik) {
+      geciciMod = !!acik;
+      geciciGecmis = [];
+      $('gecici-serit').classList.toggle('acik', geciciMod);
+      document.body.classList.toggle('gecici', geciciMod);
+      $('gecici-ac').textContent = geciciMod ? '💬 Geçici sohbetten çık' : '🕶️ Geçici sohbet';
+    }
+    function geciciBaslat() {
+      yeniSohbet();
+      geciciModu(true);
+      log.textContent = '';
+      addBubble('🕶️ Geçici sohbet\\nBu sohbet kaydedilmez: sohbet listesinde ve yedekte görünmez, kişisel hafızan kullanılmaz ve güncellenmez. Yeni sohbete geçince ya da uygulamayı kapatınca silinir.', 'ai');
+      baslangicOnerileri();
+      input.placeholder = 'Geçici mesaj yaz...';
+      input.focus();
+    }
+    $('gecici-ac').addEventListener('click', () => {
+      menu.classList.remove('acik');
+      if (geciciMod) yeniSohbet(); else geciciBaslat();
+    });
+    $('gecici-kapat').addEventListener('click', () => yeniSohbet());
+    // 🔬 Derin araştırma: konuyu alt sorulara bölüp internette arar, kaynaklı rapor yazar
+    $('arastirma-dugme').addEventListener('click', () => {
+      ekleMenu.classList.remove('acik');
+      input.value = 'derin araştır: ';
+      dugmeyiGuncelle();
+      input.focus();
+    });
   </script>
 </body>
 </html>
