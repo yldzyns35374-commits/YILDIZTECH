@@ -94,6 +94,8 @@ public class MainActivity extends Activity {
     private boolean kisayolKamera;
     private FrameLayout kok;
     private float ttsHizi = 1f;
+    /** 🖨️ Yazdırılan sohbetin görünmez WebView'u (yazdırma bitene kadar tutulur). */
+    private WebView yazdirWeb;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -261,6 +263,23 @@ public class MainActivity extends Activity {
                 }
             }
         });
+    }
+
+    private void sohbetiYazdir(String baslik, String html) {
+        WebView w = new WebView(this);
+        w.getSettings().setJavaScriptEnabled(false);
+        w.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                String is = "BÖRÜ - " + (baslik == null ? "sohbet" : baslik);
+                if (pm != null) {
+                    pm.print(is, view.createPrintDocumentAdapter(is), new android.print.PrintAttributes.Builder().build());
+                }
+            }
+        });
+        yazdirWeb = w;
+        w.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null);
     }
 
     private void temaUygula(boolean acik) {
@@ -521,6 +540,47 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void tema(boolean acik) {
             runOnUiThread(() -> temaUygula(acik));
+        }
+
+        /**
+         * 💾 Metin dosyasını İndirilenler klasörüne kaydeder (Android 10+: izin gerekmez).
+         * Dönüş: "kaydedildi", eski Android'de kaydedilen yol, ya da "hata:..." .
+         */
+        @JavascriptInterface
+        public String dosyaKaydet(String ad, String mime, String icerik) {
+            String guvenliAd = ad == null ? "boru.json" : ad.replaceAll("[^A-Za-z0-9._-]", "_");
+            byte[] bayt = (icerik == null ? "" : icerik).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.MediaColumns.DISPLAY_NAME, guvenliAd);
+                    cv.put(MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) return "hata:kayıt yeri açılamadı";
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        if (out == null) return "hata:dosya yazılamadı";
+                        out.write(bayt);
+                    }
+                    return "kaydedildi";
+                }
+                File klasor = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+                if (klasor == null) return "hata:depolama yok";
+                File f = new File(klasor, guvenliAd);
+                try (FileOutputStream out = new FileOutputStream(f)) {
+                    out.write(bayt);
+                }
+                return f.getAbsolutePath();
+            } catch (Exception e) {
+                Log.w(TAG, "Dosya kaydedilemedi", e);
+                return "hata:" + e.getMessage();
+            }
+        }
+
+        /** 🖨️ Sohbeti yazdırma ekranında açar ("PDF olarak kaydet" seçilebilir). */
+        @JavascriptInterface
+        public void yazdir(String baslik, String html) {
+            runOnUiThread(() -> sohbetiYazdir(baslik, html));
         }
 
         /** 🔊 Okuma hızı (0.5–2). */

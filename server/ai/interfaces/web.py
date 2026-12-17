@@ -16,7 +16,7 @@ from flask import Flask, Response, jsonify, render_template_string, request, sen
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from server.ai.core import arka_plan, ayarlar, belge, config, kisisel_hafiza
+from server.ai.core import arka_plan, ayarlar, belge, config, kisisel_hafiza, yedek
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, Reply, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
@@ -31,6 +31,7 @@ from server.ai.vision import gorsel, resim_uret
 app = Flask(__name__)
 # Fotoğraf/video karesi gönderimi için (en fazla 3 küçültülmüş görsel)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024
+YEDEK_SINIRI = 64 * 1024 * 1024  # geri yüklenen yedek dosyası
 # Sahip (parola, tarayıcı/APK) ve eşleştirilmiş cihazlar (Bearer token) birlikte
 basic = HTTPBasicAuth()
 token_auth = HTTPTokenAuth(scheme="Bearer")
@@ -505,6 +506,32 @@ def sohbetler():
     if aranan:
         return jsonify({"sohbetler": sd.ara(kimlik().cihaz_id, aranan), "ara": aranan})
     return jsonify({"sohbetler": sd.liste(kimlik().cihaz_id)})
+
+
+@app.route("/v1/yedek", methods=["GET", "POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def yedek_uc():
+    """💾 GET: bu cihazın yedeği (JSON dosyası). POST: yedeği geri yükler (eklenir, silinmez)."""
+    k = kimlik()
+    if request.method == "GET":
+        veri = yedek.disa_aktar(k.cihaz_id, SohbetDeposu(), brain.kisisel, brain.hatirlaticilar)
+        cevap = jsonify(veri)
+        ad = "boru-yedek-" + veri["tarih"][:10] + ".json"
+        cevap.headers["Content-Disposition"] = f'attachment; filename="{ad}"'
+        return cevap
+    request.max_content_length = YEDEK_SINIRI
+    try:
+        sonuc = yedek.ice_aktar(
+            k.cihaz_id,
+            request.get_json(silent=True),
+            SohbetDeposu(),
+            brain.kisisel,
+            brain.hatirlaticilar,
+        )
+    except yedek.YedekHatasi as e:
+        return jsonify({"hata": str(e)}), 400
+    depo().denetle("yedek_yuklendi", k.cihaz_id, sohbet=sonuc["sohbet"])
+    return jsonify(sonuc)
 
 
 @app.route("/v1/kaydedilenler", methods=["GET"])

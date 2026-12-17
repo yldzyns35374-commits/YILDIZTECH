@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Yedek, ana ekran widget'ı, sohbeti PDF yap (Android sürüm 23)
+- **💾 Yedekle / geri yükle** (⚙️ ayarları): sohbetler (belgeleri, kaydedilen cevapları ve sabitlemeleriyle), kişisel hafıza, cevap tarzı ve bekleyen hatırlatıcılar tek bir JSON dosyasına; Android 10+ İndirilenler klasörüne kaydedilir. Geri yüklerken mevcut veriler silinmez, aynıları atlanır; bozuk dosyada hiçbir şey eklenmez. Yeni `core/yedek.py`, `GET/POST /v1/yedek`
+- **🧩 Ana ekran widget'ı:** "BÖRÜ'ye sor…" çubuğu, 📸 fotoğraf çek ve 🎙️ sesli sohbet düğmeleri (yeni `BoruWidget.java`)
+- **🖨️ Sohbeti PDF yap** (⋮ menüsü): açık sohbet tablolar ve kod bloklarıyla düzenli bir sayfa olarak yazdırma ekranında açılır; "PDF olarak kaydet" seçilir
+- 12 yeni test (722 → 734)
+
 ## Yayınlanmamış — Kaydedilenler, cevabı değiştir, açık tema, okuma hızı (Android sürüm 22)
 - **⭐ Kaydedilenler:** her cevabın altındaki ☆ ile önemli cevaplar kaydedilir; ⋮ → ⭐ Kaydedilenler'de sorusu ve sohbet başlığıyla listelenir (kopyala, paylaş, sohbete git, çıkar). Sohbet silinince kayıtları da silinir. `PATCH /v1/mesajlar/<id>` `{"yildiz": true}`, `GET /v1/kaydedilenler`
 - **✂️ Cevabı değiştir:** son cevabın altında Kısalt / Uzat / Basitleştir / Maddele / Resmî yap / İngilizce

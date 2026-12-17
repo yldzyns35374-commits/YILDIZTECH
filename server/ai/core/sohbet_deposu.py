@@ -267,6 +267,56 @@ class SohbetDeposu:
         with closing(self._baglan()) as c, c:
             c.execute("DELETE FROM sohbet WHERE id = ?", (sohbet_id,))
 
+    # --- 💾 Yedek: bu cihazın tüm sohbetleri ---
+    def disa_aktar(self, cihaz_id: int | None) -> list[dict]:
+        with closing(self._baglan()) as c:
+            sohbetler = c.execute(
+                "SELECT id, baslik, olusturma, guncelleme, sabit FROM sohbet WHERE cihaz_id IS ? "
+                "ORDER BY id",
+                (cihaz_id,),
+            ).fetchall()
+            sonuc = []
+            for s in sohbetler:
+                mesajlar = c.execute(
+                    "SELECT rol, metin, ts, yildiz FROM mesaj WHERE sohbet_id = ? ORDER BY id",
+                    (s["id"],),
+                ).fetchall()
+                belgeler = c.execute(
+                    "SELECT ad, metin, sayfa FROM belge WHERE sohbet_id = ? ORDER BY id", (s["id"],)
+                ).fetchall()
+                d = {k: s[k] for k in ("baslik", "olusturma", "guncelleme", "sabit")}
+                d["mesajlar"] = [dict(m) for m in mesajlar]
+                d["belgeler"] = [dict(b) for b in belgeler]
+                sonuc.append(d)
+        return sonuc
+
+    def ice_aktar(self, cihaz_id: int | None, sohbet: dict) -> bool:
+        """Yedekteki bir sohbeti ekler (aynı başlık ve oluşturma zamanlı sohbet varsa atlar)."""
+        with closing(self._baglan()) as c, c:
+            if c.execute(
+                "SELECT 1 FROM sohbet WHERE cihaz_id IS ? AND baslik = ? AND olusturma = ?",
+                (cihaz_id, sohbet["baslik"], sohbet["olusturma"]),
+            ).fetchone():
+                return False
+            sabit_adet = c.execute(
+                "SELECT COUNT(*) FROM sohbet WHERE cihaz_id IS ? AND sabit = 1", (cihaz_id,)
+            ).fetchone()[0]
+            sabit = int(bool(sohbet.get("sabit")) and sabit_adet < self.AZAMI_SABIT)
+            sid = c.execute(
+                "INSERT INTO sohbet (cihaz_id, baslik, olusturma, guncelleme, sabit, baslik_elle) "
+                "VALUES (?, ?, ?, ?, ?, 1)",
+                (cihaz_id, sohbet["baslik"], sohbet["olusturma"], sohbet["guncelleme"], sabit),
+            ).lastrowid
+            c.executemany(
+                "INSERT INTO mesaj (sohbet_id, rol, metin, ts, yildiz) VALUES (?, ?, ?, ?, ?)",
+                [(sid, m["rol"], m["metin"], m["ts"], m["yildiz"]) for m in sohbet["mesajlar"]],
+            )
+            c.executemany(
+                "INSERT INTO belge (sohbet_id, ad, metin, sayfa) VALUES (?, ?, ?, ?)",
+                [(sid, b["ad"], b["metin"], b["sayfa"]) for b in sohbet["belgeler"]],
+            )
+        return True
+
     # --- Sohbete yüklenen belgeler (PDF, Word, metin) ---
     AZAMI_BELGE = 5
 

@@ -1,0 +1,137 @@
+"""💾 Yedekle / geri yükle: bir cihazın sohbetleri, kaydedilen cevapları, kişisel hafızası,
+cevap tarzı ve bekleyen hatırlatıcıları tek bir JSON dosyasında.
+
+Yedek yalnızca kullanıcının telefonunda kalır (kendisi nereye gönderirse oraya gider).
+Geri yüklerken mevcut veriler silinmez; yedektekiler eklenir, aynıları atlanır.
+"""
+
+import datetime as dt
+import re
+
+from server.ai.core.hatirlatici import Cozum, HatirlaticiDeposu, HatirlaticiHatasi
+from server.ai.core.kisisel_hafiza import HafizaHatasi, KisiselHafiza
+from server.ai.core.sohbet_deposu import ROLLER, SohbetDeposu
+
+UYGULAMA = "BÖRÜ"
+SURUM = 1
+AZAMI_SOHBET = 2000
+AZAMI_MESAJ = 5000  # sohbet başına
+AZAMI_METIN = 200_000  # karakter (mesaj ya da belge)
+_ZAMAN = re.compile(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$")
+
+
+class YedekHatasi(ValueError):
+    pass
+
+
+def disa_aktar(
+    cihaz_id: int | None, sd: SohbetDeposu, hafiza: KisiselHafiza, hatirlaticilar: HatirlaticiDeposu
+) -> dict:
+    return {
+        "uygulama": UYGULAMA,
+        "surum": SURUM,
+        "tarih": dt.datetime.now().isoformat(timespec="seconds"),
+        "sohbetler": sd.disa_aktar(cihaz_id),
+        "hafiza": [{"metin": b["metin"], "kaynak": b["kaynak"]} for b in hafiza.liste(cihaz_id)],
+        "talimat": hafiza.talimat(cihaz_id),
+        "hatirlaticilar": [
+            {"zaman": h["zaman"], "metin": h["metin"]} for h in hatirlaticilar.bekleyenler(cihaz_id)
+        ],
+    }
+
+
+def _metin(x, sinir: int = AZAMI_METIN) -> str:
+    if not isinstance(x, str):
+        raise YedekHatasi("Yedek dosyası bozuk.")
+    return x[:sinir]
+
+
+def _zaman(x) -> str:
+    simdi = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return x.replace("T", " ") if isinstance(x, str) and _ZAMAN.match(x) else simdi
+
+
+def _sohbet(s) -> dict:
+    if not isinstance(s, dict) or not isinstance(s.get("mesajlar"), list):
+        raise YedekHatasi("Yedek dosyası bozuk.")
+    mesajlar = []
+    for m in s["mesajlar"][:AZAMI_MESAJ]:
+        if not isinstance(m, dict) or m.get("rol") not in ROLLER:
+            raise YedekHatasi("Yedek dosyası bozuk.")
+        mesajlar.append(
+            {
+                "rol": m["rol"],
+                "metin": _metin(m.get("metin")),
+                "ts": _zaman(m.get("ts")),
+                "yildiz": int(m.get("yildiz") is True or m.get("yildiz") == 1),
+            }
+        )
+    belgeler = []
+    for b in (s.get("belgeler") or [])[: SohbetDeposu.AZAMI_BELGE]:
+        if not isinstance(b, dict):
+            raise YedekHatasi("Yedek dosyası bozuk.")
+        sayfa = b.get("sayfa")
+        belgeler.append(
+            {
+                "ad": _metin(b.get("ad"), 200),
+                "metin": _metin(b.get("metin")),
+                "sayfa": sayfa if isinstance(sayfa, int) and not isinstance(sayfa, bool) else 0,
+            }
+        )
+    baslik = _metin(s.get("baslik") or "Sohbet", 80).strip() or "Sohbet"
+    return {
+        "baslik": baslik,
+        "olusturma": _zaman(s.get("olusturma")),
+        "guncelleme": _zaman(s.get("guncelleme")),
+        "sabit": s.get("sabit") in (1, True),
+        "mesajlar": mesajlar,
+        "belgeler": belgeler,
+    }
+
+
+def ice_aktar(
+    cihaz_id: int | None,
+    veri,
+    sd: SohbetDeposu,
+    hafiza: KisiselHafiza,
+    hatirlaticilar: HatirlaticiDeposu,
+) -> dict:
+    """Yedeği ekler; ne kadarının eklendiğini döndürür. Bozuk dosyada hiçbir şey eklenmez."""
+    if not isinstance(veri, dict) or veri.get("uygulama") != UYGULAMA:
+        raise YedekHatasi("Bu bir BÖRÜ yedek dosyası değil.")
+    if veri.get("surum") != SURUM:
+        raise YedekHatasi("Bu yedek BÖRÜ'nün başka bir sürümünden; uygulamayı güncelle.")
+    ham = veri.get("sohbetler") or []
+    if not isinstance(ham, list) or len(ham) > AZAMI_SOHBET:
+        raise YedekHatasi("Yedek dosyası bozuk ya da çok büyük.")
+    sohbetler = [_sohbet(s) for s in ham]  # önce hepsi doğrulanır
+    sonuc = {"sohbet": 0, "atlanan_sohbet": 0, "hafiza": 0, "hatirlatici": 0, "talimat": False}
+    for s in sohbetler:
+        if sd.ice_aktar(cihaz_id, s):
+            sonuc["sohbet"] += 1
+        else:
+            sonuc["atlanan_sohbet"] += 1
+    for b in veri.get("hafiza") or []:
+        try:
+            if isinstance(b, dict) and hafiza.ekle(cihaz_id, _metin(b.get("metin"), 500), "elle"):
+                sonuc["hafiza"] += 1
+        except (HafizaHatasi, YedekHatasi):
+            continue
+    talimat = veri.get("talimat")
+    if isinstance(talimat, str) and talimat.strip() and not hafiza.talimat(cihaz_id):
+        try:
+            hafiza.talimat_yaz(cihaz_id, talimat)
+            sonuc["talimat"] = True
+        except HafizaHatasi:
+            pass
+    mevcut = {(h["zaman"], h["metin"]) for h in hatirlaticilar.bekleyenler(cihaz_id)}
+    for h in veri.get("hatirlaticilar") or []:
+        try:
+            zaman = dt.datetime.fromisoformat(str(h.get("zaman")))
+            if (zaman.isoformat(timespec="seconds"), h.get("metin")) in mevcut:
+                continue
+            hatirlaticilar.ekle(cihaz_id, Cozum(zaman=zaman, metin=_metin(h.get("metin"), 200)))
+            sonuc["hatirlatici"] += 1
+        except (AttributeError, ValueError, HatirlaticiHatasi):
+            continue
+    return sonuc

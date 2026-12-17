@@ -423,6 +423,7 @@ SOHBET_HTML = """
       {% if not token_modu and not play %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
       <button id="sohbetler-ac">💬 Sohbetler</button>
       <button id="kaydedilenler-ac">⭐ Kaydedilenler</button>
+      <button id="yazdir-ac">🖨️ Sohbeti PDF yap</button>
       <button id="ayarlar-ac">⚙️ Yapay zekâ ayarları</button>
       <button data-komut="neden">🧭 Son cevap neden?</button>
       <button data-komut="karar özeti">📊 Öğrendiklerim</button>
@@ -489,6 +490,11 @@ SOHBET_HTML = """
       <div id="hatirlatici-liste" class="hatirlatici-liste"></div>
       <h3>🧠 Kişisel hafıza</h3>
       <div id="hafiza-govde"></div>
+      <h3>💾 Yedek</h3>
+      <p class="ayar-not">Sohbetlerin, kaydettiğin cevaplar, kişisel hafıza, cevap tarzı ve hatırlatıcılar tek bir dosyaya kaydedilir. Telefon değiştirirken yeni telefonda “Yedekten yükle” ile geri getirirsin. Dosyayı kimseyle paylaşma: içinde sohbetlerin var.</p>
+      <div class="rehber-dugmeler"><button id="yedek-al" type="button" class="rehber-dugme">⬇️ Yedek al</button><button id="yedek-yukle" type="button" class="rehber-dugme anahtar-gir">⬆️ Yedekten yükle</button></div>
+      <input type="file" id="yedek-dosya" accept=".json,application/json,application/octet-stream,text/plain" hidden>
+      <p id="yedek-durum" class="ayar-not"></p>
       <h3>🎨 Resim çizme</h3>
       <p id="resim-anahtar-durum" class="ayar-not"></p>
       <div id="resim-anahtar-dugmeler" class="rehber-dugmeler"></div>
@@ -2187,6 +2193,91 @@ SOHBET_HTML = """
     }
     $('ses-hizi').addEventListener('change', (e) => { localStorage.setItem(HIZ_KEY, e.target.value); hiziUygula(); });
     hiziUygula();
+    // 💾 Yedekle / geri yükle
+    function dosyaIndir(ad, mime, icerik) {
+      if (window.BoruAndroid && window.BoruAndroid.dosyaKaydet) return window.BoruAndroid.dosyaKaydet(ad, mime, icerik);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([icerik], { type: mime }));
+      a.download = ad;
+      document.body.appendChild(a); a.click(); a.remove();
+      return 'indirildi';
+    }
+    function yedekDurum(m) { $('yedek-durum').textContent = m; }
+    $('yedek-al').addEventListener('click', async () => {
+      yedekDurum('Yedek hazırlanıyor…');
+      try {
+        const res = await fetch('/v1/yedek', { headers: basliklar() });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const veri = await res.json();
+        const ad = 'boru-yedek-' + veri.tarih.slice(0, 10) + '.json';
+        const sonuc = dosyaIndir(ad, 'application/json', JSON.stringify(veri));
+        const ozet = veri.sohbetler.length + ' sohbet, ' + veri.hafiza.length + ' hafıza bilgisi';
+        if (String(sonuc).startsWith('hata')) { yedekDurum('Yedek kaydedilemedi: ' + sonuc.slice(5)); return; }
+        const yer = (sonuc === 'kaydedildi' || sonuc === 'indirildi') ? 'İndirilenler (Download) klasörüne' : sonuc + ' konumuna';
+        yedekDurum('✓ ' + ad + ' ' + yer + ' kaydedildi (' + ozet + '). Yeni telefona taşıyıp “Yedekten yükle” ile açabilirsin.');
+      } catch (e) { yedekDurum('Yedek alınamadı: ' + e.message); }
+    });
+    $('yedek-yukle').addEventListener('click', () => $('yedek-dosya').click());
+    $('yedek-dosya').addEventListener('change', async (e) => {
+      const dosya = e.target.files[0];
+      e.target.value = '';
+      if (!dosya) return;
+      yedekDurum('Yedek yükleniyor…');
+      try {
+        const metin = await dosya.text();
+        let veri;
+        try { veri = JSON.parse(metin); } catch (_) { yedekDurum('Bu dosya bir BÖRÜ yedeği değil.'); return; }
+        const res = await fetch('/v1/yedek', { method: 'POST', headers: basliklar(), body: JSON.stringify(veri) });
+        const s = await res.json().catch(() => ({}));
+        if (!res.ok) { yedekDurum(s.hata || ('Yüklenemedi: HTTP ' + res.status)); return; }
+        let m = '✓ ' + s.sohbet + ' sohbet, ' + s.hafiza + ' hafıza bilgisi, ' + s.hatirlatici + ' hatırlatıcı eklendi';
+        if (s.talimat) m += ', cevap tarzı geri geldi';
+        if (s.atlanan_sohbet) m += ' (' + s.atlanan_sohbet + ' sohbet zaten vardı)';
+        yedekDurum(m + '.');
+        hatirlaticilariEsitle();
+      } catch (err) { yedekDurum('Yüklenemedi: ' + err.message); }
+    });
+
+    // 🖨️ Sohbeti PDF olarak kaydet (yazdırma ekranından "PDF olarak kaydet")
+    function htmlKacis(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+    async function sohbetiYazdir() {
+      menu.classList.remove('acik');
+      if (!sohbetId) { alert('Önce bir sohbet başlat ya da aç.'); return; }
+      try {
+        const [res, liste] = await Promise.all([
+          fetch('/v1/sohbetler/' + sohbetId, { headers: basliklar() }),
+          fetch('/v1/sohbetler', { headers: basliklar() }).then((r) => r.json()).catch(() => ({})),
+        ]);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const bilgi = (liste.sohbetler || []).find((s) => s.id === sohbetId);
+        const baslik = bilgi ? bilgi.baslik : 'BÖRÜ sohbeti';
+        const parcalar = [];
+        for (const m of data.mesajlar) {
+          const k = document.createElement('div');
+          if (m.rol === 'BÖRÜ') mdYaz(k, m.metin); else k.textContent = m.metin;
+          parcalar.push('<section class="' + (m.rol === 'BÖRÜ' ? 'boru' : 'sen') + '"><h5>' + (m.rol === 'BÖRÜ' ? '🐺 BÖRÜ' : '👤 Sen') + ' · ' + htmlKacis(tarihYaz(m.ts)) + '</h5><div class="metin">' + k.innerHTML + '</div></section>');
+        }
+        const html = '<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>' + htmlKacis(baslik) + '</title><style>'
+          + 'body{font-family:system-ui,Roboto,sans-serif;color:#14213d;margin:24px;line-height:1.45;font-size:13px}'
+          + 'h1{font-size:20px;margin:0 0 4px}.alt{color:#5a6a88;font-size:11px;margin-bottom:16px}'
+          + 'section{border:1px solid #d5deee;border-radius:10px;padding:8px 12px;margin:0 0 10px;break-inside:avoid}'
+          + 'section.sen{background:#eef4ff}h5{margin:0 0 4px;font-size:11px;color:#5a6a88}'
+          + '.metin{white-space:pre-wrap}.metin.md{white-space:normal}.metin p{margin:0 0 6px}'
+          + 'table{border-collapse:collapse}th,td{border:1px solid #c9d4ea;padding:3px 6px}'
+          + 'pre,code{font-family:monospace;background:#f3f6fb;border-radius:4px}pre{padding:8px;white-space:pre-wrap}'
+          + 'blockquote{border-left:3px solid #1f6fe0;margin:4px 0;padding:2px 8px;color:#34476d}.kod-ust{display:none}'
+          + '</style></head><body><h1>' + htmlKacis(baslik) + '</h1><div class="alt">BÖRÜ ile yapılan sohbet · '
+          + data.mesajlar.length + ' mesaj · ' + new Date().toLocaleDateString('tr-TR') + '</div>' + parcalar.join('') + '</body></html>';
+        if (window.BoruAndroid && window.BoruAndroid.yazdir) { window.BoruAndroid.yazdir(baslik, html); return; }
+        const cerceve = document.createElement('iframe');
+        cerceve.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0';
+        document.body.appendChild(cerceve);
+        cerceve.srcdoc = html;
+        cerceve.onload = () => { cerceve.contentWindow.print(); setTimeout(() => cerceve.remove(), 60000); };
+      } catch (e) { alert('Sohbet hazırlanamadı: ' + e.message); }
+    }
+    $('yazdir-ac').addEventListener('click', sohbetiYazdir);
   </script>
 </body>
 </html>

@@ -58,4 +58,6 @@
     <string name="kisayol_sesli">Sesli sohbet</string>
     <string name="kisayol_kamera">Fotoğraf çek</string>
     <string name="kisayol_kapali">Bu kısayol şu an kullanılamıyor.</string>
+    <string name="widget_sor">BÖRÜ\'ye sor…</string>
+    <string name="widget_aciklama">BÖRÜ\'ye hızlıca yaz, konuş ya da fotoğraf çek</string>
 </resources>
