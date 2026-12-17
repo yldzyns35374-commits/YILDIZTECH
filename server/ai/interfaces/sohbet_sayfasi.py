@@ -203,6 +203,12 @@ SOHBET_HTML = """
     .metin.md h4 { font-size: 1rem; }
     .metin.md ul, .metin.md ol { margin: 0.2em 0 0.6em; padding-left: 1.3em; }
     .metin.md li { margin: 0.18em 0; }
+    .metin.md .tablo { overflow-x: auto; margin: .3em 0 .7em; max-width: 100%; }
+    .metin.md table { border-collapse: collapse; font-size: .9em; min-width: 60%; }
+    .metin.md th, .metin.md td { border: 1px solid rgba(120,170,255,.3); padding: .3em .55em; text-align: left; vertical-align: top; }
+    .metin.md th { background: rgba(73,150,255,.18); color: #dbe7ff; }
+    .metin.md tr:nth-child(even) td { background: rgba(120,170,255,.06); }
+    .metin.md blockquote { margin: .3em 0 .6em; padding: .2em .7em; border-left: 3px solid rgba(73,150,255,.7); color: #c8d6f2; background: rgba(73,150,255,.07); border-radius: 0 8px 8px 0; }
     .metin.md hr { border: none; border-top: 1px solid rgba(120,170,255,.25); margin: .7em 0; }
     .metin.md code { background: rgba(120,170,255,.14); border-radius: 6px; padding: .05em .35em; font-size: .92em; }
     .kod { margin: .4em 0 .7em; border: 1px solid rgba(120,170,255,.3); border-radius: 12px; overflow: hidden; background: #050b1c; }
@@ -437,6 +443,7 @@ SOHBET_HTML = """
       <h2>⚙️ Yapay zekâ ayarları</h2>
       <div id="ayar-govde"></div>
       <h3>🔊 Sesli cevap</h3>
+      <label class="model-satiri"><span><b>🔤 Yazı boyutu</b><small>Yalnızca bu cihazda</small></span><select id="yazi-boyutu"><option value="kucuk">Küçük</option><option value="normal">Normal</option><option value="buyuk">Büyük</option><option value="cokbuyuk">Çok büyük</option></select></label>
       <label class="model-satiri"><input type="checkbox" id="sesli-oku"><span><b>Cevapları sesli oku</b><small>Mikrofonla sorduğunda zaten sesli okunur</small></span></label>
       <h3>✍️ Cevap tarzı</h3>
       <p class="ayar-not">BÖRÜ nasıl cevap versin? Örn: "Kısa ve maddeler halinde yaz", "Bana öğretmen gibi adım adım anlat", "Kod örneklerini Python ile ver".</p>
@@ -576,6 +583,59 @@ SOHBET_HTML = """
       kutu.append(ust, pre);
       return kutu;
     }
+    // Matematik: modelin LaTeX'ini okunur düz yazıya çevirir (\\( \\), \\[ \\], $$ $$, $..$ içinde)
+    const LATEX_SEMBOL = { times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠', approx: '≈', equiv: '≡', infty: '∞', pi: 'π', alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', theta: 'θ', lambda: 'λ', mu: 'μ', sigma: 'σ', Sigma: 'Σ', omega: 'ω', Omega: 'Ω', phi: 'φ', epsilon: 'ε', sum: 'Σ', prod: '∏', int: '∫', partial: '∂', nabla: '∇', to: '→', rightarrow: '→', leftarrow: '←', Rightarrow: '⇒', Leftrightarrow: '⇔', iff: '⇔', implies: '⇒', in: '∈', notin: '∉', subset: '⊂', cup: '∪', cap: '∩', forall: '∀', exists: '∃', angle: '∠', circ: '∘', degree: '°', cdots: '⋯', ldots: '…', dots: '…', quad: '  ', qquad: '    ', log: 'log', ln: 'ln', sin: 'sin', cos: 'cos', tan: 'tan', lim: 'lim', max: 'max', min: 'min' };
+    const UST = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻', '=': '⁼', '(': '⁽', ')': '⁾', 'n': 'ⁿ', 'i': 'ⁱ', 'x': 'ˣ' };
+    const ALT = { '0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉', '+': '₊', '-': '₋', '=': '₌', '(': '₍', ')': '₎' };
+    function usAlt(ic, tablo, isaret) {
+      const tum = [...ic].every((c) => tablo[c]);
+      return tum ? [...ic].map((c) => tablo[c]).join('') : isaret + (ic.length > 1 ? '(' + ic + ')' : ic);
+    }
+    function latexDuz(s) {
+      const sade = (x) => /^[\\w.²³]+$/.test(x) ? x : '(' + x + ')';
+      for (let i = 0; i < 6; i++) {
+        const once = s;
+        s = s.replace(/\\\\[dt]?frac\\{([^{}]*)\\}\\{([^{}]*)\\}/g, (_, a, b) => sade(a) + '/' + sade(b));
+        s = s.replace(/\\\\sqrt\\[([^\\]]*)\\]\\{([^{}]*)\\}/g, (_, n, x) => usAlt(n, UST, '') + '√' + sade(x));
+        s = s.replace(/\\\\sqrt\\{([^{}]*)\\}/g, (_, x) => '√' + sade(x));
+        s = s.replace(/\\\\(?:text|mathrm|mathbf|mathit|operatorname|boxed)\\{([^{}]*)\\}/g, '$1');
+        if (s === once) break;
+      }
+      s = s.replace(/\\^\\\\circ|\\^\\{\\\\circ\\}/g, '°');
+      s = s.replace(/\\\\([A-Za-z]+)/g, (m, ad) => LATEX_SEMBOL[ad] !== undefined ? LATEX_SEMBOL[ad] : (/^(left|right|big|Big|displaystyle)$/.test(ad) ? '' : m));
+      s = s.replace(/\\\\[,;:! ]/g, ' ').replace(/\\\\%/g, '%').replace(/\\\\\\{/g, '{').replace(/\\\\\\}/g, '}');
+      s = s.replace(/\\^\\{([^{}]*)\\}|\\^([\\w+-])/g, (_, a, b) => usAlt(a !== undefined ? a : b, UST, '^'));
+      s = s.replace(/_\\{([^{}]*)\\}|_(\\d)/g, (_, a, b) => usAlt(a !== undefined ? a : b, ALT, '_'));
+      return s.replace(/[{}]/g, '').replace(/ {2,}/g, ' ').trim();
+    }
+    function matematik(metin) {
+      return metin
+        .replace(/\\$\\$([\\s\\S]+?)\\$\\$/g, (_, x) => '\\n' + latexDuz(x) + '\\n')
+        .replace(/\\\\\\[([\\s\\S]+?)\\\\\\]/g, (_, x) => '\\n' + latexDuz(x) + '\\n')
+        .replace(/\\\\\\(([\\s\\S]+?)\\\\\\)/g, (_, x) => latexDuz(x))
+        .replace(/\\$([^$\\n]{1,200}?)\\$/g, (m, x) => /[\\\\^_{}=]/.test(x) ? latexDuz(x) : m);
+    }
+    const TABLO_AYRAC = /^\\s*\\|?\\s*:?-{2,}:?\\s*(\\|\\s*:?-{2,}:?\\s*)*\\|?\\s*$/;
+    function tabloHucreleri(s) {
+      return s.trim().replace(/^\\|/, '').replace(/\\|$/, '').split('|').map((h) => h.trim());
+    }
+    function tabloYap(satirlar) {
+      const kap = document.createElement('div'); kap.className = 'tablo';
+      const t = document.createElement('table');
+      const bas = document.createElement('thead'); const tr0 = document.createElement('tr');
+      const basliklar = tabloHucreleri(satirlar[0]);
+      for (const h of basliklar) { const th = document.createElement('th'); satirIci(th, h); tr0.appendChild(th); }
+      bas.appendChild(tr0); t.appendChild(bas);
+      const govde = document.createElement('tbody');
+      for (const s of satirlar.slice(2)) {
+        const tr = document.createElement('tr');
+        const hucreler = tabloHucreleri(s);
+        for (let i = 0; i < basliklar.length; i++) { const td = document.createElement('td'); satirIci(td, hucreler[i] || ''); tr.appendChild(td); }
+        govde.appendChild(tr);
+      }
+      t.appendChild(govde); kap.appendChild(t);
+      return kap;
+    }
     function mdYaz(el, metin) {
       el.textContent = '';
       el.classList.add('md');
@@ -589,16 +649,30 @@ SOHBET_HTML = """
           el.appendChild(kodBlogu(dilVar ? ilk.trim() : '', kod.replace(/\\n$/, '')));
           return;
         }
-        let liste = null, paragraf = null;
-        for (const satir of parca.split('\\n')) {
-          const s = satir.trimEnd();
+        let liste = null, paragraf = null, alinti = null;
+        const satirlar = matematik(parca).split('\\n');
+        for (let j = 0; j < satirlar.length; j++) {
+          const s = satirlar[j].trimEnd();
           let m;
-          if (!s.trim()) { liste = null; paragraf = null; continue; }
-          if ((m = s.match(/^(#{1,4})\\s+(.*)$/))) {
+          if (!s.trim()) { liste = null; paragraf = null; alinti = null; continue; }
+          if (s.trim().startsWith('|') && j + 1 < satirlar.length && TABLO_AYRAC.test(satirlar[j + 1])) {
+            liste = null; paragraf = null; alinti = null;
+            const tablo = [s, satirlar[j + 1]];
+            j += 2;
+            while (j < satirlar.length && satirlar[j].trim().startsWith('|')) tablo.push(satirlar[j++]);
+            j--;
+            el.appendChild(tabloYap(tablo));
+          } else if ((m = s.match(/^\\s*>\\s?(.*)$/))) {
             liste = null; paragraf = null;
+            if (!alinti) { alinti = document.createElement('blockquote'); el.appendChild(alinti); }
+            else alinti.appendChild(document.createElement('br'));
+            satirIci(alinti, m[1]);
+          } else if ((m = s.match(/^(#{1,4})\\s+(.*)$/))) {
+            liste = null; paragraf = null; alinti = null;
             const h = document.createElement(m[1].length <= 2 ? 'h3' : 'h4');
             satirIci(h, m[2]); el.appendChild(h);
           } else if ((m = s.match(/^\\s*(?:[-*•])\\s+(.*)$/)) || (m = s.match(/^\\s*(\\d+)[.)]\\s+(.*)$/))) {
+            alinti = null;
             const sirali = m.length === 3;
             const tur = sirali ? 'OL' : 'UL';
             if (!liste || liste.tagName !== tur) {
@@ -610,9 +684,9 @@ SOHBET_HTML = """
             const li = document.createElement('li');
             satirIci(li, sirali ? m[2] : m[1]); liste.appendChild(li);
           } else if (/^\\s*(?:-{3,}|\\*{3,})\\s*$/.test(s)) {
-            liste = null; paragraf = null; el.appendChild(document.createElement('hr'));
+            liste = null; paragraf = null; alinti = null; el.appendChild(document.createElement('hr'));
           } else {
-            liste = null;
+            liste = null; alinti = null;
             if (!paragraf) { paragraf = document.createElement('p'); el.appendChild(paragraf); }
             else paragraf.appendChild(document.createElement('br'));
             satirIci(paragraf, s);
@@ -1297,7 +1371,9 @@ SOHBET_HTML = """
     panel.addEventListener('click', (e) => { if (e.target === panel) panel.classList.remove('open'); });
 
     // Açılışta: kaldığın sohbet
-    if (sohbetId && !(TOKEN_MODU && !token())) sohbetiYukle(sohbetId).then((ok) => { if (!ok) { log.textContent = ''; karsilama(); } });
+    const acilisYuklemesi = (sohbetId && !(TOKEN_MODU && !token()))
+      ? sohbetiYukle(sohbetId).then((ok) => { if (!ok) { log.textContent = ''; karsilama(); } })
+      : Promise.resolve();
 
     // Yapay zekâ cevabını bildirme
     const bildirPencere = $('bildir-pencere');
@@ -1912,6 +1988,54 @@ SOHBET_HTML = """
       dugmeyiGuncelle();
       input.focus();
     });
+    // 🔤 Yazı boyutu (yalnızca bu cihazda)
+    const YAZI_KEY = 'boru_yazi_boyutu';
+    const YAZI_BOYUTLARI = { kucuk: '14px', normal: '16px', buyuk: '18px', cokbuyuk: '20px' };
+    function yaziBoyutu(k) {
+      if (!YAZI_BOYUTLARI[k]) k = 'normal';
+      document.documentElement.style.fontSize = YAZI_BOYUTLARI[k];
+      localStorage.setItem(YAZI_KEY, k);
+      $('yazi-boyutu').value = k;
+    }
+    yaziBoyutu(localStorage.getItem(YAZI_KEY) || 'normal');
+    $('yazi-boyutu').addEventListener('change', (e) => yaziBoyutu(e.target.value));
+
+    // 📥 Başka uygulamadan BÖRÜ'ye paylaşılanlar ve uygulama kısayolları (Android)
+    function base64Dosya(d) {
+      const ikili = atob(d.veri);
+      const bayt = new Uint8Array(ikili.length);
+      for (let i = 0; i < ikili.length; i++) bayt[i] = ikili.charCodeAt(i);
+      return new File([bayt], d.ad || 'dosya', { type: d.mime || '' });
+    }
+    function paylasilaniAl() {
+      if (!window.BoruAndroid || !window.BoruAndroid.paylasilanAl) return;
+      let p;
+      try { p = JSON.parse(window.BoruAndroid.paylasilanAl() || 'null'); } catch (e) { return; }
+      if (!p) return;
+      if (p.tur === 'eylem') {
+        if (p.eylem === 'yeni') yeniSohbet();
+        else if (p.eylem === 'sesli') { yeniSohbet(); sesliBaslat(); }
+        return;
+      }
+      yeniSohbet();
+      if (p.tur === 'metin') {
+        input.value = String(p.metin || '').slice(0, 4000);
+        dugmeyiGuncelle(); input.focus();
+        return;
+      }
+      if (p.tur === 'dosyalar') {
+        const dosyalar = (p.dosyalar || []).map(base64Dosya);
+        const resimler = dosyalar.filter((f) => f.type.startsWith('image/'));
+        const belgeler = dosyalar.filter((f) => !f.type.startsWith('image/'));
+        if (p.metin) { input.value = String(p.metin).slice(0, 4000); dugmeyiGuncelle(); }
+        if (resimler.length) gorselGonder(resimler, 'foto');
+        else if (belgeler.length) belgeGonder(belgeler);
+        if (p.atlanan) addBubble(p.atlanan + ' dosya çok büyük ya da desteklenmiyor, atlandı.', 'ai');
+      }
+    }
+    // Açılışta kaldığın sohbet yüklenirken gelen paylaşım, yüklemeden sonra işlenir
+    window.__boruPaylasilanVar = () => acilisYuklemesi.finally(paylasilaniAl);
+    window.__boruPaylasilanVar();
   </script>
 </body>
 </html>

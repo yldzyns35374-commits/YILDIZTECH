@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uygulama simgesine basılı tutunca çıkan kısayollar -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="yeni"
+        android:enabled="true"
+        android:icon="@drawable/kisayol_yeni"
+        android:shortcutShortLabel="@string/kisayol_yeni"
+        android:shortcutDisabledMessage="@string/kisayol_kapali">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="tech.yildiz.boru"
+            android:targetClass="tech.yildiz.boru.MainActivity"
+            android:data="boru:yeni" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="sesli"
+        android:enabled="true"
+        android:icon="@drawable/kisayol_sesli"
+        android:shortcutShortLabel="@string/kisayol_sesli"
+        android:shortcutDisabledMessage="@string/kisayol_kapali">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="tech.yildiz.boru"
+            android:targetClass="tech.yildiz.boru.MainActivity"
+            android:data="boru:sesli" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="kamera"
+        android:enabled="true"
+        android:icon="@drawable/kisayol_kamera"
+        android:shortcutShortLabel="@string/kisayol_kamera"
+        android:shortcutDisabledMessage="@string/kisayol_kapali">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="tech.yildiz.boru"
+            android:targetClass="tech.yildiz.boru.MainActivity"
+            android:data="boru:kamera" />
+    </shortcut>
+</shortcuts>

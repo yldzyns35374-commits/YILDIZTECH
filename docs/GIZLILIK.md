@@ -21,7 +21,7 @@ BÖRÜ, telefonunda çalışan, öğrenen bir Türkçe yapay zekâ asistanıdır
 
 Ayarlar → ⚙️ Yapay zekâ ayarları'nda seçtiğin model ve web araması tercihi de telefonda tutulur. Çizdirdiğin resimler saklanmaz; yalnızca ⬇ Kaydet dersen galerine (Resimler/BORU) kaydedilir.
 
-📸 Fotoğraf çek ile çektiğin fotoğraf, telefonun kamera uygulamasıyla çekilir ve yalnızca uygulamanın önbelleğindeki tek bir geçici dosyaya yazılır (galeriye kaydedilmez, bir sonraki çekimde silinir). BÖRÜ kamera izni istemez. Eklediğin fotoğraf ve videolar telefonda saklanmaz (yalnızca sohbet ekranında küçük bir önizleme olarak görünür, uygulama kapanınca kaybolur).
+Başka bir uygulamadan **Paylaş → BÖRÜ'ye sor** ile gönderdiğin yazı, fotoğraf ya da belge yalnızca o an sohbete eklenir; fotoğraflar telefonda küçültülür, hiçbiri diske kaydedilmez. Sonrası, 📎 ile eklenen içerikle aynıdır. 📸 Fotoğraf çek ile çektiğin fotoğraf, telefonun kamera uygulamasıyla çekilir ve yalnızca uygulamanın önbelleğindeki tek bir geçici dosyaya yazılır (galeriye kaydedilmez, bir sonraki çekimde silinir). BÖRÜ kamera izni istemez. Eklediğin fotoğraf ve videolar telefonda saklanmaz (yalnızca sohbet ekranında küçük bir önizleme olarak görünür, uygulama kapanınca kaybolur).
 
 Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. Android'in otomatik yedeklemesi açıksa, Android bu verileri senin Google hesabına şifreli olarak yedekleyebilir. Bu yedeği Google yönetir, BÖRÜ'nün geliştiricisi göremez.
 

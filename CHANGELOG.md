@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Tablolar, formüller, Paylaş → BÖRÜ, kısayollar, yazı boyutu (Android sürüm 21)
+- **Tablolar ve alıntılar:** cevaplardaki Markdown tabloları gerçek tablo olarak (dar ekranda yana kaydırılır), `>` alıntılar kenar çizgili gösterilir
+- **Formüller:** modelin LaTeX yazımı (`\(x^2\)`, `\frac{1}{2}`, `\sqrt{16}`, `\times`, `\le`…) okunur düz yazıya çevrilir: x², 1/2, √16, ×, ≤. "$5" gibi para tutarlarına dokunulmaz
+- **📥 Paylaş → BÖRÜ'ye sor:** başka uygulamadan yazı, fotoğraf (en çok 5), PDF ya da Word paylaşılınca yeni sohbette açılır; fotoğraf hemen analiz edilir, belge eklenip özetlenir, yazı kutuya konur (yeni `GelenPaylasim.java`)
+- **Kısayollar:** uygulama simgesine basılı tutunca ✏️ Yeni sohbet, 🎙️ Sesli sohbet, 📸 Fotoğraf çek
+- **🔤 Yazı boyutu:** ⚙️ ayarlarında Küçük / Normal / Büyük / Çok büyük (bu cihazda saklanır)
+- 2 yeni test (716 → 718)
+
 ## Yayınlanmamış — Devam önerileri, sabitleme, kamera (Android sürüm 20)
 - **💡 Devam önerileri:** buluttan gelen her cevabın altında sorabileceğin 3 kısa soru; dokununca sorulur. Cevabı geciktirmez, cevap geldikten sonra ayrıca istenir (`POST /v1/oneriler`, cevapta `oneri: true`). Komut cevaplarında çıkmaz; ⚙️ ayarlarından kapatılabilir (`oneriler: acik|kapali`)
 - **Başlangıç önerileri:** boş sohbette dilekçe yaz, matematik çöz, resim çiz, hatırlatıcı, gündem, ilginç bilgi

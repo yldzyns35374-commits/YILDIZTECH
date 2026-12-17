@@ -88,6 +88,10 @@ public class MainActivity extends Activity {
     private View menuCapasi;
     /** 📎 ile açılan dosya seçicinin sonucu bekleyen geri çağrısı. */
     private ValueCallback<Uri[]> dosyaGeriCagrisi;
+    /** 📥 Paylaşılan içerik ya da kısayol eylemi: sayfa hazır olunca JS bunu çeker. */
+    private volatile String paylasilan;
+    private boolean sayfaHazir;
+    private boolean kisayolKamera;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -119,8 +123,46 @@ public class MainActivity extends Activity {
         }
         geriTusunuBagla();
         startBoru();
+        if (savedInstanceState == null) gelenIntent(getIntent());
         // Sunucu modu açık bırakıldıysa (ör. sistem servisi kapattıysa) yeniden başlat
         if (!PLAY && prefs.getBoolean(BoruCekirdek.SUNUCU_MODU, false)) SunucuServisi.baslat(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        gelenIntent(intent);
+    }
+
+    /** "Paylaş → BÖRÜ" ve uygulama simgesine basılı tutunca çıkan kısayollar. */
+    private void gelenIntent(Intent i) {
+        if (i == null) return;
+        Uri veri = i.getData();
+        if (veri != null && "boru".equals(veri.getScheme())) {
+            String eylem = veri.getSchemeSpecificPart();
+            if ("kamera".equals(eylem)) {
+                kisayolKamera = true;
+                if (!kameraAc()) kisayolKamera = false;
+            } else if ("yeni".equals(eylem) || "sesli".equals(eylem)) {
+                paylasilaniKoy("{\"tur\":\"eylem\",\"eylem\":\"" + eylem + "\"}");
+            }
+            return;
+        }
+        if (!GelenPaylasim.paylasimMi(i)) return;
+        Toast.makeText(this, R.string.paylasim_aliniyor, Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String j = GelenPaylasim.coz(this, i);
+            runOnUiThread(() -> {
+                if (j == null) Toast.makeText(this, R.string.paylasim_bos, Toast.LENGTH_LONG).show();
+                else paylasilaniKoy(j);
+            });
+        }, "boru-paylasim").start();
+    }
+
+    private void paylasilaniKoy(String json) {
+        paylasilan = json;
+        if (sayfaHazir) web.evaluateJavascript("window.__boruPaylasilanVar&&window.__boruPaylasilanVar()", null);
     }
 
     // ------------------------------------------------------------ başlatma
@@ -210,6 +252,10 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) {
                 view.evaluateJavascript(VOICE_SHIM, null);
                 showWeb();
+                sayfaHazir = true;
+                if (paylasilan != null) {
+                    view.evaluateJavascript("window.__boruPaylasilanVar&&window.__boruPaylasilanVar()", null);
+                }
             }
         });
     }
@@ -458,6 +504,14 @@ public class MainActivity extends Activity {
         }
 
         /** Web başlığındaki ⋮ menüsünden: Android ayarları (sunucu modu, Groq, sürüm). */
+        /** 📥 Bekleyen paylaşılan içerik (JSON) ya da boş; bir kez verilir. */
+        @JavascriptInterface
+        public String paylasilanAl() {
+            String j = paylasilan;
+            paylasilan = null;
+            return j == null ? "" : j;
+        }
+
         @JavascriptInterface
         public void menu() {
             runOnUiThread(MainActivity.this::ayarMenusunuGoster);
@@ -502,6 +556,17 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_KAMERA) {
+            if (kisayolKamera) {
+                kisayolKamera = false;
+                File f = KameraSaglayici.dosya(this);
+                if (resultCode == RESULT_OK && f.length() > 0) {
+                    new Thread(() -> {
+                        String j = GelenPaylasim.fotograf(f);
+                        if (j != null) runOnUiThread(() -> paylasilaniKoy(j));
+                    }, "boru-kamera").start();
+                }
+                return;
+            }
             if (dosyaGeriCagrisi != null) {
                 File f = KameraSaglayici.dosya(this);
                 boolean cekildi = resultCode == RESULT_OK && f.length() > 0;

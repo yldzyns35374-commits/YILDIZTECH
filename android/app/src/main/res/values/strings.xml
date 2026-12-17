@@ -51,4 +51,11 @@
     <string name="welcome_start">Başla</string>
     <string name="welcome_key">Groq anahtarı gir</string>
     <string name="start_error">BÖRÜ başlatılamadı:\n%1$s</string>
+    <string name="paylas_hedef">BÖRÜ\'ye sor</string>
+    <string name="paylasim_aliniyor">BÖRÜ\'ye aktarılıyor…</string>
+    <string name="paylasim_bos">Paylaşılan içerik okunamadı ya da desteklenmiyor (yazı, fotoğraf, PDF, Word).</string>
+    <string name="kisayol_yeni">Yeni sohbet</string>
+    <string name="kisayol_sesli">Sesli sohbet</string>
+    <string name="kisayol_kamera">Fotoğraf çek</string>
+    <string name="kisayol_kapali">Bu kısayol şu an kullanılamıyor.</string>
 </resources>
