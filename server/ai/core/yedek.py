@@ -59,14 +59,23 @@ def _sohbet(s) -> dict:
     for m in s["mesajlar"][:AZAMI_MESAJ]:
         if not isinstance(m, dict) or m.get("rol") not in ROLLER:
             raise YedekHatasi("Yedek dosyası bozuk.")
-        mesajlar.append(
-            {
-                "rol": m["rol"],
-                "metin": _metin(m.get("metin")),
-                "ts": _zaman(m.get("ts")),
-                "yildiz": int(m.get("yildiz") is True or m.get("yildiz") == 1),
-            }
-        )
+        mesaj = {
+            "rol": m["rol"],
+            "metin": _metin(m.get("metin")),
+            "ts": _zaman(m.get("ts")),
+            "yildiz": int(m.get("yildiz") is True or m.get("yildiz") == 1),
+        }
+        surumler = m.get("surumler")
+        if m["rol"] == "BÖRÜ" and isinstance(surumler, list):
+            surumler = [_metin(x) for x in surumler if isinstance(x, str)]
+            surumler = surumler[-SohbetDeposu.AZAMI_SURUM :]
+            if len(surumler) > 1:
+                surum = m.get("surum")
+                if not isinstance(surum, int) or isinstance(surum, bool):
+                    surum = len(surumler) - 1
+                surum = min(max(surum, 0), len(surumler) - 1)
+                mesaj.update(surumler=surumler, surum=surum, metin=surumler[surum])
+        mesajlar.append(mesaj)
     belgeler = []
     for b in (s.get("belgeler") or [])[: SohbetDeposu.AZAMI_BELGE]:
         if not isinstance(b, dict):

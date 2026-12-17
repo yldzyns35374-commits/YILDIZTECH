@@ -243,6 +243,7 @@ class _Soru:
     yeni: bool = False  # sohbet bu istekle açıldı (otomatik başlık için)
     derin: bool = False  # 🧠 Derin düşün
     gorsel: bool = False  # son gönderilen fotoğrafa takip sorusu
+    yeniden: tuple[int, int] | None = None  # 🔁 (soru_id, cevap_id): cevaba yeni sürüm
 
 
 def _soru_al() -> _Soru:
@@ -265,13 +266,24 @@ def _soru_al() -> _Soru:
             _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
         )
     yeni = "sohbet" in data and data.get("sohbet") is None
+    sohbet_id = _sohbet_coz(data, k, text)
+    yeniden = None
+    cevap_id = data.get("yeniden")
+    if cevap_id is not None:
+        if not isinstance(cevap_id, int) or isinstance(cevap_id, bool) or sohbet_id is None or yeni:
+            raise _IstekHatasi((jsonify({"hata": "Geçersiz yeniden üretme isteği."}), 400))
+        soru_id = SohbetDeposu().yeniden_hazirla(sohbet_id, cevap_id, text)
+        if soru_id is None:
+            raise _IstekHatasi((jsonify({"hata": "Bu cevap yeniden üretilemedi."}), 409))
+        yeniden = (soru_id, cevap_id)
     return _Soru(
         text,
         k,
-        _sohbet_coz(data, k, text),
+        sohbet_id,
         yeni,
         derin=data.get("derin") is True,
         gorsel=data.get("gorsel") is True,
+        yeniden=yeniden,
     )
 
 
@@ -318,10 +330,10 @@ def _sor(s: _Soru, **akis):
     Sohbete belge yüklenmişse (komut değilse) soru belgenin ilgili parçalarıyla cevaplanır.
     """
     sd = SohbetDeposu() if s.sohbet_id is not None else None
-    okunan, hatalar = _baglantilari_oku(s, sd, akis.get("on_status"))
+    okunan, hatalar = ([], []) if s.yeniden else _baglantilari_oku(s, sd, akis.get("on_status"))
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
-        _gecmisi_yukle(sd, s.sohbet_id)
+        _gecmisi_yukle(sd, s.sohbet_id, s.yeniden[0] if s.yeniden else None)
         brain._turn_source = "diger"
         if hatalar and not okunan:
             brain.history.append(("Sen", s.metin))
@@ -345,7 +357,10 @@ def _sor(s: _Soru, **akis):
             reply = brain.handle(
                 s.metin, kapsamlar=s.kimlik.kapsamlar, cihaz_id=s.kimlik.cihaz_id, **akis
             )
-        if sd is not None:
+        if sd is not None and s.yeniden:
+            reply.ids = s.yeniden
+            reply.ek["surumler"], reply.ek["surum"] = sd.surum_ekle(s.yeniden[1], reply.full)
+        elif sd is not None:
             reply.ids = (
                 sd.ekle(s.sohbet_id, "Sen", s.metin),
                 sd.ekle(s.sohbet_id, "BÖRÜ", reply.full),
@@ -456,12 +471,17 @@ def _gorsel_takip(s: _Soru) -> Reply:
     return brain.gorsel_analiz(kayit[1], s.metin, kayit[2], takip=True)
 
 
-def _gecmisi_yukle(sd: SohbetDeposu | None, sohbet_id: int | None) -> None:
-    """Beyne sohbetin son mesajlarını ve (varsa) eski kısmın özetini verir."""
+def _gecmisi_yukle(
+    sd: SohbetDeposu | None, sohbet_id: int | None, oncesi: int | None = None
+) -> None:
+    """Beyne sohbetin son mesajlarını ve (varsa) eski kısmın özetini verir.
+
+    oncesi: yeniden üretmede o sorudan önceki mesajlar (eski cevap modele gösterilmez).
+    """
     if sd is None:
         brain.sohbet_ozeti = brain.proje_talimati = ""
         return
-    brain.history = sd.gecmis(sohbet_id)
+    brain.history = sd.gecmis(sohbet_id, oncesi=oncesi)
     brain.sohbet_ozeti = sd.ozet(sohbet_id)[0]
     brain.proje_talimati = _proje_metni(sd.sohbet_projesi(sohbet_id))
 
@@ -653,8 +673,19 @@ def kaydedilenler():
 @app.route("/v1/mesajlar/<int:mesaj_id>", methods=["PATCH"])
 @kapsam_gerekli(kapsam.SOHBET)
 def mesaj_guncelle(mesaj_id: int):
-    """{"yildiz": true|false}: BÖRÜ cevabını kaydeder ya da kaydı kaldırır."""
-    yildiz = _json().get("yildiz")
+    """{"yildiz": true|false}: BÖRÜ cevabını kaydeder ya da kaydı kaldırır.
+    {"surum": n}: yeniden üretilmiş cevabın gösterilen sürümünü seçer."""
+    data = _json()
+    if "surum" in data:
+        n = data["surum"]
+        if not isinstance(n, int) or isinstance(n, bool):
+            return jsonify({"hata": "surum bir sayı olmalı."}), 400
+        with brain_lock:
+            metin = SohbetDeposu().surum_sec(mesaj_id, kimlik().cihaz_id, n)
+        if metin is None:
+            return jsonify({"hata": "Sürüm bulunamadı."}), 404
+        return jsonify({"surum": n, "metin": metin})
+    yildiz = data.get("yildiz")
     if not isinstance(yildiz, bool):
         return jsonify({"hata": "yildiz true ya da false olmalı."}), 400
     if not SohbetDeposu().yildizla(mesaj_id, kimlik().cihaz_id, yildiz):

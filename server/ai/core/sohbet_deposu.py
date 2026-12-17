@@ -4,6 +4,7 @@ Sohbetler telefonda (veri klasöründe) durur. Her cihaz yalnızca kendi sohbetl
 sahip (parola) cihaz_id = None, eşleştirilmiş cihazlar kendi kimlikleriyle.
 """
 
+import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -77,8 +78,14 @@ class SohbetDeposu:
                     olusturma TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 """)
-            if "yildiz" not in {r["name"] for r in c.execute("PRAGMA table_info(mesaj)")}:
-                c.execute("ALTER TABLE mesaj ADD COLUMN yildiz INTEGER NOT NULL DEFAULT 0")
+            msutunlar = {r["name"] for r in c.execute("PRAGMA table_info(mesaj)")}
+            for ad, tanim in (
+                ("yildiz", "INTEGER NOT NULL DEFAULT 0"),
+                ("surumler", "TEXT NOT NULL DEFAULT ''"),  # JSON: cevabın tüm sürümleri
+                ("surum", "INTEGER NOT NULL DEFAULT 0"),  # gösterilen sürümün sırası
+            ):
+                if ad not in msutunlar:
+                    c.execute(f"ALTER TABLE mesaj ADD COLUMN {ad} {tanim}")
 
     def _baglan(self):
         c = sqlite3.connect(self.yol)
@@ -202,22 +209,91 @@ class SohbetDeposu:
             sonuc.append(d)
         return sonuc
 
-    def gecmis(self, sohbet_id: int, son: int = 24) -> list[tuple[str, str]]:
-        """Beyne verilecek son mesajlar (eskiden yeniye)."""
+    def gecmis(
+        self, sohbet_id: int, son: int = 24, oncesi: int | None = None
+    ) -> list[tuple[str, str]]:
+        """Beyne verilecek son mesajlar (eskiden yeniye); oncesi verilirse o mesajdan öncekiler."""
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT rol, metin FROM mesaj WHERE sohbet_id = ? ORDER BY id DESC LIMIT ?",
-                (sohbet_id, max(1, son)),
+                "SELECT rol, metin FROM mesaj WHERE sohbet_id = ? AND id < ? "
+                "ORDER BY id DESC LIMIT ?",
+                (sohbet_id, oncesi if oncesi is not None else 2**62, max(1, son)),
             ).fetchall()
         return [(r["rol"], r["metin"]) for r in reversed(rows)]
 
     def mesajlar(self, sohbet_id: int) -> list[dict]:
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT id, rol, metin, ts, yildiz FROM mesaj WHERE sohbet_id = ? ORDER BY id",
+                "SELECT id, rol, metin, ts, yildiz, surumler, surum FROM mesaj "
+                "WHERE sohbet_id = ? ORDER BY id",
                 (sohbet_id,),
             ).fetchall()
-        return [dict(r) for r in rows]
+        sonuc = []
+        for r in rows:
+            d = dict(r)
+            d["surumler"] = _surumler(d["surumler"])
+            if not d["surumler"]:
+                del d["surumler"], d["surum"]
+            sonuc.append(d)
+        return sonuc
+
+    # --- ‹ 1/2 › Cevap sürümleri: yeniden üretilen cevap aynı mesaja yeni sürüm olarak eklenir ---
+    AZAMI_SURUM = 10
+
+    def yeniden_hazirla(self, sohbet_id: int, cevap_id: int, soru: str) -> int | None:
+        """Cevap bu sohbette BÖRÜ'nün mesajıysa ve hemen öncesinde bu soru varsa sonrasını
+        siler ve sorunun kimliğini döndürür; değilse hiçbir şeye dokunmaz (None)."""
+        with closing(self._baglan()) as c, c:
+            cevap = c.execute(
+                "SELECT id FROM mesaj WHERE id = ? AND sohbet_id = ? AND rol = 'BÖRÜ'",
+                (cevap_id, sohbet_id),
+            ).fetchone()
+            soru_row = c.execute(
+                "SELECT id, rol, metin FROM mesaj WHERE sohbet_id = ? AND id < ? "
+                "ORDER BY id DESC LIMIT 1",
+                (sohbet_id, cevap_id),
+            ).fetchone()
+            if cevap is None or soru_row is None or soru_row["rol"] != "Sen":
+                return None
+            if soru_row["metin"] != soru:
+                return None
+            c.execute("DELETE FROM mesaj WHERE sohbet_id = ? AND id > ?", (sohbet_id, cevap_id))
+            c.execute(
+                "UPDATE sohbet SET ozet = '', ozet_son = 0 WHERE id = ? AND ozet_son >= ?",
+                (sohbet_id, soru_row["id"]),
+            )
+            return int(soru_row["id"])
+
+    def surum_ekle(self, cevap_id: int, metin: str) -> tuple[list[str], int]:
+        """Yeni sürümü ekleyip gösterilen yapar; (tüm sürümler, gösterilen sıra)."""
+        with closing(self._baglan()) as c, c:
+            row = c.execute(
+                "SELECT metin, surumler FROM mesaj WHERE id = ?", (cevap_id,)
+            ).fetchone()
+            surumler = _surumler(row["surumler"]) or [row["metin"]]
+            surumler = [*surumler, metin][-self.AZAMI_SURUM :]
+            c.execute(
+                "UPDATE mesaj SET metin = ?, surumler = ?, surum = ? WHERE id = ?",
+                (metin, json.dumps(surumler, ensure_ascii=False), len(surumler) - 1, cevap_id),
+            )
+        return surumler, len(surumler) - 1
+
+    def surum_sec(self, mesaj_id: int, cihaz_id: int | None, surum: int) -> str | None:
+        """Gösterilen sürümü değiştirir (sohbet geçmişi de bu sürümle devam eder)."""
+        with closing(self._baglan()) as c, c:
+            row = c.execute(
+                "SELECT m.surumler FROM mesaj m JOIN sohbet s ON s.id = m.sohbet_id "
+                "WHERE m.id = ? AND m.rol = 'BÖRÜ' AND s.cihaz_id IS ?",
+                (mesaj_id, cihaz_id),
+            ).fetchone()
+            surumler = _surumler(row["surumler"]) if row else []
+            if not 0 <= surum < len(surumler):
+                return None
+            c.execute(
+                "UPDATE mesaj SET metin = ?, surum = ? WHERE id = ?",
+                (surumler[surum], surum, mesaj_id),
+            )
+            return surumler[surum]
 
     def liste(self, cihaz_id: int | None, son: int = 50, proje_id: int | None = None) -> list[dict]:
         """Sohbetler; proje_id verilirse yalnızca o projedekiler."""
@@ -382,14 +458,21 @@ class SohbetDeposu:
             sonuc = []
             for s in sohbetler:
                 mesajlar = c.execute(
-                    "SELECT rol, metin, ts, yildiz FROM mesaj WHERE sohbet_id = ? ORDER BY id",
+                    "SELECT rol, metin, ts, yildiz, surumler, surum FROM mesaj "
+                    "WHERE sohbet_id = ? ORDER BY id",
                     (s["id"],),
                 ).fetchall()
                 belgeler = c.execute(
                     "SELECT ad, metin, sayfa FROM belge WHERE sohbet_id = ? ORDER BY id", (s["id"],)
                 ).fetchall()
                 d = {k: s[k] for k in ("baslik", "olusturma", "guncelleme", "sabit", "proje")}
-                d["mesajlar"] = [dict(m) for m in mesajlar]
+                d["mesajlar"] = []
+                for m in mesajlar:
+                    md = dict(m)
+                    md["surumler"] = _surumler(md["surumler"])
+                    if not md["surumler"]:
+                        del md["surumler"], md["surum"]
+                    d["mesajlar"].append(md)
                 d["belgeler"] = [dict(b) for b in belgeler]
                 sonuc.append(d)
         return sonuc
@@ -426,8 +509,20 @@ class SohbetDeposu:
                 ),
             ).lastrowid
             c.executemany(
-                "INSERT INTO mesaj (sohbet_id, rol, metin, ts, yildiz) VALUES (?, ?, ?, ?, ?)",
-                [(sid, m["rol"], m["metin"], m["ts"], m["yildiz"]) for m in sohbet["mesajlar"]],
+                "INSERT INTO mesaj (sohbet_id, rol, metin, ts, yildiz, surumler, surum) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        sid,
+                        m["rol"],
+                        m["metin"],
+                        m["ts"],
+                        m["yildiz"],
+                        json.dumps(m["surumler"], ensure_ascii=False) if m.get("surumler") else "",
+                        m.get("surum", 0),
+                    )
+                    for m in sohbet["mesajlar"]
+                ],
             )
             c.executemany(
                 "INSERT INTO belge (sohbet_id, ad, metin, sayfa) VALUES (?, ?, ?, ?)",
@@ -466,6 +561,16 @@ class SohbetDeposu:
                 (sohbet_id,),
             ).fetchall()
         return [dict(r) for r in rows]
+
+
+def _surumler(ham) -> list[str]:
+    if not ham:
+        return []
+    try:
+        liste = json.loads(ham)
+    except ValueError:
+        return []
+    return [x for x in liste if isinstance(x, str)] if isinstance(liste, list) else []
 
 
 def _kesit(metin: str, aranan: str, genislik: int = 70) -> str:

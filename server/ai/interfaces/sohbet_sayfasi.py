@@ -55,7 +55,7 @@ SOHBET_HTML = """
         background-position: 0 0, 0 0, 60% 0;
       }
     }
-    header, #log, .alt, #mod-seritleri, #duzenleme { position: relative; z-index: 1; }
+    header, #log, .alt, #mod-seritleri, #duzenleme, #bul-cubugu { position: relative; z-index: 1; }
 
     header {
       display: flex; align-items: center; gap: 0.75rem;
@@ -209,6 +209,23 @@ SOHBET_HTML = """
     .metin.md th { background: rgba(73,150,255,.18); color: #dbe7ff; }
     .metin.md tr:nth-child(even) td { background: rgba(120,170,255,.06); }
     .metin.md blockquote { margin: .3em 0 .6em; padding: .2em .7em; border-left: 3px solid rgba(73,150,255,.7); color: #c8d6f2; background: rgba(73,150,255,.07); border-radius: 0 8px 8px 0; }
+    #bul-cubugu { display: none; align-items: center; gap: .3rem; padding: .4rem .6rem; background: rgba(8,16,34,.92); border-bottom: 1px solid rgba(73,150,255,.3); }
+    #bul-cubugu.acik { display: flex; }
+    #bul-girdi { flex: 1; min-width: 0; background: #050b1c; color: var(--yazi); border: 1px solid rgba(73,150,255,.4); border-radius: 10px; padding: .45rem .65rem; font-size: .95rem; }
+    #bul-sayac { font-size: .8rem; color: var(--soluk); min-width: 2.6rem; text-align: center; }
+    #bul-cubugu button { background: none; border: none; color: #cfe0ff; font-size: 1.1rem; padding: .3rem .45rem; cursor: pointer; border-radius: 8px; }
+    #bul-cubugu button:disabled { opacity: .35; cursor: default; }
+    ::highlight(bul) { background-color: rgba(255, 210, 60, .35); }
+    ::highlight(bul-aktif) { background-color: #ffb300; color: #111; }
+    .msg.bul-isik .balon { outline: 2px solid #ffb300; }
+    #alinti-serit { background: rgba(73,150,255,.16); color: #cfe0ff; }
+    #alinti-serit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #alinti-dugme { position: fixed; z-index: 30; background: var(--mavi, #1f6fe0); color: #fff; border: none; border-radius: 18px; padding: .45rem .85rem; font-size: .88rem; box-shadow: 0 4px 16px rgba(0,0,0,.4); cursor: pointer; }
+    #alinti-dugme[hidden] { display: none; }
+    .alinti-kutu { display: block; margin-bottom: .35rem; padding: .2rem .55rem; border-left: 3px solid rgba(255,255,255,.7); background: rgba(255,255,255,.12); border-radius: 0 8px 8px 0; font-size: .88em; opacity: .9; white-space: pre-wrap; max-height: 7.5em; overflow: hidden; }
+    .surum-gez { display: inline-flex; align-items: center; gap: .1rem; margin-right: .3rem; font-size: .78rem; color: var(--soluk); }
+    .surum-gez button { background: none; border: none; color: #cfe0ff; font-size: 1.05rem; padding: 0 .35rem; cursor: pointer; line-height: 1; }
+    .surum-gez button:disabled { opacity: .3; cursor: default; }
     .tablo-sar { margin: .3em 0 .7em; }
     .tablo-sar > .tablo { margin-bottom: .25em; }
     .grafik-dugme, .grafik-tur { background: none; border: 1px solid rgba(73,150,255,.45); color: #9cc4ff; border-radius: 10px; padding: .12rem .55rem; font-size: .78rem; cursor: pointer; }
@@ -420,6 +437,10 @@ SOHBET_HTML = """
     html.acik .grafik-ipucu { background: #ffffff; color: #14213d; border-color: rgba(31,111,224,.35); }
     html.acik .grafik-dugme, html.acik .grafik-tur, html.acik .baglanti-notu a { color: #1f5fbf; border-color: rgba(31,111,224,.4); }
     html.acik .baglanti-notu .hata { color: #a4520f; border-color: rgba(164,82,15,.4); }
+    html.acik #bul-cubugu { background: rgba(248,250,254,.96); border-color: rgba(31,111,224,.25); }
+    html.acik #bul-girdi { background: #f5f8fd; }
+    html.acik #bul-cubugu button, html.acik .surum-gez button { color: #1d3767; }
+    html.acik #alinti-serit { color: #1d3767; }
     html.acik .sohbet-eslesme { color: #4a5a78; }
     html.acik #sesli-mod { background: rgba(238, 243, 251, 0.97); }
     html.acik #sesli-durum { color: #1d3767; }
@@ -474,6 +495,7 @@ SOHBET_HTML = """
       {% if not token_modu and not play %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
       <button id="sohbetler-ac">💬 Sohbetler</button>
       <button id="kaydedilenler-ac">⭐ Kaydedilenler</button>
+      <button id="bul-ac">🔍 Sohbette bul</button>
       <button id="yazdir-ac">🖨️ Sohbeti PDF yap</button>
       <button id="ayarlar-ac">⚙️ Yapay zekâ ayarları</button>
       <button data-komut="neden">🧭 Son cevap neden?</button>
@@ -485,10 +507,18 @@ SOHBET_HTML = """
       {% if token_modu %}<button id="cikis">🚪 Bu cihazın eşleşmesini unut</button>{% endif %}
     </div>
 
+    <div id="bul-cubugu" role="search">
+      <input id="bul-girdi" type="search" placeholder="Sohbette bul…" aria-label="Sohbette bul" autocomplete="off" enterkeyhint="search">
+      <span id="bul-sayac" aria-live="polite"></span>
+      <button type="button" id="bul-onceki" title="Önceki (daha eski)" aria-label="Önceki eşleşme">↑</button>
+      <button type="button" id="bul-sonraki" title="Sonraki (daha yeni)" aria-label="Sonraki eşleşme">↓</button>
+      <button type="button" id="bul-kapat" title="Kapat" aria-label="Aramayı kapat">✕</button>
+    </div>
     <div id="log" aria-live="polite"></div>
 
     <div id="mod-seritleri">
       <div id="derin-serit" class="mod-serit"><span>🧠 Derin düşünme açık: zor sorularda daha uzun ve dikkatli düşünür</span><button type="button" id="derin-kapat" title="Kapat" aria-label="Derin düşünmeyi kapat">✕</button></div>
+      <div id="alinti-serit" class="mod-serit"><span></span><button type="button" id="alinti-kapat" title="Alıntıyı kaldır" aria-label="Alıntıyı kaldır">✕</button></div>
       <div id="gorsel-serit" class="mod-serit"><span>📷 Fotoğraf hakkında soruyorsun</span><button type="button" id="gorsel-kapat" title="Kapat" aria-label="Fotoğraf sorularını bitir">✕</button></div>
     </div>
     <div id="duzenleme"><span>✏️ Mesajı düzenliyorsun</span><button id="duzenleme-iptal" type="button" title="Düzenlemeyi bırak" aria-label="Düzenlemeyi bırak">✕</button></div>
@@ -826,7 +856,7 @@ SOHBET_HTML = """
       balon.className = 'balon';
       const metin = document.createElement('span');
       metin.className = 'metin';
-      if (who === 'ai') mdYaz(metin, text); else metin.textContent = text;
+      if (who === 'ai') mdYaz(metin, text); else kullaniciMetni(metin, text);
       balon.appendChild(metin);
       const ipucu = document.createElement('span');
       ipucu.className = 'ipucu';
@@ -877,6 +907,7 @@ SOHBET_HTML = """
       const m = balon.querySelector('.metin');
       const ip = balon.querySelector('.ipucu');
       mdYaz(m, ayir > 0 ? tam.slice(0, ayir) : tam);
+      balon._metin = ayir > 0 ? tam.slice(0, ayir) : tam;
       if (ayir > 0) { ip.textContent = tam.slice(ayir + 2); ip.style.display = 'block'; }
       const bilgi = balon.querySelector('.alt-bilgi');
       bilgi.firstChild.textContent = saat();
@@ -894,7 +925,7 @@ SOHBET_HTML = """
         const pb = document.createElement('button');
         pb.className = 'bildir paylas'; pb.type = 'button'; pb.textContent = '📤';
         pb.title = 'Cevabı paylaş'; pb.setAttribute('aria-label', 'Cevabı paylaş');
-        pb.addEventListener('click', () => metniPaylas('BÖRÜ’nün cevabı', (soru ? 'Soru: ' + soru + '\\n\\n' : '') + (ayir > 0 ? tam.slice(0, ayir) : tam)));
+        pb.addEventListener('click', () => metniPaylas('BÖRÜ’nün cevabı', (soru ? 'Soru: ' + soru + '\\n\\n' : '') + balon._metin));
         bilgi.insertBefore(pb, kb.nextSibling);
         sesDugmesi(balon, ayir > 0 ? tam.slice(0, ayir) : tam);
       }
@@ -957,6 +988,13 @@ SOHBET_HTML = """
       if (aktifAkis) return;
       if (sonrasiVar(msg) && !confirm('Bu cevaptan sonraki mesajlar silinecek. Devam edilsin mi?')) return;
       sesDurdur();
+      const cevap = msg.nextElementSibling;
+      const cevapId = cevap && parseInt(cevap.dataset.cevap, 10);
+      if (cevapId) {  // eski cevap silinmez, yeni sürüm olarak eklenir (‹ 1/2 ›)
+        sonrakileriSil(msg);
+        send(soru, { yeniden: cevapId });
+        return;
+      }
       if (!(await sohbetiKes(soruId))) { addBubble('Bu cevap yeniden üretilemedi.', 'ai'); return; }
       sonrakileriSil(msg);
       send(soru);
@@ -1081,6 +1119,7 @@ SOHBET_HTML = """
             balonuDoldur(b, m.metin, sonSoru);
             if (sonBenim) mesajIslemleri(sonBenim, b, sonId, sonSoru);
             cevapIslemleri(b, m.id, m.yildiz);
+            if (m.surumler) surumGezgini(b, m.id, m.surumler, m.surum);
             sonBenim = null;
           }
         }
@@ -1107,9 +1146,10 @@ SOHBET_HTML = """
       input.value.trim() ? send() : startVoice();
     });
 
-    async function send(metinIstegi) {
-      const text = (metinIstegi || input.value).trim();
+    async function send(metinIstegi, secenek) {
+      let text = (metinIstegi || input.value).trim();
       if (!text || aktifAkis) return;
+      if (!metinIstegi && !duzenlenen) text = alintiliMetin(text);
       if (duzenlenen && !metinIstegi) {
         const d = duzenlenen;
         if (sonrasiVar(d.msg) && !confirm('Bu mesajdan sonraki mesajlar silinecek. Devam edilsin mi?')) return;
@@ -1147,7 +1187,7 @@ SOHBET_HTML = """
       try {
         const res = await fetch('/ask/akis', {
           method: 'POST', headers: basliklar(), signal: aktifAkis.signal,
-          body: JSON.stringify({ text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId, proje: sohbetId ? undefined : yeniProje })
+          body: JSON.stringify({ text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId, proje: sohbetId ? undefined : yeniProje, yeniden: secenek && secenek.yeniden })
         });
         if (TOKEN_MODU && res.status === 401) {
           localStorage.removeItem(TOKEN_KEY);
@@ -1185,6 +1225,7 @@ SOHBET_HTML = """
         balonuDoldur(balon, (son && son.reply) || akan || 'Cevap alınamadı.', text);
         if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
         if (son && son.cevap_id) cevapIslemleri(balon, son.cevap_id, false);
+        if (son && son.surumler) surumGezgini(balon, son.cevap_id, son.surumler, son.surum);
         if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
         baglantiCipi(balon, son);
         hatirlaticiOlaylari(son);
@@ -1597,7 +1638,7 @@ SOHBET_HTML = """
       sb.textContent = '🔊';
       sb.title = 'Sesli oku';
       sb.setAttribute('aria-label', 'Sesli oku');
-      sb.addEventListener('click', () => { if (konusanDugme === sb) sesDurdur(); else seslendir(metin, sb); });
+      sb.addEventListener('click', () => { if (konusanDugme === sb) sesDurdur(); else seslendir(balon._metin || metin, sb); });
       const once = bilgi.querySelector('.kopyala') || bilgi.querySelector('.bildir');
       bilgi.insertBefore(sb, once ? once.nextSibling : bilgi.firstChild);
     }
@@ -2664,6 +2705,170 @@ SOHBET_HTML = """
       k.querySelectorAll('.grafik, .grafik-dugme').forEach((e) => e.remove());
       return k.textContent;
     }
+    // ‹ 1/2 › Cevap sürümleri: 🔁 ile üretilen cevaplar aynı mesajda sürüm olarak durur.
+    function metniGuncelle(balon, tam) {
+      const ayir = tam.indexOf('\\n\\n(');
+      mdYaz(balon.querySelector('.metin'), ayir > 0 ? tam.slice(0, ayir) : tam);
+      const ip = balon.querySelector('.ipucu');
+      if (ayir > 0) { ip.textContent = tam.slice(ayir + 2); ip.style.display = 'block'; }
+      else { ip.textContent = ''; ip.style.display = 'none'; }
+      balon._metin = ayir > 0 ? tam.slice(0, ayir) : tam;
+    }
+    function surumGezgini(balon, cevapId, surumler, surum) {
+      const bilgi = balon.querySelector('.alt-bilgi');
+      if (!bilgi || !cevapId || !surumler || surumler.length < 2) return;
+      let g = bilgi.querySelector('.surum-gez');
+      if (!g) {
+        g = document.createElement('span'); g.className = 'surum-gez';
+        bilgi.insertBefore(g, bilgi.querySelector('.bildir') || bilgi.firstChild);
+      }
+      g.textContent = '';
+      const n = surumler.length;
+      const git = async (yeni) => {
+        if (aktifAkis || yeni < 0 || yeni >= n || yeni === surum) return;
+        try {
+          const res = await fetch('/v1/mesajlar/' + cevapId, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ surum: yeni }) });
+          if (!res.ok) return;
+          const d = await res.json();
+          sesDurdur();
+          metniGuncelle(balon, d.metin);
+          surumGezgini(balon, cevapId, surumler, yeni);
+        } catch (e) { /* bağlantı yoksa sürüm değişmez */ }
+      };
+      const geri = document.createElement('button'); geri.type = 'button'; geri.textContent = '‹';
+      geri.title = 'Önceki sürüm'; geri.setAttribute('aria-label', 'Önceki sürüm'); geri.disabled = surum <= 0;
+      geri.addEventListener('click', () => git(surum - 1));
+      const sayi = document.createElement('span'); sayi.textContent = (surum + 1) + '/' + n;
+      const ileri = document.createElement('button'); ileri.type = 'button'; ileri.textContent = '›';
+      ileri.title = 'Sonraki sürüm'; ileri.setAttribute('aria-label', 'Sonraki sürüm'); ileri.disabled = surum >= n - 1;
+      ileri.addEventListener('click', () => git(surum + 1));
+      g.append(geri, sayi, ileri);
+    }
+
+    // ✍️ Alıntıla ve sor: cevaptan seçilen parça bir sonraki soruya alıntı olarak eklenir.
+    let alinti = '';
+    const ALINTI_SINIRI = 1000;
+    const alintiDugme = document.createElement('button');
+    alintiDugme.type = 'button'; alintiDugme.id = 'alinti-dugme'; alintiDugme.textContent = '💬 Bunu sor';
+    alintiDugme.hidden = true;
+    document.body.appendChild(alintiDugme);
+    let secilen = '';
+    function alintiDugmesiniGizle() { alintiDugme.hidden = true; secilen = ''; }
+    function secimiDenetle() {
+      const sec = window.getSelection();
+      if (!sec || !sec.rangeCount || sec.isCollapsed) { alintiDugmesiniGizle(); return; }
+      const r = sec.getRangeAt(0);
+      const dugum = r.commonAncestorContainer;
+      const el = (dugum.nodeType === 1 ? dugum : dugum.parentElement);
+      const metin = el && el.closest('.msg.ai .metin');
+      const yazi = sec.toString().replace(/\\s+\\n/g, '\\n').trim();
+      if (!metin || yazi.length < 2 || (el.closest && el.closest('.grafik'))) { alintiDugmesiniGizle(); return; }
+      secilen = yazi.slice(0, ALINTI_SINIRI);
+      const k = r.getBoundingClientRect();
+      alintiDugme.hidden = false;
+      const g = alintiDugme.offsetWidth || 110, y = alintiDugme.offsetHeight || 34;
+      let ust = k.bottom + 10;
+      if (ust + y > window.innerHeight - 90) ust = Math.max(8, k.top - y - 56);
+      alintiDugme.style.top = ust + 'px';
+      alintiDugme.style.left = Math.min(Math.max(8, k.left + k.width / 2 - g / 2), window.innerWidth - g - 8) + 'px';
+    }
+    let secimZamani = null;
+    document.addEventListener('selectionchange', () => { clearTimeout(secimZamani); secimZamani = setTimeout(secimiDenetle, 180); });
+    alintiDugme.addEventListener('pointerdown', (e) => e.preventDefault());  // seçim kaybolmasın
+    alintiDugme.addEventListener('click', () => {
+      if (!secilen) return;
+      alintiAyarla(secilen);
+      const sec = window.getSelection(); if (sec) sec.removeAllRanges();
+      alintiDugmesiniGizle();
+      input.focus();
+    });
+    log.addEventListener('scroll', alintiDugmesiniGizle, { passive: true });
+    function alintiAyarla(yazi) {
+      alinti = yazi || '';
+      const serit = $('alinti-serit');
+      serit.querySelector('span').textContent = '💬 “' + (alinti.length > 90 ? alinti.slice(0, 89) + '…' : alinti) + '”';
+      serit.classList.toggle('acik', !!alinti);
+      dugmeyiGuncelle();
+    }
+    $('alinti-kapat').addEventListener('click', () => alintiAyarla(''));
+    function alintiliMetin(text) {
+      if (!alinti) return text;
+      const sonuc = alinti.split('\\n').map((s) => '> ' + s).join('\\n') + '\\n\\n' + text;
+      alintiAyarla('');
+      return sonuc;
+    }
+    function kullaniciMetni(el, text) {
+      const m = text.match(/^((?:> ?.*(?:\\n|$))+)\\n*([\\s\\S]*)$/);
+      if (!m) { el.textContent = text; return; }
+      const q = document.createElement('span'); q.className = 'alinti-kutu';
+      q.textContent = m[1].replace(/^> ?/gm, '').trim();
+      el.textContent = '';
+      el.append(q, document.createTextNode(m[2]));
+    }
+
+    // 🔍 Sohbette bul: eşleşmeler vurgulanır, ↑ ↓ ile aralarında gezilir.
+    const bulCubugu = $('bul-cubugu'), bulGirdi = $('bul-girdi'), bulSayac = $('bul-sayac');
+    let bulunan = [], bulSira = -1;
+    const VURGU = !!(window.CSS && CSS.highlights && window.Highlight);
+    function bulTemizle() { if (VURGU) { CSS.highlights.delete('bul'); CSS.highlights.delete('bul-aktif'); } }
+    function bulAra() {
+      const q = bulGirdi.value.trim().toLocaleLowerCase('tr-TR');
+      bulunan = [];
+      if (q.length >= 2) {
+        const yuruyucu = document.createTreeWalker(log, NodeFilter.SHOW_TEXT, {
+          acceptNode: (d) => (d.parentElement && d.parentElement.closest('.metin') && !d.parentElement.closest('.grafik'))
+            ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT,
+        });
+        let d;
+        while ((d = yuruyucu.nextNode())) {
+          const kucuk = d.data.toLocaleLowerCase('tr-TR');
+          if (kucuk.length !== d.data.length) continue;
+          let i = 0;
+          while ((i = kucuk.indexOf(q, i)) >= 0) {
+            const r = document.createRange(); r.setStart(d, i); r.setEnd(d, i + q.length);
+            bulunan.push(r); i += q.length;
+          }
+        }
+      }
+      bulSira = bulunan.length ? bulunan.length - 1 : -1;  // en yeniden başla
+      bulGoster(q);
+    }
+    function bulGoster(q) {
+      bulTemizle();
+      if (VURGU && bulunan.length) {
+        CSS.highlights.set('bul', new Highlight(...bulunan));
+        CSS.highlights.set('bul-aktif', new Highlight(bulunan[bulSira]));
+      }
+      bulSayac.textContent = bulunan.length ? (bulSira + 1) + '/' + bulunan.length : ((q || bulGirdi.value.trim()).length >= 2 ? 'Yok' : '');
+      $('bul-onceki').disabled = $('bul-sonraki').disabled = bulunan.length < 2;
+      if (bulSira >= 0) {
+        const el = bulunan[bulSira].startContainer.parentElement;
+        el.scrollIntoView({ block: 'center' });
+        if (!VURGU) { const m = el.closest('.msg'); m.classList.add('bul-isik'); setTimeout(() => m.classList.remove('bul-isik'), 900); }
+      }
+    }
+    function bulGit(adim) {
+      if (!bulunan.length) return;
+      bulSira = (bulSira + adim + bulunan.length) % bulunan.length;
+      bulGoster();
+    }
+    function bulAc() {
+      menu.classList.remove('acik');
+      bulCubugu.classList.add('acik');
+      bulGirdi.focus(); bulGirdi.select();
+      if (bulGirdi.value.trim()) bulAra();
+    }
+    function bulKapat() { bulCubugu.classList.remove('acik'); bulTemizle(); bulunan = []; bulSira = -1; }
+    let bulZamani = null;
+    bulGirdi.addEventListener('input', () => { clearTimeout(bulZamani); bulZamani = setTimeout(bulAra, 150); });
+    bulGirdi.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); bulGit(e.shiftKey ? 1 : -1); }
+      else if (e.key === 'Escape') bulKapat();
+    });
+    $('bul-onceki').addEventListener('click', () => bulGit(-1));
+    $('bul-sonraki').addEventListener('click', () => bulGit(1));
+    $('bul-kapat').addEventListener('click', bulKapat);
+    $('bul-ac').addEventListener('click', bulAc);
   </script>
 </body>
 </html>

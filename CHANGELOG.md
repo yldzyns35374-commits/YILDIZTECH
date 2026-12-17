@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Cevap sürümleri, alıntıla ve sor, sohbette bul (Android sürüm 26)
+- **‹ 1/2 › Cevap sürümleri:** 🔁 Yeniden üret artık eski cevabı silmez; yeni cevap aynı mesaja sürüm olarak eklenir (en çok 10). ‹ › ile sürümler arasında geçilir; seçilen sürüm sohbetin devamında kullanılır, sohbeti yeniden açınca ve yedekte korunur. Yeniden üretirken model eski cevabı görmez. `/ask` gövdesinde `yeniden: cevap_id`, `PATCH /v1/mesajlar/<id>` `{"surum": n}`
+- **✍️ Alıntıla ve sor:** cevaptan bir parça seçince "💬 Bunu sor" düğmesi çıkar; seçilen kısım bir sonraki soruna alıntı olarak eklenir ve balonda ayrı kutuda görünür
+- **🔍 Sohbette bul** (⋮ menüsü): açık sohbette yazılanı vurgular, ↑ ↓ ile eşleşmeler arasında gezilir
+- 6 yeni test (769 → 775)
+
 ## Yayınlanmamış — Bağlantı okuma, tablodan grafik (Android sürüm 25)
 - **🔗 Bağlantı okuma:** mesaja bir bağlantı yapıştırınca BÖRÜ sayfayı (ya da PDF'i) okur; yalnızca bağlantı gönderilirse sayfayı özetler, soruyla birlikte gönderilirse sayfaya dayanarak cevaplar. Sayfa sohbete belge olarak eklenir, takip soruları yeniden indirmeden cevaplanır. Cevabın altında okunan sayfanın çipi görünür. Güvenlik: yalnızca http/https ve varsayılan portlar; yerel ağ, loopback ve özel adresler (yönlendirmelerin her adımında da) reddedilir; en fazla 2 bağlantı, 3 MB. Yeni `core/baglanti.py`
 - **📊 Tablodan grafik:** sayısal sütunu olan tabloların altında "📊 Grafik" düğmesi; çubuk ⇄ çizgi, lejant, dokununca değerler, açık temada da uyumlu. Türkçe sayı yazımı (1.234,5 · %45 · 3,5 kg) okunur
