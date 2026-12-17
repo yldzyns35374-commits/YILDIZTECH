@@ -1,59 +1,62 @@
 # TÜRKOS — Durum Raporu
 
-**Aşama:** V0 (temel) · **Tarih:** 17 Aralık 2026
+**Aşama:** V2 (BoruService + sesli komut) kodu yazıldı · **Tarih:** 17 Aralık 2026
 
-## Oluşturulan dosyalar
-
-| Dosya / dizin | Ne |
-|---|---|
-| `turkos/README.md` | Giriş, belge dizini, prototip kullanımı |
-| `turkos/docs/01-teknik-mimari.md` | Katmanlı mimari, ilkeler, bileşenler, referans cihaz stratejisi |
-| `turkos/docs/02-klasor-yapisi.md` | Depo ve AOSP ağacı yerleşimi |
-| `turkos/docs/03-aosp-gelistirme-ortami.md` | Gradle ve AOSP ortamlarının kurulumu, imza anahtarı politikası |
-| `turkos/docs/04-boru-entegrasyon-mimarisi.md` | BÖRÜ akışı, süreç modeli, yetkiler, hafıza, öğrenme sınırları |
-| `turkos/docs/05-test-ve-guvenlik-plani.md` | Test piramidi, kabul testleri, tehdit modeli, kontrol listesi |
-| `turkos/docs/06-yol-haritasi.md` | V0–V5, her sürüm için çıkış ölçütü |
-| `turkos/apps/TurkosLauncher/` | **İlk çalışan prototip**: Kotlin ana ekran + BÖRÜ komut çubuğu + izin kapısı |
-| `turkos/apps/TurkosLauncher/Android.bp` | Aynı kaynakların AOSP derleme tanımı |
-| `turkos/aosp/device/turkos/` | Ürün tanımı (`turkos.mk`), Cuttlefish hedefi, overlay |
-| `turkos/aosp/scripts/` | `setup_build_env.sh`, `sync.sh`, `link_turkos.sh`, `build.sh` |
-| `.github/workflows/turkos.yml` | Launcher testi/lint/APK + betik kontrolleri için CI |
-
-## Çalıştığı doğrulananlar (bu ortamda gerçekten çalıştırıldı)
+## Bu ortamda gerçekten çalıştırılıp doğrulananlar
 
 | Ne | Sonuç |
 |---|---|
-| Launcher Kotlin birim testleri | ✅ **21/21 geçti** (KomutCozumleyici 8, IzinKapisi 6, BoruAsistan 7) |
-| `assembleDebug` | ✅ `TurkosLauncher-debug.apk` üretildi (~2,4 MB) |
-| `lintDebug` | ✅ hata yok; 3 bilgi amaçlı uyarı (AGP sürümü, API<31 yedek kuralı, compound drawable) |
-| APK izinleri (`aapt2 dump permissions`) | ✅ hiçbir Android izni istemiyor; HOME kategorisi kayıtlı |
-| `link_turkos.sh` | ✅ sahte AOSP ağacında bağları kurdu, tekrar çalıştırılabilir, var olan gerçek dizine dokunmayı reddetti |
+| `boru-core` birim testleri | ✅ **36/36** (test yöntemi sayısı: KomutCozumleyici 11, BoruAsistan 11, IzinKapisi 6, SesTanima 5, Protokol 3; yöntemlerin çoğu birden fazla durumu doğrular) |
+| `assembleDebug` | ✅ `BoruService-debug.apk` ve `TurkosLauncher-debug.apk` (~2,5 MB) |
+| `lintDebug` (iki uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
+| APK izinleri (`aapt2`) | ✅ Launcher: yalnızca `BORU` (signature) + `SET_ALARM` (normal). BoruService: `RECORD_AUDIO`. Başka izin yok |
+| `link_turkos.sh` | ✅ 4 bağ (device, launcher, BoruService, boru) sahte AOSP ağacında kuruldu |
 | Betikler: `bash -n` + `shellcheck` | ✅ temiz |
-| Python BÖRÜ (`server/ai`) | ✅ **120/120 test geçti** (önce 13 test kırıktı, toplama hatası vardı), ruff + black temiz |
+| Python BÖRÜ (`server/ai`) | ✅ 120/120 test (bu turda değişmedi) |
 
-## Doğrulanmayanlar (yazıldı ama çalıştırılamadı)
+## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 
 | Ne | Neden |
 |---|---|
-| Launcher'ın gerçek cihazda/emülatörde açılması | Bu ortamda KVM yok, emülatör çalışmıyor. **Sıradaki ilk iş:** bir Android 10+ cihaza `adb install` |
-| AOSP ürün tanımı ve `Android.bp` | AOSP ağacı indirilemedi (android.googlesource.com ağ izin listesinde değil; disk/RAM yetersiz) |
-| `sync.sh`, `build.sh`, `setup_build_env.sh` | Yalnızca sözdizimi/shellcheck kontrolü yapıldı |
-| `turkos_cf_x86_64.mk` içindeki Cuttlefish miras yolu | AOSP sürümüne göre değişebilir; ilk `lunch`ta doğrulanmalı |
-| `.github/workflows/turkos.yml` | GitHub'da henüz çalışmadı |
+| **Uygulamaların cihazda/emülatörde çalışması** — servis bağlantısı, onay ekranı, sesli komut, TTS, alarm/çevirici | Bu ortamda KVM yok, emülatör çalışmıyor. **İlk iş:** `docs/05` içindeki "V2 elle kabul testleri" |
+| Cihaz üstü Türkçe tanımanın gerçek cihazlarda bulunup bulunmadığı | Cihaza ve kurulu konuşma hizmetine bağlı; ölçülmedi |
+| AOSP `Android.bp` dosyaları (`turkos-boru-core`, `BoruService`, Launcher, AIDL filegroup) | AOSP ağacı indirilemedi |
+| SELinux taslağı (`aosp/device/turkos/common/sepolicy`) | Derlenmedi; bilinçli olarak etkin değil |
+| `.github/workflows/turkos.yml` (güncellendi) | GitHub'da henüz çalışmadı |
+
+## V2'de oluşturulan / değişen dosyalar
+
+| Dosya / dizin | Ne |
+|---|---|
+| `settings.gradle.kts`, `build.gradle.kts` | Gradle kökü `turkos/` altına taşındı; 3 modül |
+| `boru/core/` | BÖRÜ çekirdeği Launcher'dan ayrıldı (saf Kotlin) + `Android.bp` |
+| `boru/core/.../komut/KomutCozumleyici.kt` | + alarm, zamanlayıcı, çeviricide numara, isimle arama (V3'e yönlendirir) |
+| `boru/core/.../guvenlik/IzinKapisi.kt` | + `ALARM_KURMA`, `ARAMA`, `AG_SES_TANIMA`; iş parçacığı güvenli |
+| `boru/core/.../protokol/Protokol.kt` | Yanıtın Bundle'a doğrulamalı kodlanması |
+| `boru/core/.../ses/SesTanima.kt` | Güvenli sesli komut akışı kararı, Türkçe hata mesajları |
+| `boru/protocol/` | `IBoruService.aidl` + AOSP filegroup |
+| `services/BoruService/` | Servis, `IzinOnayActivity`, `SesliKomutActivity`, `IzinlerActivity` |
+| `apps/TurkosLauncher/` | Servis istemcisi, mikrofon düğmesi, TTS, yeni eylemler |
+| `aosp/device/turkos/common/turkos.mk` | `BoruService` imaja eklendi |
+| `aosp/scripts/link_turkos.sh` | + BoruService ve boru bağları |
+| `docs/01, 02, 03, 04, 05, 06`, `README.md` | V2'ye göre güncellendi |
 
 ## Henüz tamamlanmayan özellikler
 
-- **V1:** sistem imajı derlenmedi; Launcher'da arama, uygulama çekmecesi, uzun basma menüsü yok
-- **V2:** BoruService, sesli komut, sesli yanıt, asistan yüzeyi yok (Launcher "beni dinle"de izin ister, sonra "henüz geliştirilmedi" der)
-- **V3:** yerel model, hafıza, kişisel veri erişimi yok ("rehberimi göster" yalnızca izin akışını gösterir)
-- **V4–V5:** uygulama kapatma, doğrudan Wi-Fi kontrolü, SystemUI, OTA, doğrulanmış önyükleme yok
-- Fiziksel referans cihaz seçilmedi
+- **V2'den kalanlar:** asistan yüzeyi (güç tuşu paneli), medya kontrolü, denetim kaydının
+  kalıcı saklanması (şu an bellekte, servis süreci ölünce sıfırlanır), UI Automator
+  testleri, SELinux alanının etkinleştirilmesi, fiziksel referans cihaz
+- **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da arama, uygulama çekmecesi, uzun basma menüsü yok
+- **V3:** yerel model, hafıza, kişisel veri erişimi, isimle arama, tamamen yerel (Vosk/whisper) ses tanıma
+- **V4–V5:** uygulama kapatma, doğrudan Wi-Fi kontrolü, SystemUI, OTA, doğrulanmış önyükleme
 
-## Python BÖRÜ'de bu çalışmada düzeltilenler
+## Bilinen kısıtlar
 
-- `boru_brain._hybrid`: bulut denenmediğinde `UnboundLocalError` (bilinmeyen her soruda çöküyordu)
-- `web.py`: gömülü varsayılan şifre kaldırıldı; `/ask` 400/413 kodları ve `q`/`answer` alanları geri geldi
-- `cloud.py`: hata gövdesi sızıntısı ve tarayıcı taklidi yapan User-Agent kaldırıldı
-- Testler Groq ve kimlik doğrulamalı web ile uyumlu hale getirildi; `flask-httpauth` bağımlılığa eklendi
-- **Açık konu:** kapsam %71 (eşik geçici olarak %90'dan %70'e indirildi). Testsiz modüller:
-  `cihaz.py`, `arac.py`, `habit.py`, `ses.py`, `sensor_log.py`, `sensor_daemon.py`
+- Sayılar yazıyla söylenirse ("yedi buçukta") alarm anlaşılmaz; tanıyıcılar genellikle
+  rakam döndürür ("7 buçukta"), ancak bu cihazda doğrulanmadı.
+- Launcher, BoruService'ten **önce** kurulursa BORU iznini alamaz; Launcher yeniden kurulmalı.
+
+## Python BÖRÜ (önceki turdan açık konu)
+
+Kapsam %71 (eşik geçici %70). Testsiz modüller: `cihaz.py`, `arac.py`, `habit.py`,
+`ses.py`, `sensor_log.py`, `sensor_daemon.py`.

@@ -5,7 +5,11 @@
 
 android_app {
     name: "TurkosLauncher",
-    srcs: ["src/main/java/**/*.kt"],
+    srcs: [
+        "src/main/java/**/*.kt",
+        ":turkos-boru-aidl",
+    ],
+    static_libs: ["turkos-boru-core"],
     resource_dirs: ["src/main/res"],
     manifest: "src/main/AndroidManifest.xml",
     sdk_version: "current",

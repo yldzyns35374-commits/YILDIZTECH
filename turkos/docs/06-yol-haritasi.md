@@ -22,15 +22,20 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - CI: Gradle + Python + betik kontrolleri; AOSP derlemesi için kendi sunucumuzda gece derlemesi
 - **Çıkış ölçütü:** 5.1'deki V1 kabul testleri Cuttlefish'te geçer.
 
-## V2 — BÖRÜ entegrasyonu (tahmini 3 ay)
+## V2 — BÖRÜ entegrasyonu 🟡 kod yazıldı, cihazda doğrulanmadı
 
-- BoruService: ayrı APK, AIDL, `signature` izni, kendi SELinux alanı
-- Asistan yüzeyi (ekran üstü panel; güç tuşuna uzun basma ile)
-- Türkçe konuşma tanıma (düğmeyle dinleme) ve Türkçe sesli yanıt
-- Komut kümesi genişletme: uygulama aç, ayar ekranları, alarm/zamanlayıcı kur, arama yap
-  (onaylı), medya kontrolü
-- Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
-- UI Automator testleri, komut çözümleyici bulanık testi
+- [x] BoruService: ayrı APK, AIDL, `signature` izni, onay yalnızca servis ekranında
+- [x] Bas-konuş Türkçe konuşma tanıma (cihaz üstü öncelikli, ağ tanıma ayrı onaylı)
+- [x] Türkçe sesli yanıt (Android TTS)
+- [x] Komutlar: uygulama aç, ayar ekranları, alarm, zamanlayıcı, çeviricide numara
+- [x] İzinleri görme/geri alma ekranı ve denetim kaydı
+- [ ] Cihazda/emülatörde elle kabul testleri (bkz. 05, "V2 elle kabul testleri")
+- [ ] Asistan yüzeyi (güç tuşuna uzun basma ile açılan panel — `VoiceInteractionService`)
+- [ ] Medya kontrolü (oynat/duraklat)
+- [ ] BoruService SELinux alanının etkinleştirilmesi (AOSP derlemesi gerekli)
+- [ ] Denetim kaydının kalıcı saklanması (şu an süreç belleğinde, en fazla 200 satır)
+- [ ] UI Automator testleri, komut çözümleyici bulanık testi
+- [ ] Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
   penceresi olmadan hiçbir hassas işlem yapılamadığı testle gösterilir.
 

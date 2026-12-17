@@ -4,11 +4,11 @@
 
 | Düzey | Araç | Kapsam | Ne zaman | Durum |
 |---|---|---|---|---|
-| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı | her commit (CI) | ✅ V1'de var |
+| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 36 test |
 | Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 120 test |
 | Kabuk betikleri | `bash -n`, shellcheck | `turkos/aosp/scripts` | her commit (CI) | ✅ V1'de var |
 | Android lint | `lintDebug` | Manifest, kaynaklar, API düzeyleri | her commit (CI) | ✅ V1'de var |
-| Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi | V2 | ⏳ |
+| Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı |
 | Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
 | Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |
 | Bulanık test | Kotlin için Jazzer / Python için Hypothesis | Komut çözümleyiciye rastgele/uzun/bozuk Unicode girdi | V2 | ⏳ |
@@ -16,6 +16,18 @@
 
 **Bitti tanımı (her modül):** birim testleri yazılmış ve geçiyor, CI yeşil, lint temiz,
 belge güncel, bilinen kısıtlar `DURUM.md`'de yazılı. Çalışmayan kod "tamamlandı" sayılmaz.
+
+### V2 elle kabul testleri (cihazda / emülatörde)
+
+1. BoruService sonra Launcher kurulur; "kamera aç" çalışır (servis bağlantısı).
+2. BoruService kaldırılınca Launcher çökmez, "BÖRÜ servisine bağlanılamadı" der.
+3. Başka anahtarla imzalı bir test uygulaması `bindService` yaptığında `SecurityException` alır.
+4. Mikrofon düğmesi → BÖRÜ onayı → Android izni → "Dinliyorum…"; "Hayır" denince mikrofon açılmaz.
+5. Dinlerken ana ekran tuşuna basılırsa dinleme durur (gizlilik göstergesi söner).
+6. Cihaz üstü Türkçe yoksa ayrı "ses internete gidecek" onayı çıkar; reddedilirse dinlenmez.
+7. "7'de alarm kur" saat uygulamasını 07:00 alarmıyla açar; "112'yi ara" yalnızca çeviriciyi açar.
+8. "BÖRÜ İzinleri" ekranında mikrofon kapatılınca bir sonraki sesli komutta tekrar onay istenir.
+9. Sesli sorulan "saat kaç" yanıtı Türkçe okunur (cihazda tr-TR TTS sesi varsa).
 
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 
@@ -32,7 +44,11 @@ belge güncel, bilinen kısıtlar `DURUM.md`'de yazılı. Çalışmayan kod "tam
 | Kişisel veriler, mikrofon, kamera | BÖRÜ'nün izinsiz erişimi | İzin kapısı (varsayılan ret), Android izinleri, denetim kaydı | V1 ✅ / V2 |
 | Özel hafıza | BÖRÜ servisi veya kötü amaçlı uygulama tarafından okunması | Keystore anahtarı + kullanıcı kimlik doğrulaması zorunlu | V3 |
 | BÖRÜ eylemleri | İstem enjeksiyonu (ör. bir web sayfası/mesajın modele komut vermesi) | Model yalnızca izin listesinden eylem seçer; hassas eylemler her seferinde onay; dış içerik "veri" olarak etiketlenir | V3 |
-| BoruService | Başka uygulamaların servise bağlanıp eylem yaptırması | `signature` korumalı izin, SELinux alanı, çağıran UID denetimi | V2 |
+| BoruService | Başka uygulamaların servise bağlanıp eylem yaptırması | `signature` korumalı izin, her çağrıda `enforceCallingPermission`, çağıran paket denetim kaydında; SELinux alanı taslak | V2 ✅ (SELinux ⏳) |
+| İzin onayı | İmzalı bir istemcinin kullanıcı yerine onay vermesi | AIDL'de onay yöntemi yok; onay yalnızca BoruService ekranında | V2 ✅ |
+| Onay penceresi | Tapjacking (üstüne şeffaf pencere çizip "İzin ver"e bastırma) | `filterTouchesWhenObscured` | V2 ✅ |
+| Eylem yanıtı | Bozuk/sahte yanıtla istenmeyen eylem, `tel:` ile MMI/USSD kodu çalıştırma | `Protokol.coz()` doğrulaması, numara yalnızca rakam, ACTION_DIAL (CALL_PHONE yok) | V2 ✅ |
+| Mikrofon | Arka planda dinleme, sesin habersiz buluta gitmesi | Bas-konuş, ekran görünmezse iptal; ağ tanıma ayrı onay | V2 ✅ |
 | Bulut | Verinin habersiz gönderilmesi, anahtar sızıntısı | Varsayılan kapalı; gönderim önizlemesi; anahtar Keystore'da; TLS | V3 |
 | Sistem imajı | Kurcalanmış imaj/önyükleme | Android Verified Boot (AVB) kendi anahtarlarımızla, kilitli önyükleyici | V5 |
 | Güncellemeler | Sahte veya eski (downgrade) güncelleme | İmzalı OTA, A/B bölümler, geri alma koruması (rollback index) | V5 |

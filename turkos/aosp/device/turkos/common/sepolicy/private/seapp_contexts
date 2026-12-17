@@ -1,0 +1,2 @@
+# TASLAK — doğrulanmadı. BoruService'i platform_app yerine boru_app alanında çalıştırır.
+user=_app seinfo=platform name=tech.yildiz.turkos.boru domain=boru_app type=app_data_file levelFrom=all

@@ -11,16 +11,21 @@
 
 ```bash
 # Android SDK (komut satırı araçları) kuruluysa:
-cd turkos/apps/TurkosLauncher
+cd turkos
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew testDebugUnitTest   # JVM birim testleri (emülatör gerekmez)
-./gradlew assembleDebug       # build/outputs/apk/debug/TurkosLauncher-debug.apk
+./gradlew test             # boru-core JVM birim testleri (emülatör gerekmez)
+./gradlew assembleDebug    # iki APK: BoruService + TurkosLauncher
 ./gradlew lintDebug
 
-# Bir cihaza/emülatöre kur ve ana ekran yap:
-adb install -r build/outputs/apk/debug/*.apk
+# Cihaza/emülatöre kur. SIRA ÖNEMLİ: önce BoruService (BORU iznini o tanımlar).
+# Launcher önce kurulursa izin verilmez; o zaman Launcher'ı yeniden kurun.
+adb install -r services/BoruService/build/outputs/apk/debug/BoruService-debug.apk
+adb install -r apps/TurkosLauncher/build/outputs/apk/debug/TurkosLauncher-debug.apk
 adb shell cmd package set-home-activity tech.yildiz.turkos.launcher/.ui.AnaEkranActivity
 ```
+
+İki APK da aynı makinede aynı hata ayıklama anahtarıyla imzalandığı için `signature`
+izni çalışır. Farklı makinelerde derlenen APK'lar birbirine bağlanamaz (bilinçli).
 
 Bu ortam, AOSP derlemeden önce TÜRKOS Launcher'ı herhangi bir Android 10+ cihazda veya
 standart Android emülatöründe denemeyi sağlar.
@@ -69,7 +74,7 @@ gerektiğinde `turkos/aosp/manifest/` altına bir `local_manifests` XML'i eklene
 | Adım | Sonuç |
 |---|---|
 | Android SDK 35 + build-tools kurulumu | ✅ yapıldı |
-| Launcher Gradle derlemesi ve birim testleri | `DURUM.md`'deki sonuca bakın |
+| Gradle: boru-core testleri, iki APK, lint | ✅ (bkz. `DURUM.md`) |
 | `link_turkos.sh` (sahte AOSP dizinine) | ✅ çalıştı; var olan gerçek dizine dokunmayı reddediyor |
 | Betiklerde `bash -n` + `shellcheck` | ✅ temiz |
 | `repo sync` / AOSP derlemesi / Cuttlefish | ❌ **yapılmadı**: android.googlesource.com bu ortamın ağ izin listesinde değil; ayrıca disk/RAM yetersiz |

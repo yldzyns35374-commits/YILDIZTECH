@@ -1,0 +1,10 @@
+# TASLAK — doğrulanmadı. BÖRÜ sistem servisi için dar SELinux alanı.
+type boru_app, domain;
+app_domain(boru_app)
+
+# Diğer uygulamalar gibi sistem servislerini (ses, paket yöneticisi, konuşma tanıma) kullanır.
+allow boru_app app_api_service:service_manager find;
+allow boru_app audioserver_service:service_manager find;
+
+# Ağ: yalnızca kullanıcı ağ tabanlı ses tanımaya onay verirse tanıma hizmeti ağa çıkar;
+# BoruService'in kendisi ağa çıkmaz. Bu yüzden net_domain() BİLEREK verilmedi.

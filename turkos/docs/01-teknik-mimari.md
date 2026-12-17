@@ -1,6 +1,6 @@
 # 1. TÜRKOS Teknik Mimari Belgesi
 
-> Sürüm 0.1 · Aralık 2026 · Durum: **taslak, V1 başlangıcı**
+> Sürüm 0.2 · Aralık 2026 · Durum: **V2 (BoruService + sesli komut) yazıldı; cihazda doğrulanmadı**
 
 ## 1.1 Kapsam ve gerçekçi çerçeve
 
@@ -64,7 +64,8 @@ flowchart TB
    kabuk komutu, serbest kod veya keyfi API çağrısı üretemez.
 2. **Her eylem izin kapısından geçer.** Hassas yetkiler (mikrofon, kamera, kişisel veri,
    dosyalar) varsayılan kapalıdır ve yalnızca kullanıcının arayüzdeki açık onayıyla açılır.
-   Her karar denetim kaydına yazılır. (V1'de uygulandı: `IzinKapisi.kt`.)
+   Her karar denetim kaydına yazılır. (Uygulandı: `boru/core/.../IzinKapisi.kt`; V2'de
+   onay yalnızca BoruService'in kendi ekranından verilebilir.)
 3. **En az yetki.** Launcher hiçbir tehlikeli Android izni istemez. BoruService ayrı bir
    süreçte, kendi SELinux alanında, yalnızca imza izniyle bağlanılabilir çalışır.
 4. **Yerel önce, bulut isteğe bağlı.** Bulut bağlantısı varsayılan **kapalıdır**
@@ -80,13 +81,13 @@ flowchart TB
 
 | Bileşen | Konum | Dil | Sürüm | Durum |
 |---|---|---|---|---|
-| TÜRKOS Launcher | `turkos/apps/TurkosLauncher` | Kotlin | V1 | Prototip yazıldı |
-| BÖRÜ komut çözümleyici | `…/launcher/boru/KomutCozumleyici.kt` | Kotlin | V1 | Prototip + test |
-| İzin kapısı | `…/launcher/guvenlik/IzinKapisi.kt` | Kotlin | V1 | Prototip + test |
+| TÜRKOS Launcher | `turkos/apps/TurkosLauncher` | Kotlin | V1–V2 | BoruService istemcisi, mikrofon, TTS; derleniyor |
+| BÖRÜ çekirdeği (çözümleyici, izin kapısı, protokol, ses akışı) | `turkos/boru/core` | Kotlin | V1–V2 | 36 birim testi |
+| BÖRÜ protokolü (AIDL) | `turkos/boru/protocol` | AIDL | V2 | Yazıldı, derleniyor |
+| BoruService | `turkos/services/BoruService` | Kotlin | V2 | Yazıldı, derleniyor; cihazda denenmedi |
 | Ürün/cihaz tanımı | `turkos/aosp/device/turkos` | Make | V1 | Yazıldı, AOSP'de derlenmedi |
 | Derleme betikleri | `turkos/aosp/scripts` | Bash | V1 | Yazıldı; `link_turkos.sh` sınandı |
 | BÖRÜ araştırma çekirdeği | `server/ai` | Python | mevcut | Çalışıyor (120 test) |
-| BoruService | `turkos/services/BoruService` | Kotlin + AIDL | V2 | Planlandı |
 | Yerel model çalıştırıcı | `turkos/boru/inference` | C++/Kotlin | V3 | Planlandı |
 | TÜRKOS SystemUI | `turkos/apps/TurkosSystemUI` | Kotlin | V5 | Planlandı |
 

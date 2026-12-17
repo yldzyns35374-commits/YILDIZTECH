@@ -3,7 +3,7 @@
 # DURUM: AOSP ağacında henüz derlenip doğrulanmadı.
 #
 
-TURKOS_VERSION := 0.1.0-v1-onizleme
+TURKOS_VERSION := 0.2.0-v2-onizleme
 
 # --- Dil ve bölge: Türkçe varsayılan ---
 PRODUCT_LOCALES := tr_TR en_US
@@ -14,7 +14,12 @@ PRODUCT_SYSTEM_PROPERTIES += \
 
 # --- TÜRKOS uygulamaları ---
 PRODUCT_PACKAGES += \
-    TurkosLauncher
+    TurkosLauncher \
+    BoruService
+
+# BoruService için özel SELinux alanı (taslak). İlk başarılı AOSP derlemesinden sonra
+# etkinleştirilecek; doğrulanmadan açılırsa derlemeyi kırabilir. Bkz. sepolicy/README.md
+# PRODUCT_PRIVATE_SEPOLICY_DIRS += device/turkos/common/sepolicy/private
 
 # --- Sistem arayüzü kaynak katmanı (renkler, varsayılanlar) ---
 PRODUCT_PACKAGE_OVERLAYS += device/turkos/common/overlay

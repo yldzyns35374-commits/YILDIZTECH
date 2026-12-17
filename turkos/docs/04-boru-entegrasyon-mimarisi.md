@@ -7,59 +7,98 @@
 ```mermaid
 sequenceDiagram
     actor K as Kullanıcı
-    participant Y as Yüzey (Launcher / asistan)
-    participant C as Komut çözümleyici
+    participant L as Launcher (istemci)
+    participant S as BoruService
+    participant C as Çözümleyici + izin kapısı
     participant M as Zekâ motoru (V3)
-    participant I as İzin kapısı
-    participant E as Yürütücü
-    K->>Y: "WhatsApp'ı aç"
-    Y->>C: metin + kurulu uygulamalar
-    alt kural eşleşti
-        C-->>Y: Komut.UygulamaAc(WhatsApp)
-    else anlaşılamadı (V3)
+    participant O as Onay ekranı (BoruService)
+    K->>L: "WhatsApp'ı aç" (yazı ya da ses)
+    L->>S: isle(metin) · AIDL
+    S->>C: metin + servisin okuduğu uygulama listesi
+    opt anlaşılamadı (V3)
         C->>M: metin
-        M-->>C: izin listesinden bir eylem (ya da "bilmiyorum")
+        M-->>C: izin listesinden bir eylem ya da "bilmiyorum"
     end
-    Y->>I: kontrol(UYGULAMA_ACMA)
     alt izinli
-        I-->>Y: evet (+ denetim kaydı)
-        Y->>E: Eylem.UygulamaBaslat
+        C-->>S: Yurut(UygulamaBaslat) + denetim kaydı
+        S-->>L: Bundle
+        L->>L: Protokol.coz() doğrular, ön planda yürütür
     else hassas ve onaysız
-        I-->>Y: hayır (+ denetim kaydı)
-        Y->>K: "İznin gerekiyor. İzin veriyor musun?"
-        K->>Y: İzin ver (açık dokunuş)
-        Y->>I: kullaniciOnayladi()
+        C-->>S: OnayGerekli(yetki) + denetim kaydı
+        S-->>L: Bundle
+        L->>O: startActivityForResult
+        O->>K: "BÖRÜ izin istiyor"
+        K->>O: İzin ver (açık dokunuş)
+        O->>C: kullaniciOnayladi() — onayı YALNIZCA bu ekran yazar
+        O-->>L: RESULT_OK
+        L->>S: isle(metin) yeniden
     end
 ```
 
-V1'de bu akışın kural tabanlı kısmı **çalışır durumda**: `BoruAsistan.isle()` çözümler,
-denetler ve bir `Yanit` döndürür; Android'e dokunan tek yer `AnaEkranActivity`'dir.
+V1'de bu akış Launcher'ın içindeydi. **V2'de** çözümleyici ve izin kapısı BoruService'e
+taşındı; Launcher yalnızca istemci ve yürütücüdür.
 
 ## 4.2 Süreç modeli (sürümlere göre)
 
 | Sürüm | BÖRÜ nerede çalışır | Neden |
 |---|---|---|
-| **V1** | Launcher içinde kütüphane (`launcher/boru`) | En basit çalışan prototip |
-| **V2** | Ayrı **BoruService** APK'sı; AIDL arayüzü; Launcher ve asistan yüzeyi istemci | Tek beyin, çok yüzey; ayrı süreç = ayrı SELinux alanı |
+| **V1** | Launcher içinde kütüphane | En basit çalışan prototip |
+| **V2** ✅ | Ayrı **BoruService** APK'sı; AIDL arayüzü; Launcher ve asistan yüzeyi istemci | Tek beyin, çok yüzey; ayrı süreç = ayrı SELinux alanı |
 | **V3** | BoruService + yerel çıkarım süreci (`boru_inference`, C++) | Model belleğini ve çökmelerini ana servisten yalıtmak |
 | **V4** | BoruService ayrıcalıklı (privileged) + izin listesine alınmış sistem API'leri | Wi-Fi aç/kapa, pil/performans profilleri |
 
-V2 AIDL taslağı:
+### V2'de uygulanan yapı ✅
+
+```mermaid
+flowchart LR
+    subgraph L["TurkosLauncher (istemci)"]
+        UI[Ana ekran + mikrofon]
+        Y[Eylem yürütücü<br/>uygulama, ayar, alarm, çevirici]
+        T[Sesli yanıt · tr-TR TTS]
+    end
+    subgraph B["BoruService (ayrı APK, ayrı süreç)"]
+        S[BoruService<br/>IBoruService.Stub]
+        O[IzinOnayActivity<br/>TEK onay yeri]
+        V[SesliKomutActivity<br/>bas-konuş]
+        I[IzinlerActivity<br/>geri alma + denetim kaydı]
+        C[(boru-core<br/>çözümleyici + izin kapısı)]
+    end
+    UI -- "isle(metin) · AIDL" --> S --> C
+    UI -- startActivityForResult --> O --> C
+    UI -- startActivityForResult --> V --> C
+    I --> C
+    S -- Bundle yanıt --> Y
+    V -- yanıt + tanınan metin --> Y
+    Y --> T
+```
+
+Gerçek AIDL (`turkos/boru/protocol/aidl/.../IBoruService.aidl`):
 
 ```aidl
-package tech.yildiz.turkos.boru;
-
 interface IBoruService {
-    /** Metni işler; eylem gerekiyorsa çağırana önerir, kendisi yürütmez. */
-    BoruYanit isle(String metin);
-    /** Kullanıcının açık onayı. Yalnızca SystemUI/Launcher imzasıyla çağrılabilir. */
-    void onayla(String yetki);
-    List<DenetimKaydi> denetimKaydi(int sinir);
+    int protokolSurumu();
+    Bundle isle(String metin);              // Protokol.kodla() ile düz anahtar/değer
+    List<String> denetimKaydi(int sinir);
 }
 ```
 
-Servise bağlanmak `tech.yildiz.turkos.permission.BORU` iznini gerektirir
-(`protectionLevel="signature"`): yalnızca TÜRKOS anahtarıyla imzalı uygulamalar bağlanabilir.
+Taslaktan farkı (bilinçli güvenlik kararı): **`onayla()` yöntemi kaldırıldı.** Taslakta
+istemci, kullanıcı adına onay verebiliyordu; yani imzalı herhangi bir TÜRKOS uygulaması
+hata ya da kötüye kullanımla kullanıcıya sormadan mikrofon iznini açabilirdi. V2'de
+onay yalnızca BoruService'in kendi `IzinOnayActivity` ekranında, kullanıcının dokunuşuyla
+izin kapısına yazılır. İstemci yalnızca bu ekranı açabilir, sonucu değiştiremez.
+
+Diğer savunmalar:
+- Servise ve onay/ses ekranlarına `signature` korumalı `tech.yildiz.turkos.permission.BORU`
+  izni olmadan erişilemez. Servis her çağrıda izni ayrıca denetler
+  (`enforceCallingPermission`) ve çağıranın paket adını denetim kaydına yazar.
+- Uygulama listesini servis kendisi okur; istemcinin gönderdiği listeye güvenmez.
+- Komut uzunluğu 500 karakterle sınırlı.
+- İstemci, gelen yanıtı `Protokol.coz()` ile doğrular: bilinmeyen eylem, geçersiz paket
+  adı, aralık dışı saat, rakam dışı karakter içeren telefon numarası (`*#06#` gibi
+  MMI/USSD kodları) → yanıt reddedilir, hiçbir şey yürütülmez.
+- Onay ve ses ekranlarında `filterTouchesWhenObscured`: üstte başka bir pencere varken
+  "İzin ver" dokunuşu yok sayılır (tapjacking koruması).
 
 ## 4.3 Yetki modeli
 
@@ -67,18 +106,21 @@ Servise bağlanmak `tech.yildiz.turkos.permission.BORU` iznini gerektirir
 |---|---|---|---|
 | `UYGULAMA_ACMA` | hayır | açık | "kamerayı aç" |
 | `AYAR_ACMA` | hayır | açık | "wifi ayarları" |
-| `MIKROFON` | **evet** | kapalı | "beni dinle" (V2) |
+| `ALARM_KURMA` | hayır | açık | "7'de alarm kur", "5 dakikalık zamanlayıcı" (V2) |
+| `ARAMA` | hayır | açık | "112'yi ara": yalnızca çevirici açılır, aramayı kullanıcı başlatır (V2) |
+| `MIKROFON` | **evet** | kapalı | sesli komut (V2) |
 | `KAMERA` | **evet** | kapalı | görüntü algılama (V3) |
 | `KISISEL_VERI` | **evet** | kapalı | "rehberimi göster" (V3) |
 | `DOSYA` | **evet** | kapalı | belge özetleme (V3) |
+| `AG_SES_TANIMA` | **evet** | kapalı | Cihaz üstü Türkçe tanıma yoksa sesin ağ tabanlı tanıyıcıya gitmesi (V2) |
 
 Kurallar (V1'de kodda uygulanmış ve test edilmiştir):
 - Hassas yetki için kayıt yoksa sonuç **ret**tir.
 - Hassas yetkiyi yalnızca kullanıcı arayüzündeki açık onay açar; BÖRÜ'nün kendisi açamaz.
 - Her `kontrol`, `onay`, `geri al` denetim kaydına yazılır.
-- BÖRÜ'nün Android düzeyinde de mikrofon/kamera izni yoktur: Launcher manifestinde
-  tehlikeli izin bulunmaz. V2'de BoruService mikrofon iznini alacak, ancak ilk kullanımda
-  hem Android'in hem BÖRÜ'nün onay penceresi gösterilecek.
+- Launcher'da hiçbir tehlikeli Android izni yoktur. Mikrofon iznini (`RECORD_AUDIO`)
+  yalnızca BoruService ister. İlk sesli komutta önce BÖRÜ'nün, sonra Android'in onay
+  penceresi gösterilir.
 
 Kullanıcının ızgaradaki bir simgeye dokunması BÖRÜ eylemi değildir, doğrudan kullanıcı
 eylemidir; izin kapısından geçmez.
@@ -121,10 +163,33 @@ saldırgan da içeriği okuyamaz.
    öneri → izole ortamda değerlendirme → otomatik testler → geliştirici incelemesi →
    imzalı sürüm → OTA. Model dosyaları da imzalıdır; imzası tutmayan model yüklenmez.
 
-## 4.7 Sesli iletişim (V2)
+## 4.7 Sesli iletişim (V2) ✅ uygulandı, cihazda doğrulanmadı
 
-- Konuşma tanıma: Android `SpeechRecognizer` (cihaz üstü mod, API 31+); Türkçe cihaz üstü
-  model yoksa açık kaynak Türkçe model (Vosk / whisper.cpp) değerlendirilecek.
-- Sesli yanıt: Android `TextToSpeech`, `tr-TR` sesi.
-- "Hey BÖRÜ" gibi sürekli dinleme **V2 kapsamında değildir**; yalnızca düğmeye basınca
-  dinleme. Sürekli dinleme, düşük güçlü anahtar kelime algılama ve ayrı onay gerektirir.
+Akış `SesTanima.karar()` ile yönetilir (saf Kotlin, birim testli):
+
+```mermaid
+flowchart TD
+    A[Mikrofon düğmesi] --> B{BÖRÜ MIKROFON onayı?}
+    B -- yok --> B1[BÖRÜ onay penceresi] --> B
+    B -- var --> C{Android RECORD_AUDIO?}
+    C -- yok --> C1[Android izin penceresi] --> C
+    C -- var --> D{Cihaz üstü Türkçe?}
+    D -- var --> E[Cihaz üstü tanıma<br/>ses cihazdan çıkmaz]
+    D -- yok --> F{Tanıma hizmeti var mı?}
+    F -- yok --> X[Bu cihazda konuşma tanıma yok]
+    F -- var --> G{AG_SES_TANIMA onayı?}
+    G -- yok --> G1[Ayrı onay: ses internete gidecek] --> G
+    G -- var --> H[Ağ tabanlı tanıma]
+    E -- dil hatası --> F
+    E & H --> R[BÖRÜ çekirdeği işler → yanıt Launcher'a]
+```
+
+- **Dil:** `tr-TR`. Android 13+ cihazlarda `checkRecognitionSupport` ile kurulu cihaz
+  üstü diller sorulur. Android 12'de cihaz üstü tanıyıcı denenir, dil hatası gelirse ağ
+  moduna (ayrı onayla) geçilir. Android 10–11'de cihaz üstü API yoktur.
+- **Bas-konuş:** mikrofon yalnızca sesli komut penceresi görünürken açıktır; pencere
+  arka plana düşerse dinleme iptal edilir. Ses kaydedilmez, saklanmaz.
+- **Sesli yanıt:** Launcher, sesli sorulan komutun yanıtını Android `TextToSpeech` ile
+  `tr-TR` olarak okur. Cihazda Türkçe ses yoksa yalnızca yazılı yanıt gösterilir.
+- **Kapsam dışı (V3+):** "Hey BÖRÜ" gibi sürekli dinleme; açık kaynak Türkçe modelle
+  (Vosk / whisper.cpp) tamamen yerel tanıma (cihaz üstü hizmeti olmayan cihazlar için).

@@ -7,11 +7,11 @@ on:
     paths: ["turkos/**", ".github/workflows/turkos.yml"]
 
 jobs:
-  launcher:
+  gradle:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: turkos/apps/TurkosLauncher
+        working-directory: turkos
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -20,11 +20,14 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       # ubuntu-latest imajında Android SDK hazır gelir (ANDROID_HOME).
-      - run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      # boru-core testleri + iki uygulamanın lint ve APK derlemesi.
+      - run: ./gradlew --no-daemon test lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: TurkosLauncher-debug
-          path: turkos/apps/TurkosLauncher/build/outputs/apk/debug/*.apk
+          name: turkos-debug-apk
+          path: |
+            turkos/apps/TurkosLauncher/build/outputs/apk/debug/*.apk
+            turkos/services/BoruService/build/outputs/apk/debug/*.apk
 
   scripts:
     runs-on: ubuntu-latest
@@ -34,5 +37,7 @@ jobs:
       - name: link_turkos.sh sahte AOSP ağacında
         run: |
           AOSP_DIR="$RUNNER_TEMP/aosp" turkos/aosp/scripts/link_turkos.sh
-          test -L "$RUNNER_TEMP/aosp/device/turkos"
+          test -f "$RUNNER_TEMP/aosp/device/turkos/AndroidProducts.mk"
           test -f "$RUNNER_TEMP/aosp/packages/apps/TurkosLauncher/Android.bp"
+          test -f "$RUNNER_TEMP/aosp/packages/services/BoruService/Android.bp"
+          test -f "$RUNNER_TEMP/aosp/vendor/turkos/boru/protocol/Android.bp"

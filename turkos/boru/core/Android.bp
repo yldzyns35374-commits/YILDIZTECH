@@ -1,0 +1,8 @@
+// BÖRÜ çekirdeği (saf Kotlin) — TurkosLauncher ve BoruService'e statik bağlanır.
+// DURUM: AOSP ağacında henüz derlenmedi (doğrulanmadı).
+java_library {
+    name: "turkos-boru-core",
+    srcs: ["src/main/kotlin/**/*.kt"],
+    sdk_version: "current",
+    min_sdk_version: "29",
+}

@@ -1,0 +1,20 @@
+// BÖRÜ sistem servisi (TÜRKOS V2).
+// AOSP ağacında packages/services/BoruService konumuna bağlanır (bkz. link_turkos.sh).
+// DURUM: AOSP ağacında henüz DERLENMEDİ (doğrulanmadı).
+android_app {
+    name: "BoruService",
+    srcs: [
+        "src/main/java/**/*.kt",
+        ":turkos-boru-aidl",
+    ],
+    resource_dirs: ["src/main/res"],
+    manifest: "src/main/AndroidManifest.xml",
+    static_libs: ["turkos-boru-core"],
+    sdk_version: "current",
+    min_sdk_version: "29",
+    // Launcher ile aynı anahtar: tech.yildiz.turkos.permission.BORU "signature" iznidir.
+    certificate: "platform",
+    // V2'de ayrıcalık gerekmez. V4'te (Wi-Fi vb. doğrudan kontrol) privileged olacak.
+    privileged: false,
+    product_specific: true,
+}
