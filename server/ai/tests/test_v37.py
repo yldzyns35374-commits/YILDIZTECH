@@ -164,3 +164,10 @@ def test_simgeler_var():
 
 def test_internet_izni_hala_yok():
     assert "INTERNET" not in (V / "AndroidManifest.xml").read_text(encoding="utf-8")
+
+
+def test_yazi_her_zaman_kaydirilir():
+    ana = _oku("AnaEkran.java")
+    assert "if (panelAcik || basit) t.setOnTouchListener(new Surukle(" in ana
+    assert "aracGoster(panel);" in ana  # dokununca yazı/çıkartma paneli açılır
+    assert "ACTION_MOVE" in ana

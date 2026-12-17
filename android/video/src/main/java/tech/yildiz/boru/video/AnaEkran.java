@@ -916,7 +916,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             lp.leftMargin = Math.round(alan[0] + (y.x + 1) / 2 * alan[2] - w / 2f);
             lp.topMargin = Math.round(alan[1] + (1 - y.y) / 2 * alan[3] - h / 2f);
             final int sira = i;
-            if (panelAcik) t.setOnTouchListener(new Surukle(sira, alan));
+            // basit önizlemede yazı her zaman kaydırılabilir; gelişmişte panel açıkken
+            if (panelAcik || basit) t.setOnTouchListener(new Surukle(sira, alan));
             katmanKutu.addView(t, lp);
         }
     }
@@ -949,12 +950,15 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 case android.view.MotionEvent.ACTION_UP: {
                     Klip k = seciliKlip();
                     if (k == null || sira >= k.katmanlar.size()) return true;
+                    // dokunulan katmanın paneli açılsın (yazı ya da çıkartma)
+                    String panel = k.katmanlar.get(sira).cikartmaMi() ? "cikartma" : "yazi";
                     if (!tasindi) {
                         seciliKatman = sira;
-                        aracGoster(aracAdi);
+                        aracGoster(panel);
                         katmanlariCiz();
                         return true;
                     }
+                    aracAdi = panel;
                     gecmiseKaydet();
                     Katman y = k.katmanlar.get(sira);
                     float mx = v.getX() + v.getWidth() / 2f, my = v.getY() + v.getHeight() / 2f;
