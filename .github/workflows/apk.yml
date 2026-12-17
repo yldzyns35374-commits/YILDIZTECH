@@ -77,11 +77,9 @@ jobs:
           yes | sudo "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
             "build-tools;35.0.0" "platforms;android-35" "platform-tools" >/dev/null
           sudo chown -R "$(id -u):$(id -g)" "$SDK"
-          {
-            echo "android.sdk_path = $SDK"
-            echo "android.skip_update = True"
-          } >> android/buildozer.spec
-          tail -3 android/buildozer.spec
+          # [app] bölümünün hemen altına ekle
+          sed -i "/^\[app\]/a android.sdk_path = $SDK\nandroid.skip_update = True" android/buildozer.spec
+          head -4 android/buildozer.spec
 
       - name: Buildozer önbelleği
         uses: actions/cache@v4
