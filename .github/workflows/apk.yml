@@ -77,6 +77,9 @@ jobs:
           yes | sudo "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
             "build-tools;35.0.0" "platforms;android-35" "platform-tools" >/dev/null
           sudo chown -R "$(id -u):$(id -g)" "$SDK"
+          # sudo ile oluşan ayar klasörleri root'a ait kalmasın (debug imza anahtarı buraya yazılır)
+          mkdir -p "$HOME/.config/.android" "$HOME/.android" 2>/dev/null || true
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/.config" "$HOME/.android"
           # [app] bölümünün hemen altına ekle
           sed -i "/^\[app\]/a android.sdk_path = $SDK\nandroid.skip_update = True" android/buildozer.spec
           head -4 android/buildozer.spec
