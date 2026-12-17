@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BÖRÜ</string>
+    <string name="izin_boru_etiket">BÖRÜ asistanına bağlan</string>
+    <string name="izin_boru_aciklama">Uygulamanın BÖRÜ\'ye komut göndermesine izin verir. Yalnızca TÜRKOS sistem uygulamaları alabilir.</string>
+    <string name="izin_baslik">BÖRÜ izin istiyor</string>
+    <string name="izin_ver">İzin ver</string>
+    <string name="izin_verme">Hayır</string>
+    <string name="izin_geri_alinabilir">Bu izni istediğin zaman \"BÖRÜ İzinleri\" ekranından geri alabilirsin.</string>
+    <string name="dinliyorum">Dinliyorum…</string>
+    <string name="hazirlaniyor">Hazırlanıyor…</string>
+    <string name="iptal">İptal</string>
+    <string name="mod_cihaz_ustu">Ses cihazından çıkmıyor (cihaz üstü tanıma)</string>
+    <string name="mod_ag">Ses, internet üzerinden metne çevriliyor</string>
+    <string name="android_izni_reddedildi">Mikrofon izni verilmedi. Sesli komut kullanılamıyor.</string>
+    <string name="tanima_yok">Bu cihazda konuşma tanıma hizmeti yok.</string>
+    <string name="izinler_baslik">BÖRÜ İzinleri</string>
+    <string name="denetim_kaydi">Denetim kaydı (bu oturum)</string>
+    <string name="kayit_yok">Henüz kayıt yok.</string>
+    <string name="hassas">hassas</string>
+</resources>

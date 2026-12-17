@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      BÖRÜ'ye bağlanma izni. "signature": yalnızca BoruService ile AYNI anahtarla imzalanmış
+      uygulamalar (TÜRKOS Launcher, ileride SystemUI) alabilir. Üçüncü taraf uygulamalar alamaz.
+    -->
+    <permission
+        android:name="tech.yildiz.turkos.permission.BORU"
+        android:description="@string/izin_boru_aciklama"
+        android:label="@string/izin_boru_etiket"
+        android:protectionLevel="signature" />
+
+    <!-- Yalnızca sesli komut ekranı açıkken, kullanıcının iki ayrı onayından sonra kullanılır. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <queries>
+        <!-- "WhatsApp'ı aç" için kurulu uygulamaların adlarını görmek -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Konuşma tanıma hizmetini bulmak -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/veri_aktarim_kurallari"
+        android:icon="@drawable/ic_boru"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/BoruTema">
+
+        <service
+            android:name=".BoruService"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU">
+            <intent-filter>
+                <action android:name="tech.yildiz.turkos.boru.BAGLAN" />
+            </intent-filter>
+        </service>
+
+        <!-- Hassas yetki onayı. Onay YALNIZCA burada verilir; AIDL'de onay yöntemi yoktur. -->
+        <activity
+            android:name=".IzinOnayActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <activity
+            android:name=".SesliKomutActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <!-- Kullanıcının izinleri görüp geri aldığı ve denetim kaydını okuduğu ekran. -->
+        <activity
+            android:name=".IzinlerActivity"
+            android:exported="true"
+            android:label="@string/izinler_baslik">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

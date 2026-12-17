@@ -1,0 +1,118 @@
+package tech.yildiz.turkos.launcher.boru
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.RemoteException
+import android.util.Log
+import tech.yildiz.turkos.boru.IBoruService
+import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.protokol.Protokol
+import java.util.concurrent.Executors
+
+/** BoruService'in adresleri. */
+object BoruAdresi {
+    const val PAKET = "tech.yildiz.turkos.boru"
+    const val BAGLAN = "tech.yildiz.turkos.boru.BAGLAN"
+    const val IZIN_ONAY = "tech.yildiz.turkos.boru.servis.IzinOnayActivity"
+    const val SESLI_KOMUT = "tech.yildiz.turkos.boru.servis.SesliKomutActivity"
+    const val EK_YETKI = "boru.yetki"
+    const val EK_METIN = "boru.taninan_metin"
+
+    fun izinOnay(yetki: String) = Intent().setClassName(PAKET, IZIN_ONAY).putExtra(EK_YETKI, yetki)
+    fun sesliKomut() = Intent().setClassName(PAKET, SESLI_KOMUT)
+}
+
+/** Bundle → Yanit. Bozuk/eksik yanıt null döner; istemci tahminle eylem yapmaz. */
+fun Bundle.boruYanit(): Yanit? {
+    val harita = keySet().filter { it.startsWith(Protokol.ONEK) }
+        .mapNotNull { k -> getString(k)?.let { k.removePrefix(Protokol.ONEK) to it } }
+        .toMap()
+    return Protokol.coz(harita)
+}
+
+/**
+ * BoruService bağlantısı. Binder çağrıları arka plan iş parçacığında yapılır,
+ * sonuç ana iş parçacığına döner.
+ */
+class BoruIstemcisi(private val context: Context) {
+    @Volatile private var servis: IBoruService? = null
+    private val arkaPlan = Executors.newSingleThreadExecutor()
+    private val ana = Handler(Looper.getMainLooper())
+    var durumDegisti: (bagli: Boolean) -> Unit = {}
+
+    val bagli: Boolean get() = servis != null
+
+    private val baglanti = object : ServiceConnection {
+        override fun onServiceConnected(ad: ComponentName?, binder: IBinder?) {
+            val s = IBoruService.Stub.asInterface(binder)
+            val uyumlu = try {
+                s.protokolSurumu() == Protokol.SURUM
+            } catch (e: RemoteException) {
+                false
+            } catch (e: SecurityException) {
+                Log.w(ETIKET, "BÖRÜ izni yok", e)
+                false
+            }
+            servis = if (uyumlu) s else null
+            durumDegisti(servis != null)
+        }
+
+        override fun onServiceDisconnected(ad: ComponentName?) {
+            servis = null
+            durumDegisti(false)
+        }
+    }
+
+    /** false: BoruService kurulu değil veya bu uygulamanın BÖRÜ izni yok. */
+    fun baglan(): Boolean = try {
+        context.bindService(
+            Intent(BoruAdresi.BAGLAN).setPackage(BoruAdresi.PAKET),
+            baglanti,
+            Context.BIND_AUTO_CREATE,
+        )
+    } catch (e: SecurityException) {
+        Log.w(ETIKET, "BoruService'e bağlanılamadı", e)
+        false
+    }
+
+    fun ayril() {
+        try {
+            context.unbindService(baglanti)
+        } catch (e: IllegalArgumentException) {
+            // zaten bağlı değildi
+        }
+        servis = null
+    }
+
+    fun kapat() {
+        ayril()
+        arkaPlan.shutdown()
+    }
+
+    /** [sonuc] ana iş parçacığında çağrılır; null = servis yok ya da yanıt bozuk. */
+    fun isle(metin: String, sonuc: (Yanit?) -> Unit) {
+        val s = servis ?: return sonuc(null)
+        arkaPlan.execute {
+            val yanit = try {
+                s.isle(metin)?.boruYanit()
+            } catch (e: RemoteException) {
+                Log.w(ETIKET, "BÖRÜ çağrısı başarısız", e)
+                null
+            } catch (e: SecurityException) {
+                Log.w(ETIKET, "BÖRÜ izni reddedildi", e)
+                null
+            }
+            ana.post { sonuc(yanit) }
+        }
+    }
+
+    private companion object {
+        const val ETIKET = "TurkosBoru"
+    }
+}

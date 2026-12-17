@@ -1,0 +1,64 @@
+package tech.yildiz.turkos.boru.servis
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import tech.yildiz.turkos.boru.BoruAsistan
+import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.guvenlik.IzinDeposu
+import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
+import tech.yildiz.turkos.boru.guvenlik.Yetki
+import tech.yildiz.turkos.boru.komut.Uygulama
+import tech.yildiz.turkos.boru.protokol.Protokol
+
+/**
+ * BoruService sürecindeki tek BÖRÜ örneği. Servis, onay ekranı ve sesli komut ekranı
+ * aynı süreçte çalışır ve AYNI izin kapısını paylaşır.
+ */
+object BoruCekirdegi {
+    const val IZIN_BORU = "tech.yildiz.turkos.permission.BORU"
+
+    @Volatile private var kapiOrnegi: IzinKapisi? = null
+    @Volatile private var asistanOrnegi: BoruAsistan? = null
+
+    @Synchronized
+    fun kapi(context: Context): IzinKapisi =
+        kapiOrnegi ?: IzinKapisi(TercihIzinDeposu(context.applicationContext)).also { kapiOrnegi = it }
+
+    @Synchronized
+    fun asistan(context: Context): BoruAsistan =
+        asistanOrnegi ?: BoruAsistan(kapi(context)).also { asistanOrnegi = it }
+
+    /** Uygulama adlarını servis kendisi okur; istemcinin gönderdiği listeye güvenilmez. */
+    fun uygulamalar(context: Context): List<Uygulama> {
+        val pm = context.packageManager
+        val niyet = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(niyet, PackageManager.MATCH_ALL)
+            .map { Uygulama(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
+            .distinctBy { it.paket }
+    }
+
+    fun isle(context: Context, metin: String, cagiran: String): Yanit =
+        asistan(context).isle(metin, uygulamalar(context), cagiran)
+
+    fun bundle(yanit: Yanit): Bundle = Bundle().apply {
+        Protokol.kodla(yanit).forEach { (k, v) -> putString(Protokol.ONEK + k, v) }
+    }
+}
+
+/** İzin kararları BoruService'in özel SharedPreferences dosyasında. Yedeğe girmez. */
+@SuppressLint("ApplySharedPref") // commit bilinçli: onay hemen diske yazılmalı
+class TercihIzinDeposu(context: Context) : IzinDeposu {
+    private val tercihler = context.getSharedPreferences("boru_izinler", Context.MODE_PRIVATE)
+
+    override fun oku(): Map<Yetki, Boolean> =
+        Yetki.entries.filter { tercihler.contains(it.name) }
+            .associateWith { tercihler.getBoolean(it.name, false) }
+
+    override fun yaz(yetki: Yetki, izinli: Boolean) {
+        // commit(): onay hemen diske yazılsın, süreç ölse bile kaybolmasın
+        tercihler.edit().putBoolean(yetki.name, izinli).commit()
+    }
+}

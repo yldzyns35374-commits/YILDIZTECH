@@ -1,9 +1,6 @@
-// TÜRKOS Launcher — bağımsız Gradle derlemesi (geliştirme ve test için).
-// Aynı kaynaklar AOSP içinde Android.bp ile de derlenir; bu yüzden androidx gibi
-// platform dışı bağımlılık KULLANILMAZ.
 plugins {
-    id("com.android.application") version "8.9.1"
-    id("org.jetbrains.kotlin.android") version "2.1.20"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 android {
@@ -14,13 +11,12 @@ android {
         applicationId = "tech.yildiz.turkos.launcher"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
-    sourceSets["main"].apply {
-        manifest.srcFile("src/main/AndroidManifest.xml")
-    }
+    buildFeatures { aidl = true }
+    sourceSets["main"].aidl.srcDir("../../boru/protocol/aidl")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -31,5 +27,6 @@ android {
 }
 
 dependencies {
+    implementation(project(":boru-core"))
     testImplementation("junit:junit:4.13.2")
 }

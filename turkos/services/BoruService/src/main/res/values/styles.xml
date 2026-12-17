@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="arka_plan">#FF0E1116</color>
+    <color name="yuzey">#FF1B2029</color>
+    <color name="vurgu">#FFE30A17</color>
+    <color name="metin">#FFF2F2F2</color>
+    <color name="metin_ikincil">#FFA8B0BD</color>
+
+    <style name="BoruTema" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/arka_plan</item>
+        <item name="android:colorAccent">@color/vurgu</item>
+        <item name="android:textColor">@color/metin</item>
+    </style>
+
+    <!-- Onay ve dinleme ekranları: küçük pencere, arka planı karartır. -->
+    <style name="BoruPencere" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:colorAccent">@color/vurgu</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
+    </style>
+</resources>

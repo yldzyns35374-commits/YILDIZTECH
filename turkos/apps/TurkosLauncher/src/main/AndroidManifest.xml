@@ -3,9 +3,15 @@
 
     <!--
       TÜRKOS Launcher hiçbir tehlikeli Android izni İSTEMEZ (mikrofon, kamera, kişiler yok).
-      V1 yalnızca uygulama listesini görür ve başka uygulamaları/ayar ekranlarını başlatır.
+      Mikrofonu BoruService kullanır. Launcher yalnızca uygulama/ayar/alarm/çevirici başlatır.
     -->
+    <!-- BoruService'e bağlanma (signature: yalnızca aynı anahtarla imzalı TÜRKOS uygulamaları) -->
+    <uses-permission android:name="tech.yildiz.turkos.permission.BORU" />
+    <!-- AlarmClock.ACTION_SET_ALARM / SET_TIMER için (normal izin, kullanıcıya sorulmaz) -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
     <queries>
+        <package android:name="tech.yildiz.turkos.boru" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

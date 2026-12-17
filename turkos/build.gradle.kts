@@ -1,0 +1,8 @@
+// TÜRKOS Gradle kökü — geliştirme ve test içindir.
+// Aynı kaynaklar AOSP içinde Android.bp dosyalarıyla derlenir; bu yüzden
+// androidx gibi platform dışı bağımlılıklar KULLANILMAZ.
+plugins {
+    id("com.android.application") version "8.9.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.1.20" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.1.20" apply false
+}

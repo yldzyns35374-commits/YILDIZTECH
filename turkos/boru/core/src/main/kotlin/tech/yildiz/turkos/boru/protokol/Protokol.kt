@@ -1,0 +1,85 @@
+package tech.yildiz.turkos.boru.protokol
+
+import tech.yildiz.turkos.boru.Eylem
+import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.guvenlik.Yetki
+import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.Uygulama
+
+/**
+ * BoruService ↔ istemci arasındaki yanıt biçimi.
+ *
+ * Yanıt düz String anahtar/değer çiftlerine çevrilir; Android tarafı bunu Bundle'a kopyalar.
+ * Böylece biçim JVM'de test edilebilir ve AIDL'de Parcelable sınıfları gerekmez.
+ *
+ * [coz] savunmacıdır: eksik/bozuk/bilinmeyen alan → null. İstemci null'u "anlaşılamadı"
+ * olarak gösterir; tahminle eylem YÜRÜTMEZ.
+ */
+object Protokol {
+    const val SURUM = 1
+
+    /** Bundle'larda kullanılan ön ek; başka alanlarla karışmasın diye. */
+    const val ONEK = "boru."
+
+    fun kodla(y: Yanit): Map<String, String> {
+        val m = mutableMapOf("surum" to SURUM.toString(), "mesaj" to y.mesaj)
+        when (y) {
+            is Yanit.Bilgi -> m["tur"] = "bilgi"
+            is Yanit.OnayGerekli -> {
+                m["tur"] = "onay"
+                m["yetki"] = y.yetki.name
+            }
+            is Yanit.Yurut -> {
+                m["tur"] = "yurut"
+                when (val e = y.eylem) {
+                    is Eylem.UygulamaBaslat -> {
+                        m["eylem"] = "uygulama"; m["paket"] = e.uygulama.paket; m["etiket"] = e.uygulama.etiket
+                    }
+                    is Eylem.AyarEkraniAc -> { m["eylem"] = "ayar"; m["ayar"] = e.ayar.name }
+                    is Eylem.AlarmKur -> {
+                        m["eylem"] = "alarm"; m["saat"] = e.saat.toString(); m["dakika"] = e.dakika.toString()
+                    }
+                    is Eylem.ZamanlayiciKur -> { m["eylem"] = "zamanlayici"; m["saniye"] = e.saniye.toString() }
+                    is Eylem.NumaraCevir -> { m["eylem"] = "arama"; m["numara"] = e.numara }
+                    Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
+                }
+            }
+        }
+        return m
+    }
+
+    fun coz(m: Map<String, String>): Yanit? {
+        if (m["surum"]?.toIntOrNull() != SURUM) return null
+        val mesaj = m["mesaj"] ?: return null
+        return when (m["tur"]) {
+            "bilgi" -> Yanit.Bilgi(mesaj)
+            "onay" -> m["yetki"]?.let { ad -> Yetki.entries.firstOrNull { it.name == ad } }
+                ?.let { Yanit.OnayGerekli(it, mesaj) }
+            "yurut" -> eylemCoz(m)?.let { Yanit.Yurut(it, mesaj) }
+            else -> null
+        }
+    }
+
+    private fun eylemCoz(m: Map<String, String>): Eylem? = when (m["eylem"]) {
+        "uygulama" -> {
+            val paket = m["paket"]
+            if (paket.isNullOrBlank() || !PAKET.matches(paket)) null
+            else Eylem.UygulamaBaslat(Uygulama(m["etiket"] ?: paket, paket))
+        }
+        "ayar" -> m["ayar"]?.let { ad -> Ayar.entries.firstOrNull { it.name == ad } }?.let { Eylem.AyarEkraniAc(it) }
+        "alarm" -> {
+            val s = m["saat"]?.toIntOrNull()
+            val d = m["dakika"]?.toIntOrNull()
+            if (s != null && d != null && s in 0..23 && d in 0..59) Eylem.AlarmKur(s, d) else null
+        }
+        "zamanlayici" -> m["saniye"]?.toIntOrNull()?.takeIf { it in 1..86_400 }?.let { Eylem.ZamanlayiciKur(it) }
+        "arama" -> m["numara"]?.takeIf { NUMARA.matches(it) }?.let { Eylem.NumaraCevir(it) }
+        "dinle" -> Eylem.SesliDinlemeBaslat
+        else -> null
+    }
+
+    private val PAKET = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
+
+    /** Yalnızca rakam: "tel:" URI'sine USSD/MMI kodu (*, #) sızmasını engeller. */
+    private val NUMARA = Regex("[0-9]{3,15}")
+}

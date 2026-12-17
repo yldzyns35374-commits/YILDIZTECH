@@ -1,0 +1,115 @@
+package tech.yildiz.turkos.boru
+
+import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
+import tech.yildiz.turkos.boru.guvenlik.Yetki
+import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.Komut
+import tech.yildiz.turkos.boru.komut.KomutCozumleyici
+import tech.yildiz.turkos.boru.komut.Uygulama
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Ön plandaki istemcinin (Launcher) yürüteceği somut eylem. BÖRÜ yalnızca önerir. */
+sealed class Eylem {
+    data class UygulamaBaslat(val uygulama: Uygulama) : Eylem()
+    data class AyarEkraniAc(val ayar: Ayar) : Eylem()
+    data class AlarmKur(val saat: Int, val dakika: Int) : Eylem()
+    data class ZamanlayiciKur(val saniye: Int) : Eylem()
+
+    /** Çeviriciyi numarayla açar (ACTION_DIAL). Aramayı kullanıcı başlatır. */
+    data class NumaraCevir(val numara: String) : Eylem()
+
+    /** Sesli komut ekranını açar. Mikrofon izni o ekranda ayrıca denetlenir. */
+    data object SesliDinlemeBaslat : Eylem()
+}
+
+/** BÖRÜ'nün bir komuta cevabı. */
+sealed class Yanit {
+    abstract val mesaj: String
+
+    /** Yetki kontrolünden geçti; [eylem] yürütülebilir. */
+    data class Yurut(val eylem: Eylem, override val mesaj: String) : Yanit()
+
+    /** Kullanıcıdan açık onay gerekiyor. Onay verilirse komut yeniden işlenmeli. */
+    data class OnayGerekli(val yetki: Yetki, override val mesaj: String) : Yanit()
+
+    /** Sadece bilgi; yürütülecek bir şey yok. */
+    data class Bilgi(override val mesaj: String) : Yanit()
+}
+
+/**
+ * BÖRÜ çekirdeği: komutu çözer, yetkiyi denetler, eylemi önerir.
+ * Hiçbir Android API'sine dokunmaz; bu yüzden JVM üzerinde tam test edilebilir.
+ * V2'de BoruService içinde çalışır.
+ */
+class BoruAsistan(
+    private val kapi: IzinKapisi,
+    private val simdi: () -> LocalDateTime = LocalDateTime::now,
+) {
+    private val tr = Locale.forLanguageTag("tr")
+
+    /** [cagiran]: denetim kaydına yazılacak istemci (ör. paket adı). */
+    fun isle(metin: String, uygulamalar: List<Uygulama>, cagiran: String = "yerel"): Yanit =
+        when (val k = KomutCozumleyici.coz(metin, uygulamalar)) {
+            is Komut.UygulamaAc -> yetkiyle(Yetki.UYGULAMA_ACMA, "$cagiran: uygulama aç ${k.uygulama.paket}") {
+                Yanit.Yurut(Eylem.UygulamaBaslat(k.uygulama), "${k.uygulama.etiket} açılıyor.")
+            }
+            is Komut.AyarAc -> yetkiyle(Yetki.AYAR_ACMA, "$cagiran: ayar aç ${k.ayar.name}") {
+                Yanit.Yurut(Eylem.AyarEkraniAc(k.ayar), "${k.ayar.ad} ayarları açılıyor.")
+            }
+            is Komut.AlarmKur -> yetkiyle(Yetki.ALARM_KURMA, "$cagiran: alarm ${saatMetni(k.saat, k.dakika)}") {
+                Yanit.Yurut(Eylem.AlarmKur(k.saat, k.dakika), "Alarm ${saatMetni(k.saat, k.dakika)} için kuruluyor.")
+            }
+            is Komut.ZamanlayiciKur -> yetkiyle(Yetki.ALARM_KURMA, "$cagiran: zamanlayıcı ${k.saniye} sn") {
+                Yanit.Yurut(Eylem.ZamanlayiciKur(k.saniye), "${sureMetni(k.saniye)} zamanlayıcı kuruluyor.")
+            }
+            is Komut.NumaraCevir -> yetkiyle(Yetki.ARAMA, "$cagiran: çevirici") {
+                Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas.")
+            }
+            is Komut.KisiselVeri -> yetkiyle(Yetki.KISISEL_VERI, "$cagiran: kişisel veri ${k.ne}") {
+                Yanit.Bilgi("İznin kayıtlı. ${k.ne.replaceFirstChar { it.titlecase(tr) }} okuma özelliği henüz geliştirilmedi (V3).")
+            }
+            Komut.SesliDinleme -> Yanit.Yurut(Eylem.SesliDinlemeBaslat, "Dinliyorum…")
+            is Komut.IsimleArama -> Yanit.Bilgi(
+                "İsimle arama rehber izni gerektirir ve V3'te gelecek. Şimdilik numarayı söyleyebilirsin, ör. \"0555 123 45 67'yi ara\".",
+            )
+            Komut.AlarmSaatiEksik -> Yanit.Bilgi("Alarmı hangi saate kurayım? Örnek: \"7 30'a alarm kur\".")
+            Komut.ZamanlayiciSuresiEksik -> Yanit.Bilgi("Ne kadarlık? Örnek: \"5 dakikalık zamanlayıcı kur\".")
+            is Komut.UygulamaBulunamadi -> Yanit.Bilgi("\"${k.ad}\" adında bir uygulama bulamadım.")
+            Komut.SaatSoyle -> Yanit.Bilgi("Saat ${simdi().format(DateTimeFormatter.ofPattern("HH:mm"))}.")
+            Komut.TarihSoyle -> Yanit.Bilgi(
+                "Bugün " + simdi().format(DateTimeFormatter.ofPattern("d MMMM yyyy EEEE", tr)) + ".",
+            )
+            is Komut.Desteklenmiyor -> Yanit.Bilgi(k.neden)
+            Komut.Bos -> Yanit.Bilgi("Bir şey yazmadın.")
+            Komut.Anlasilmadi -> Yanit.Bilgi(
+                "Anlayamadım. Örnek: \"kamera aç\", \"wifi ayarları\", \"7'de alarm kur\".",
+            )
+        }
+
+    private inline fun yetkiyle(yetki: Yetki, neden: String, devam: () -> Yanit): Yanit =
+        if (kapi.kontrol(yetki, neden)) {
+            devam()
+        } else {
+            Yanit.OnayGerekli(yetki, "Bunun için iznin gerekiyor: ${yetki.aciklama}. İzin veriyor musun?")
+        }
+
+    companion object {
+        fun saatMetni(saat: Int, dakika: Int) = "%02d:%02d".format(saat, dakika)
+
+        fun sureMetni(saniye: Int): String {
+            val s = saniye / 3600
+            val d = (saniye % 3600) / 60
+            val sn = saniye % 60
+            val parcalar = listOfNotNull(
+                "$s saat".takeIf { s > 0 },
+                "$d dakika".takeIf { d > 0 },
+                "$sn saniye".takeIf { sn > 0 },
+            )
+            // Ünlü uyumu: saatlik, saniyelik ama dakikalık
+            val ek = if (parcalar.last().endsWith("dakika")) "lık" else "lik"
+            return parcalar.joinToString(" ") + ek
+        }
+    }
+}

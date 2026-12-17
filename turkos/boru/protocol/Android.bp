@@ -1,0 +1,7 @@
+// BÖRÜ protokolü: istemci ve servisin paylaştığı AIDL tanımları.
+// DURUM: AOSP ağacında henüz derlenmedi (doğrulanmadı).
+filegroup {
+    name: "turkos-boru-aidl",
+    srcs: ["aidl/**/*.aidl"],
+    path: "aidl",
+}

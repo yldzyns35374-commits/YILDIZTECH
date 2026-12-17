@@ -1,14 +1,15 @@
 package tech.yildiz.turkos.launcher.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Bundle
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
@@ -18,37 +19,58 @@ import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.GridView
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import tech.yildiz.turkos.boru.Eylem
+import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.Uygulama
 import tech.yildiz.turkos.launcher.R
-import tech.yildiz.turkos.launcher.boru.Ayar
-import tech.yildiz.turkos.launcher.boru.BoruAsistan
-import tech.yildiz.turkos.launcher.boru.Eylem
-import tech.yildiz.turkos.launcher.boru.Uygulama
-import tech.yildiz.turkos.launcher.boru.Yanit
-import tech.yildiz.turkos.launcher.guvenlik.IzinDeposu
-import tech.yildiz.turkos.launcher.guvenlik.IzinKapisi
-import tech.yildiz.turkos.launcher.guvenlik.Yetki
+import tech.yildiz.turkos.launcher.boru.BoruAdresi
+import tech.yildiz.turkos.launcher.boru.BoruIstemcisi
+import tech.yildiz.turkos.launcher.boru.Seslendirici
+import tech.yildiz.turkos.launcher.boru.boruYanit
 
-/** TÜRKOS ana ekranı: uygulama ızgarası + BÖRÜ komut çubuğu. */
+/**
+ * TÜRKOS ana ekranı: uygulama ızgarası + BÖRÜ komut çubuğu + mikrofon.
+ *
+ * V2: BÖRÜ'nün beyni ve izinleri BoruService'tedir. Bu ekran yalnızca
+ *  - metni servise gönderir, sesli komut ekranını açar,
+ *  - onay gerekiyorsa BoruService'in onay ekranını açar (onayı kendisi VEREMEZ),
+ *  - servisin önerdiği eylemi ön planda yürütür.
+ */
 class AnaEkranActivity : Activity() {
 
-    private lateinit var asistan: BoruAsistan
-    private lateinit var kapi: IzinKapisi
+    private lateinit var boru: BoruIstemcisi
+    private lateinit var seslendirici: Seslendirici
     private lateinit var yanitAlani: TextView
     private var uygulamalar: List<UygulamaOgesi> = emptyList()
+
+    /** Onay bekleyen komut: onay gelince yeniden gönderilir. */
+    private var bekleyenMetin: String? = null
+    private var bekleyenSesli = false
+
+    /** Son sesli komutta tanınan cümle; kullanıcı BÖRÜ'nün ne duyduğunu görsün. */
+    private var sonSesliMetin: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.ana_ekran)
 
-        kapi = IzinKapisi(TercihIzinDeposu(this))
-        asistan = BoruAsistan(kapi)
         yanitAlani = findViewById(R.id.boru_yanit)
+        seslendirici = Seslendirici(this)
+        boru = BoruIstemcisi(this)
+        if (!boru.baglan()) yanitAlani.setText(R.string.servis_yok)
 
         val girdi = findViewById<EditText>(R.id.boru_girdi)
-        val gonder = { gonder(girdi) }
+        val gonder = {
+            val metin = girdi.text.toString()
+            girdi.text.clear()
+            gonder(metin, sesli = false)
+        }
         findViewById<Button>(R.id.boru_gonder).setOnClickListener { gonder() }
+        findViewById<ImageButton>(R.id.boru_mikrofon).setOnClickListener { sesliKomutBaslat() }
         girdi.setOnEditorActionListener { _, actionId, event ->
             val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
             if (actionId == EditorInfo.IME_ACTION_SEND || enter) {
@@ -65,6 +87,12 @@ class AnaEkranActivity : Activity() {
         uygulamalariYukle()
     }
 
+    override fun onDestroy() {
+        boru.kapat()
+        seslendirici.kapat()
+        super.onDestroy()
+    }
+
     private fun uygulamalariYukle() {
         val pm = packageManager
         val niyet = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -74,47 +102,106 @@ class AnaEkranActivity : Activity() {
             .sortedBy { it.uygulama.etiket.lowercase() }
         val izgara = findViewById<GridView>(R.id.uygulamalar)
         izgara.adapter = UygulamaAdapter(this, uygulamalar)
+        // Simgeye dokunmak doğrudan kullanıcı eylemidir; BÖRÜ'den geçmez.
         izgara.setOnItemClickListener { _, _, konum, _ ->
             yurut(Eylem.UygulamaBaslat(uygulamalar[konum].uygulama))
         }
     }
 
-    private fun gonder(girdi: EditText) {
-        val metin = girdi.text.toString()
-        girdi.text.clear()
-        isle(metin)
+    // --- BÖRÜ ile konuşma ---
+
+    private fun gonder(metin: String, sesli: Boolean) {
+        if (!boru.bagli) {
+            yanitAlani.setText(R.string.servis_yok)
+            return
+        }
+        boru.isle(metin) { yanit -> isle(yanit, metin, sesli) }
     }
 
-    private fun isle(metin: String) {
-        when (val yanit = asistan.isle(metin, uygulamalar.map { it.uygulama })) {
+    private fun isle(yanit: Yanit?, metin: String, sesli: Boolean) {
+        when (yanit) {
+            null -> goster(getString(R.string.yanit_bozuk), sesli)
+            is Yanit.Bilgi -> goster(yanit.mesaj, sesli)
             is Yanit.Yurut -> {
-                yanitAlani.text = yanit.mesaj
+                goster(yanit.mesaj, sesli && yanit.eylem != Eylem.SesliDinlemeBaslat)
                 yurut(yanit.eylem)
             }
-            is Yanit.OnayGerekli -> onayIste(yanit.yetki, yanit.mesaj) { isle(metin) }
-            is Yanit.Bilgi -> yanitAlani.text = yanit.mesaj
+            is Yanit.OnayGerekli -> {
+                bekleyenMetin = metin
+                bekleyenSesli = sesli
+                goster(yanit.mesaj, sesli)
+                baslatSonuclu(BoruAdresi.izinOnay(yanit.yetki.name), ISTEK_ONAY)
+            }
         }
     }
 
-    /** Hassas yetkiler YALNIZCA burada, kullanıcının açık dokunuşuyla verilir. */
-    private fun onayIste(yetki: Yetki, mesaj: String, onaylaninca: () -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.izin_baslik)
-            .setMessage(mesaj)
-            .setPositiveButton(R.string.izin_ver) { _, _ ->
-                kapi.kullaniciOnayladi(yetki)
-                onaylaninca()
-            }
-            .setNegativeButton(R.string.izin_verme) { _, _ ->
-                yanitAlani.setText(R.string.izin_reddedildi)
-            }
-            .show()
+    private fun goster(mesaj: String, sesli: Boolean) {
+        val duyulan = sonSesliMetin
+        yanitAlani.text = if (sesli && !duyulan.isNullOrBlank()) "“$duyulan”\n$mesaj" else mesaj
+        if (!sesli) sonSesliMetin = null
+        if (sesli) seslendirici.konus(mesaj)
     }
 
+    private fun sesliKomutBaslat() {
+        seslendirici.sus()
+        baslatSonuclu(BoruAdresi.sesliKomut(), ISTEK_SES)
+    }
+
+    private fun baslatSonuclu(niyet: Intent, istek: Int) {
+        try {
+            startActivityForResult(niyet, istek)
+        } catch (e: ActivityNotFoundException) {
+            yanitAlani.setText(R.string.servis_yok)
+        } catch (e: SecurityException) {
+            yanitAlani.setText(R.string.servis_yok)
+        }
+    }
+
+    @Deprecated("Platform Activity API'si; androidx kullanılmadığı için bilinçli.")
+    override fun onActivityResult(istek: Int, sonuc: Int, veri: Intent?) {
+        super.onActivityResult(istek, sonuc, veri)
+        when (istek) {
+            ISTEK_ONAY -> {
+                val metin = bekleyenMetin
+                bekleyenMetin = null
+                if (sonuc == RESULT_OK && metin != null) {
+                    gonder(metin, bekleyenSesli)
+                } else {
+                    goster(getString(R.string.izin_reddedildi), bekleyenSesli)
+                }
+            }
+            ISTEK_SES -> {
+                if (sonuc != RESULT_OK || veri == null) return // kullanıcı iptal etti
+                val metin = veri.getStringExtra(BoruAdresi.EK_METIN)
+                sonSesliMetin = metin
+                isle(veri.extras?.boruYanit(), metin ?: "", sesli = true)
+            }
+        }
+    }
+
+    // --- Eylem yürütme (ön planda, kullanıcı görürken) ---
+
     private fun yurut(eylem: Eylem) {
-        val niyet = when (eylem) {
+        if (eylem == Eylem.SesliDinlemeBaslat) {
+            sesliKomutBaslat()
+            return
+        }
+        val niyet: Intent? = when (eylem) {
             is Eylem.UygulamaBaslat -> packageManager.getLaunchIntentForPackage(eylem.uygulama.paket)
             is Eylem.AyarEkraniAc -> Intent(ayarEylemi(eylem.ayar))
+            // EXTRA_SKIP_UI=false: saat uygulaması açılır, kullanıcı alarmı görür.
+            is Eylem.AlarmKur -> Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, eylem.saat)
+                .putExtra(AlarmClock.EXTRA_MINUTES, eylem.dakika)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "BÖRÜ")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            is Eylem.ZamanlayiciKur -> Intent(AlarmClock.ACTION_SET_TIMER)
+                .putExtra(AlarmClock.EXTRA_LENGTH, eylem.saniye)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "BÖRÜ")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            // ACTION_DIAL: yalnızca numara yazılır, aramayı kullanıcı başlatır. CALL_PHONE izni yok.
+            is Eylem.NumaraCevir -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", eylem.numara, null))
+            Eylem.SesliDinlemeBaslat -> null
         }
         try {
             if (niyet == null) throw ActivityNotFoundException()
@@ -136,18 +223,10 @@ class AnaEkranActivity : Activity() {
 
     @Deprecated("Ana ekranda geri tuşu hiçbir şey yapmaz.")
     override fun onBackPressed() = Unit
-}
 
-/** İzin kararlarını uygulamanın özel SharedPreferences dosyasında saklar. */
-class TercihIzinDeposu(context: Context) : IzinDeposu {
-    private val tercihler = context.getSharedPreferences("boru_izinler", Context.MODE_PRIVATE)
-
-    override fun oku(): Map<Yetki, Boolean> =
-        Yetki.entries.filter { tercihler.contains(it.name) }
-            .associateWith { tercihler.getBoolean(it.name, false) }
-
-    override fun yaz(yetki: Yetki, izinli: Boolean) {
-        tercihler.edit().putBoolean(yetki.name, izinli).apply()
+    private companion object {
+        const val ISTEK_ONAY = 10
+        const val ISTEK_SES = 11
     }
 }
 

@@ -4,9 +4,9 @@
     <string name="boru_ipucu">BÖRÜ\'ye yaz: "kamera aç", "wifi ayarları"…</string>
     <string name="gonder">Gönder</string>
     <string name="boru_merhaba">Merhaba, ben BÖRÜ. Ne yapmamı istersin?</string>
-    <string name="izin_baslik">İzin gerekli</string>
-    <string name="izin_ver">İzin ver</string>
-    <string name="izin_verme">Hayır</string>
+    <string name="sesli_komut">Sesli komut</string>
+    <string name="servis_yok">BÖRÜ servisine bağlanılamadı. BÖRÜ uygulamasının kurulu ve TÜRKOS ile aynı anahtarla imzalı olduğundan emin ol.</string>
+    <string name="yanit_bozuk">BÖRÜ\'den anlaşılmayan bir yanıt geldi; hiçbir şey yapmadım.</string>
     <string name="izin_reddedildi">Tamam, izin vermedin. Hiçbir şey yapmadım.</string>
     <string name="acilamadi">Açılamadı. Bu cihazda desteklenmiyor olabilir.</string>
 </resources>
