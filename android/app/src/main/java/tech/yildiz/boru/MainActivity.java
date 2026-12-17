@@ -96,11 +96,14 @@ public class MainActivity extends Activity {
     private float ttsHizi = 1f;
     /** 🖨️ Yazdırılan sohbetin görünmez WebView'u (yazdırma bitene kadar tutulur). */
     private WebView yazdirWeb;
+    private Kilit kilit;
+    private boolean kilitli;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = BoruCekirdek.prefs(this);
+        kilit = new Kilit(this, prefs);
         ensureCredentials();
 
         FrameLayout root = new FrameLayout(this);
@@ -291,7 +294,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!kilitli && kilit.kilitlenmeli()) kilitle();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        kilit.arkaPlanaGecti();
+    }
+
+    /** 🔒 Sohbetleri gizler; dokununca telefonun kilidiyle açılır. */
+    private void kilitle() {
+        kilitli = true;
+        web.setVisibility(View.INVISIBLE);
+        status.setText(R.string.kilit_ekran);
+        status.setVisibility(View.VISIBLE);
+        status.setOnClickListener(v -> kilit.dogrula(this::kilidiAc));
+        kilit.dogrula(this::kilidiAc);
+    }
+
+    private void kilidiAc() {
+        kilitli = false;
+        kilit.acildi();
+        status.setOnClickListener(null);
+        if (baseUrl != null) showWeb(); else status.setText(R.string.loading);
+    }
+
     private void showWeb() {
+        if (kilitli) return;
         status.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
     }
@@ -583,6 +616,18 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> sohbetiYazdir(baslik, html));
         }
 
+        /** 🔒 Uygulama kilidi: "acik" / "kapali" / "yok" (telefonda ekran kilidi yok). */
+        @JavascriptInterface
+        public String kilitDurumu() {
+            if (!kilit.telefonKilitli()) return "yok";
+            return kilit.acikMi() ? "acik" : "kapali";
+        }
+
+        @JavascriptInterface
+        public String kilitAyarla(boolean acik) {
+            return kilit.ayarla(acik);
+        }
+
         /** 🔊 Okuma hızı (0.5–2). */
         @JavascriptInterface
         public void konusmaHizi(float hiz) {
@@ -640,6 +685,11 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        kilit.sonucDondu();
+        if (requestCode == Kilit.REQ_KILIT) {
+            if (resultCode == RESULT_OK) kilidiAc();
+            return;
+        }
         if (requestCode == REQ_KAMERA) {
             if (kisayolKamera) {
                 kisayolKamera = false;

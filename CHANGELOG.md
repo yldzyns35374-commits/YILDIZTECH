@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Projeler, uygulama kilidi, tarih ayraçları (Android sürüm 24)
+- **📁 Projeler:** 💬 Sohbetler panelinde sohbetler projelere ayrılır (Ödevler, İş, Tarifler…). Her projenin kendi talimatı olur ve o projedeki tüm sohbetlerde BÖRÜ'nün istemine eklenir. Projede yeni sohbet, 📁 ile taşıma / projeden çıkarma, düzenleme ve silme (sohbetler silinmez). Başlıkta açık sohbetin projesi görünür. Yedekte projeler de taşınır. `GET/POST /v1/projeler`, `PATCH/DELETE /v1/projeler/<id>`, `PATCH /v1/sohbetler/<id>` `{"proje": id|null}`, `/ask` gövdesinde `proje`
+- **🔒 Uygulama kilidi** (⚙️ ayarları, yalnızca Android): açılışta ve 30 sn'den uzun arka planda kaldıktan sonra telefonun kilidi (parmak izi / yüz / PIN / desen) sorulur. Kamera, dosya seçici gibi BÖRÜ'nün açtığı ekranlardan dönüş kilitlemez. Doğrulamayı Android yapar (yeni `Kilit.java`)
+- **📅 Tarih ayraçları:** sohbet açılınca mesajlar "Bugün", "Dün", "15 Aralık Pazartesi" gibi günlere ayrılır
+- 5 yeni test (734 → 739)
+
 ## Yayınlanmamış — Yedek, ana ekran widget'ı, sohbeti PDF yap (Android sürüm 23)
 - **💾 Yedekle / geri yükle** (⚙️ ayarları): sohbetler (belgeleri, kaydedilen cevapları ve sabitlemeleriyle), kişisel hafıza, cevap tarzı ve bekleyen hatırlatıcılar tek bir JSON dosyasına; Android 10+ İndirilenler klasörüne kaydedilir. Geri yüklerken mevcut veriler silinmez, aynıları atlanır; bozuk dosyada hiçbir şey eklenmez. Yeni `core/yedek.py`, `GET/POST /v1/yedek`
 - **🧩 Ana ekran widget'ı:** "BÖRÜ'ye sor…" çubuğu, 📸 fotoğraf çek ve 🎙️ sesli sohbet düğmeleri (yeni `BoruWidget.java`)

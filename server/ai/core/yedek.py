@@ -31,6 +31,7 @@ def disa_aktar(
         "uygulama": UYGULAMA,
         "surum": SURUM,
         "tarih": dt.datetime.now().isoformat(timespec="seconds"),
+        "projeler": [{"ad": p["ad"], "talimat": p["talimat"]} for p in sd.projeler(cihaz_id)],
         "sohbetler": sd.disa_aktar(cihaz_id),
         "hafiza": [{"metin": b["metin"], "kaynak": b["kaynak"]} for b in hafiza.liste(cihaz_id)],
         "talimat": hafiza.talimat(cihaz_id),
@@ -84,6 +85,7 @@ def _sohbet(s) -> dict:
         "olusturma": _zaman(s.get("olusturma")),
         "guncelleme": _zaman(s.get("guncelleme")),
         "sabit": s.get("sabit") in (1, True),
+        "proje": s["proje"][:40] if isinstance(s.get("proje"), str) else None,
         "mesajlar": mesajlar,
         "belgeler": belgeler,
     }
@@ -106,6 +108,15 @@ def ice_aktar(
         raise YedekHatasi("Yedek dosyası bozuk ya da çok büyük.")
     sohbetler = [_sohbet(s) for s in ham]  # önce hepsi doğrulanır
     sonuc = {"sohbet": 0, "atlanan_sohbet": 0, "hafiza": 0, "hatirlatici": 0, "talimat": False}
+    mevcut_projeler = {p["ad"] for p in sd.projeler(cihaz_id)}
+    for p in veri.get("projeler") or []:
+        if not isinstance(p, dict) or not isinstance(p.get("ad"), str):
+            continue
+        try:
+            if p["ad"].strip() not in mevcut_projeler:
+                sd.proje_olustur(cihaz_id, p["ad"], _metin(p.get("talimat") or "", 2000))
+        except (ValueError, YedekHatasi):
+            continue
     for s in sohbetler:
         if sd.ice_aktar(cihaz_id, s):
             sonuc["sohbet"] += 1

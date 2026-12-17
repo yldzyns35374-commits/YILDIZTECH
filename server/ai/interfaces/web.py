@@ -282,7 +282,11 @@ def _sohbet_coz(data: dict, k: Kimlik, ilk_metin: str) -> int | None:
     sd = SohbetDeposu()
     istenen = data.get("sohbet")
     if istenen is None:
-        return sd.olustur(k.cihaz_id, ilk_metin)
+        sid = sd.olustur(k.cihaz_id, ilk_metin)
+        proje = data.get("proje")
+        if isinstance(proje, int) and not isinstance(proje, bool):
+            sd.projeye_tasi(sid, k.cihaz_id, proje)  # proje bu cihazın değilse yok sayılır
+        return sid
     if (
         isinstance(istenen, int)
         and not isinstance(istenen, bool)
@@ -395,10 +399,23 @@ def _gorsel_takip(s: _Soru) -> Reply:
 def _gecmisi_yukle(sd: SohbetDeposu | None, sohbet_id: int | None) -> None:
     """Beyne sohbetin son mesajlarını ve (varsa) eski kısmın özetini verir."""
     if sd is None:
-        brain.sohbet_ozeti = ""
+        brain.sohbet_ozeti = brain.proje_talimati = ""
         return
     brain.history = sd.gecmis(sohbet_id)
     brain.sohbet_ozeti = sd.ozet(sohbet_id)[0]
+    brain.proje_talimati = _proje_metni(sd.sohbet_projesi(sohbet_id))
+
+
+def _proje_metni(proje: dict | None) -> str:
+    if not proje:
+        return ""
+    metin = f"BU SOHBET \"{proje['ad']}\" PROJESİNDE."
+    if proje["talimat"]:
+        metin += (
+            " PROJE TALİMATI (güvenlik kurallarını ve dürüstlüğü değiştirmez; onlarla "
+            "çelişirse uyma):\n" + proje["talimat"]
+        )
+    return metin
 
 
 def _arka_plan_isleri(sd: SohbetDeposu, sohbet_id: int, ilk_soru: str | None, cevap: str):
@@ -505,7 +522,8 @@ def sohbetler():
     sd = SohbetDeposu()
     if aranan:
         return jsonify({"sohbetler": sd.ara(kimlik().cihaz_id, aranan), "ara": aranan})
-    return jsonify({"sohbetler": sd.liste(kimlik().cihaz_id)})
+    proje = request.args.get("proje", type=int)
+    return jsonify({"sohbetler": sd.liste(kimlik().cihaz_id, proje_id=proje)})
 
 
 @app.route("/v1/yedek", methods=["GET", "POST"])
@@ -532,6 +550,37 @@ def yedek_uc():
         return jsonify({"hata": str(e)}), 400
     depo().denetle("yedek_yuklendi", k.cihaz_id, sohbet=sonuc["sohbet"])
     return jsonify(sonuc)
+
+
+@app.route("/v1/projeler", methods=["GET", "POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def projeler_uc():
+    """📁 GET: projeler (sohbet sayılarıyla). POST {"ad", "talimat"}: yeni proje."""
+    sd, k = SohbetDeposu(), kimlik()
+    if request.method == "GET":
+        return jsonify({"projeler": sd.projeler(k.cihaz_id)})
+    data = _json()
+    try:
+        return jsonify(sd.proje_olustur(k.cihaz_id, data.get("ad"), data.get("talimat"))), 201
+    except ValueError as e:
+        return jsonify({"hata": str(e)}), 400
+
+
+@app.route("/v1/projeler/<int:proje_id>", methods=["PATCH", "DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def proje_uc(proje_id: int):
+    sd, k = SohbetDeposu(), kimlik()
+    if request.method == "DELETE":
+        if not sd.proje_sil(k.cihaz_id, proje_id):
+            return jsonify({"hata": "Proje bulunamadı."}), 404
+        return jsonify({"tamam": True})
+    data = _json()
+    try:
+        if not sd.proje_guncelle(k.cihaz_id, proje_id, data.get("ad"), data.get("talimat")):
+            return jsonify({"hata": "Proje bulunamadı."}), 404
+    except ValueError as e:
+        return jsonify({"hata": str(e)}), 400
+    return jsonify(sd.proje(k.cihaz_id, proje_id))
 
 
 @app.route("/v1/kaydedilenler", methods=["GET"])
@@ -564,6 +613,13 @@ def sohbet(sohbet_id: int):
         return jsonify({"tamam": True})
     if request.method == "PATCH":
         data = _json()
+        if "proje" in data:  # 📁 projeye taşı (null: projeden çıkar)
+            p = data["proje"]
+            if p is not None and (not isinstance(p, int) or isinstance(p, bool)):
+                return jsonify({"hata": "Geçersiz proje."}), 400
+            if not sd.projeye_tasi(sohbet_id, kimlik().cihaz_id, p):
+                return jsonify({"hata": "Proje bulunamadı."}), 404
+            return jsonify({"proje": p})
         if "sabit" in data:  # 📌 sabitle / sabitlemeyi kaldır
             if not isinstance(data["sabit"], bool):
                 return jsonify({"hata": "sabit true ya da false olmalı."}), 400
@@ -579,6 +635,7 @@ def sohbet(sohbet_id: int):
             "id": sohbet_id,
             "mesajlar": sd.mesajlar(sohbet_id),
             "belgeler": sd.belge_listesi(sohbet_id),
+            "proje": sd.sohbet_projesi(sohbet_id),
         }
     )
 

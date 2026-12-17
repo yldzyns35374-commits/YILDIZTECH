@@ -64,9 +64,19 @@ class SohbetDeposu:
                 ("ozet_son", "INTEGER NOT NULL DEFAULT 0"),
                 ("baslik_elle", "INTEGER NOT NULL DEFAULT 0"),
                 ("sabit", "INTEGER NOT NULL DEFAULT 0"),
+                ("proje_id", "INTEGER"),
             ):
                 if ad not in sutunlar:
                     c.execute(f"ALTER TABLE sohbet ADD COLUMN {ad} {tanim}")
+            c.executescript("""
+                CREATE TABLE IF NOT EXISTS proje (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    cihaz_id INTEGER,
+                    ad TEXT NOT NULL,
+                    talimat TEXT NOT NULL DEFAULT '',
+                    olusturma TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                """)
             if "yildiz" not in {r["name"] for r in c.execute("PRAGMA table_info(mesaj)")}:
                 c.execute("ALTER TABLE mesaj ADD COLUMN yildiz INTEGER NOT NULL DEFAULT 0")
 
@@ -176,7 +186,7 @@ class SohbetDeposu:
         kalip = "%" + _kucuk(aranan).replace("\\", "").replace("%", "").replace("_", "") + "%"
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, "
+                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, s.proje_id, "
                 "(SELECT COUNT(*) FROM mesaj WHERE sohbet_id = s.id) AS adet, "
                 "(SELECT metin FROM mesaj WHERE sohbet_id = s.id AND trkucuk(metin) LIKE ? "
                 " ORDER BY id DESC LIMIT 1) AS eslesme "
@@ -209,15 +219,108 @@ class SohbetDeposu:
             ).fetchall()
         return [dict(r) for r in rows]
 
-    def liste(self, cihaz_id: int | None, son: int = 50) -> list[dict]:
+    def liste(self, cihaz_id: int | None, son: int = 50, proje_id: int | None = None) -> list[dict]:
+        """Sohbetler; proje_id verilirse yalnızca o projedekiler."""
+        filtre, ek = ("AND s.proje_id = ? ", (proje_id,)) if proje_id is not None else ("", ())
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, COUNT(m.id) AS adet FROM sohbet s "
-                "LEFT JOIN mesaj m ON m.sohbet_id = s.id WHERE s.cihaz_id IS ? "
-                "GROUP BY s.id ORDER BY s.sabit DESC, s.guncelleme DESC, s.id DESC LIMIT ?",
-                (cihaz_id, max(1, son)),
+                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, s.proje_id, COUNT(m.id) AS adet "
+                "FROM sohbet s LEFT JOIN mesaj m ON m.sohbet_id = s.id WHERE s.cihaz_id IS ? "
+                + filtre
+                + "GROUP BY s.id ORDER BY s.sabit DESC, s.guncelleme DESC, s.id DESC LIMIT ?",
+                (cihaz_id, *ek, max(1, son)),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    # --- 📁 Projeler: sohbet grupları, her birinin kendi talimatıyla ---
+    AZAMI_PROJE = 30
+    AZAMI_PROJE_TALIMAT = 2000
+
+    def projeler(self, cihaz_id: int | None) -> list[dict]:
+        with closing(self._baglan()) as c:
+            rows = c.execute(
+                "SELECT p.id, p.ad, p.talimat, (SELECT COUNT(*) FROM sohbet s WHERE "
+                "s.proje_id = p.id) AS adet FROM proje p WHERE p.cihaz_id IS ? ORDER BY p.ad",
+                (cihaz_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def proje(self, cihaz_id: int | None, proje_id: int) -> dict | None:
+        with closing(self._baglan()) as c:
+            row = c.execute(
+                "SELECT id, ad, talimat FROM proje WHERE id = ? AND cihaz_id IS ?",
+                (proje_id, cihaz_id),
+            ).fetchone()
+        return dict(row) if row else None
+
+    def _proje_alanlari(self, ad: str, talimat: str) -> tuple[str, str]:
+        ad = " ".join(str(ad or "").split())[:40]
+        if not ad:
+            raise ValueError("Proje adı boş olamaz.")
+        return ad, str(talimat or "").strip()[: self.AZAMI_PROJE_TALIMAT]
+
+    def proje_olustur(self, cihaz_id: int | None, ad: str, talimat: str = "") -> dict:
+        ad, talimat = self._proje_alanlari(ad, talimat)
+        with closing(self._baglan()) as c, c:
+            adet = c.execute(
+                "SELECT COUNT(*) FROM proje WHERE cihaz_id IS ?", (cihaz_id,)
+            ).fetchone()[0]
+            if adet >= self.AZAMI_PROJE:
+                raise ValueError(f"En çok {self.AZAMI_PROJE} proje olabilir.")
+            if c.execute(
+                "SELECT 1 FROM proje WHERE cihaz_id IS ? AND trkucuk(ad) = trkucuk(?)",
+                (cihaz_id, ad),
+            ).fetchone():
+                raise ValueError("Bu adla bir proje zaten var.")
+            pid = c.execute(
+                "INSERT INTO proje (cihaz_id, ad, talimat) VALUES (?, ?, ?)",
+                (cihaz_id, ad, talimat),
+            ).lastrowid
+        return {"id": int(pid), "ad": ad, "talimat": talimat, "adet": 0}
+
+    def proje_guncelle(self, cihaz_id: int | None, proje_id: int, ad: str, talimat: str) -> bool:
+        ad, talimat = self._proje_alanlari(ad, talimat)
+        with closing(self._baglan()) as c, c:
+            if c.execute(
+                "SELECT 1 FROM proje WHERE cihaz_id IS ? AND trkucuk(ad) = trkucuk(?) AND id != ?",
+                (cihaz_id, ad, proje_id),
+            ).fetchone():
+                raise ValueError("Bu adla bir proje zaten var.")
+            cur = c.execute(
+                "UPDATE proje SET ad = ?, talimat = ? WHERE id = ? AND cihaz_id IS ?",
+                (ad, talimat, proje_id, cihaz_id),
+            )
+            return cur.rowcount == 1
+
+    def proje_sil(self, cihaz_id: int | None, proje_id: int) -> bool:
+        """Projeyi siler; içindeki sohbetler silinmez, projesiz kalır."""
+        with closing(self._baglan()) as c, c:
+            cur = c.execute(
+                "DELETE FROM proje WHERE id = ? AND cihaz_id IS ?", (proje_id, cihaz_id)
+            )
+            if cur.rowcount != 1:
+                return False
+            c.execute("UPDATE sohbet SET proje_id = NULL WHERE proje_id = ?", (proje_id,))
+        return True
+
+    def projeye_tasi(self, sohbet_id: int, cihaz_id: int | None, proje_id: int | None) -> bool:
+        if proje_id is not None and self.proje(cihaz_id, proje_id) is None:
+            return False
+        with closing(self._baglan()) as c, c:
+            cur = c.execute(
+                "UPDATE sohbet SET proje_id = ? WHERE id = ? AND cihaz_id IS ?",
+                (proje_id, sohbet_id, cihaz_id),
+            )
+            return cur.rowcount == 1
+
+    def sohbet_projesi(self, sohbet_id: int) -> dict | None:
+        with closing(self._baglan()) as c:
+            row = c.execute(
+                "SELECT p.id, p.ad, p.talimat FROM sohbet s JOIN proje p ON p.id = s.proje_id "
+                "WHERE s.id = ?",
+                (sohbet_id,),
+            ).fetchone()
+        return dict(row) if row else None
 
     # --- ⭐ Kaydedilen cevaplar (sohbet silinince onlar da silinir) ---
     def yildizla(self, mesaj_id: int, cihaz_id: int | None, yildiz: bool) -> bool:
@@ -271,8 +374,9 @@ class SohbetDeposu:
     def disa_aktar(self, cihaz_id: int | None) -> list[dict]:
         with closing(self._baglan()) as c:
             sohbetler = c.execute(
-                "SELECT id, baslik, olusturma, guncelleme, sabit FROM sohbet WHERE cihaz_id IS ? "
-                "ORDER BY id",
+                "SELECT s.id, s.baslik, s.olusturma, s.guncelleme, s.sabit, p.ad AS proje "
+                "FROM sohbet s LEFT JOIN proje p ON p.id = s.proje_id WHERE s.cihaz_id IS ? "
+                "ORDER BY s.id",
                 (cihaz_id,),
             ).fetchall()
             sonuc = []
@@ -284,7 +388,7 @@ class SohbetDeposu:
                 belgeler = c.execute(
                     "SELECT ad, metin, sayfa FROM belge WHERE sohbet_id = ? ORDER BY id", (s["id"],)
                 ).fetchall()
-                d = {k: s[k] for k in ("baslik", "olusturma", "guncelleme", "sabit")}
+                d = {k: s[k] for k in ("baslik", "olusturma", "guncelleme", "sabit", "proje")}
                 d["mesajlar"] = [dict(m) for m in mesajlar]
                 d["belgeler"] = [dict(b) for b in belgeler]
                 sonuc.append(d)
@@ -302,10 +406,24 @@ class SohbetDeposu:
                 "SELECT COUNT(*) FROM sohbet WHERE cihaz_id IS ? AND sabit = 1", (cihaz_id,)
             ).fetchone()[0]
             sabit = int(bool(sohbet.get("sabit")) and sabit_adet < self.AZAMI_SABIT)
+            proje = None
+            if sohbet.get("proje"):
+                row = c.execute(
+                    "SELECT id FROM proje WHERE cihaz_id IS ? AND ad = ?",
+                    (cihaz_id, sohbet["proje"]),
+                ).fetchone()
+                proje = row["id"] if row else None
             sid = c.execute(
-                "INSERT INTO sohbet (cihaz_id, baslik, olusturma, guncelleme, sabit, baslik_elle) "
-                "VALUES (?, ?, ?, ?, ?, 1)",
-                (cihaz_id, sohbet["baslik"], sohbet["olusturma"], sohbet["guncelleme"], sabit),
+                "INSERT INTO sohbet (cihaz_id, baslik, olusturma, guncelleme, sabit, baslik_elle, "
+                "proje_id) VALUES (?, ?, ?, ?, ?, 1, ?)",
+                (
+                    cihaz_id,
+                    sohbet["baslik"],
+                    sohbet["olusturma"],
+                    sohbet["guncelleme"],
+                    sabit,
+                    proje,
+                ),
             ).lastrowid
             c.executemany(
                 "INSERT INTO mesaj (sohbet_id, rol, metin, ts, yildiz) VALUES (?, ?, ?, ?, ?)",

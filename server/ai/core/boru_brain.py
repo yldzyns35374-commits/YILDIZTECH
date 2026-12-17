@@ -275,6 +275,7 @@ class BoruBrain:
         self._kisisel: kisisel_hafiza.KisiselHafiza | None = None
         self._hatirlaticilar: hatirlatici.HatirlaticiDeposu | None = None
         self._derin = False
+        self.proje_talimati = ""  # 📁 sohbetin projesi (web her istekte kurar)
         self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
 
     # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
@@ -297,6 +298,8 @@ class BoruBrain:
                 parcalar.append(ek)
         except Exception:  # hafıza okunamazsa cevap yine verilir
             logging.getLogger(__name__).exception("Kişisel hafıza okunamadı")
+        if self.proje_talimati:
+            parcalar.append(self.proje_talimati)
         if self.sohbet_ozeti:
             parcalar.append(
                 "BU SOHBETİN DAHA ÖNCEKİ KISMININ ÖZETİ (son mesajlar aşağıda):\n"

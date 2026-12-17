@@ -60,4 +60,7 @@
     <string name="kisayol_kapali">Bu kısayol şu an kullanılamıyor.</string>
     <string name="widget_sor">BÖRÜ\'ye sor…</string>
     <string name="widget_aciklama">BÖRÜ\'ye hızlıca yaz, konuş ya da fotoğraf çek</string>
+    <string name="kilit_baslik">BÖRÜ\'yü aç</string>
+    <string name="kilit_alt">Telefonunun kilidiyle doğrula</string>
+    <string name="kilit_ekran">🔒 BÖRÜ kilitli\n\nAçmak için dokun</string>
 </resources>
