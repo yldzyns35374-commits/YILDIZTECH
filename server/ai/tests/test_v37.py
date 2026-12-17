@@ -171,3 +171,20 @@ def test_yazi_her_zaman_kaydirilir():
     assert "if (panelAcik || basit) t.setOnTouchListener(new Surukle(" in ana
     assert "aracGoster(panel);" in ana  # dokununca yazı/çıkartma paneli açılır
     assert "ACTION_MOVE" in ana
+
+
+def test_ses_kapatinca_basit_onizlemede_de_susar():
+    o = _oku("Onizleyici.java")
+    assert "private void sesiUygula()" in o
+    # ses ayarı değişince (guncelle) hazır oynatıcıya da uygulanır
+    guncelle = o[o.index("void guncelle(Proje p") :]
+    assert "sesiUygula();" in guncelle
+
+
+def test_ses_ekle_cihazdan_ve_internetten():
+    ana = _oku("AnaEkran.java")
+    assert "📱 Cihazdan" in ana and "🌐 İnternetten" in ana
+    assert "https://pixabay.com/music/" in ana and "https://freesound.org/" in ana
+    # uygulamanın kendisi internete çıkmaz: adres tarayıcıda açılır
+    assert "new Intent(Intent.ACTION_VIEW, Uri.parse(adresler[w]))" in ana
+    assert "INTERNET" not in (V / "AndroidManifest.xml").read_text(encoding="utf-8")

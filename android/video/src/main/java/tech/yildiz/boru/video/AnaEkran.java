@@ -111,6 +111,20 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (internettenDonus) {
+            internettenDonus = false;
+            ana.postDelayed(() -> new AlertDialog.Builder(this)
+                    .setTitle("İndirdiğin sesi ekleyelim mi?")
+                    .setMessage("İndirilenler klasöründen seçebilirsin.")
+                    .setPositiveButton("Seç", (d, w) -> muzikSec())
+                    .setNegativeButton("Sonra", null)
+                    .show(), 300);
+        }
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         onizleyici.durdur();
@@ -1082,9 +1096,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 not("Hız değişince ses tonu korunur.");
                 break;
             case "ses":
-                aracBaslik.setText("Bu klibin sesi");
-                if (!k.sesVar) { not(k.resim ? "Fotoğrafların sesi yok; müzik ekleyebilirsin." : "Bu videoda ses kaydı yok."); break; }
-                sesPaneli(k);
+                aracBaslik.setText("Ses");
+                if (!k.sesVar) not(k.resim ? "Fotoğrafların sesi yok; aşağıdan müzik ya da ses ekleyebilirsin." : "Bu videoda ses kaydı yok.");
+                else sesPaneli(k);
+                sesEkleBolumu();
                 break;
             case "efekt":
                 aracBaslik.setText("Efekt");
@@ -1339,6 +1354,55 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         not("Önizlemede sürükleyerek istediğin yere taşıyabilirsin. Yazı bu klip boyunca görünür; bir kısmında görünsün istersen klibi Böl.");
     }
 
+    /** Müzik / ses ekle: cihazdan seç ya da internette ücretsiz ses kütüphanelerinde bul. */
+    private void sesEkleBolumu() {
+        TextView b = yazi(proje.muzik == null ? "Ses ekle (müzik, ses efekti)" : "Eklenen ses: " + kisalt(proje.muzikAdi, 24), 12, SOLUK, false);
+        b.setPadding(0, dp(10), 0, dp(2));
+        aracIcerik.addView(b);
+        LinearLayout s = satir();
+        s.setPadding(0, dp(4), 0, dp(4));
+        Button cihaz = hapDugme("📱 Cihazdan", true);
+        cihaz.setOnClickListener(v -> muzikSec());
+        s.addView(cihaz);
+        Button internet = hapDugme("🌐 İnternetten", false);
+        internet.setOnClickListener(v -> internettenSes());
+        s.addView(internet);
+        if (proje.muzik != null) {
+            Button ayar = hapDugme("Ayarla", false);
+            ayar.setOnClickListener(v -> aracGoster("muzik"));
+            s.addView(ayar);
+        }
+        aracIcerik.addView(s);
+    }
+
+    private boolean internettenDonus;
+
+    /**
+     * BÖRÜ Video'nun internet izni yok (video telefondan çıkmaz). İnternetten ses için ücretsiz
+     * kütüphaneler tarayıcıda açılır; indirilen dosya dönünce "Cihazdan" ile eklenir.
+     */
+    private void internettenSes() {
+        String[] adlar = {"🎵 Pixabay — ücretsiz müzik", "🔔 Pixabay — ses efektleri",
+                "🎼 Free Music Archive — müzik", "🔊 Freesound — ses efektleri"};
+        String[] adresler = {"https://pixabay.com/music/", "https://pixabay.com/sound-effects/",
+                "https://freemusicarchive.org/", "https://freesound.org/"};
+        new AlertDialog.Builder(this)
+                .setTitle("İnternetten ses bul")
+                .setItems(adlar, (d, w) -> {
+                    try {
+                        internettenDonus = true;
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(adresler[w])));
+                        Toast.makeText(this, "Sesi indir, sonra BÖRÜ Video'ya dön", Toast.LENGTH_LONG).show();
+                    } catch (ActivityNotFoundException e) {
+                        internettenDonus = false;
+                        Toast.makeText(this, "Tarayıcı bulunamadı", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("Vazgeç", null)
+                .show();
+        not("İndirdiğin sesin lisansına (ör. kaynak gösterme şartı) uymayı unutma.");
+    }
+
     private void muzikPaneli() {
         LinearLayout s = satir();
         s.addView(yazi(proje.muzik == null ? "Henüz müzik yok" : kisalt(proje.muzikAdi, 28), 13, Color.WHITE, false),
@@ -1352,6 +1416,9 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             s.addView(kaldir);
         }
         aracIcerik.addView(s);
+        Button internet = hapDugme("🌐 İnternetten ses bul", false);
+        internet.setOnClickListener(v -> internettenSes());
+        aracIcerik.addView(internet);
         if (proje.muzik != null) {
             LinearLayout ms = satir();
             ms.setPadding(0, dp(6), 0, 0);

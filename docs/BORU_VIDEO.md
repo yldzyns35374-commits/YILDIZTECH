@@ -27,7 +27,10 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Yazı katmanları (klip başına, birden çok):** 8 renk, 3 stil (koyu kutu, sade, renkli
   kutu), boyut; Üst/Orta/Alt ya da önizlemede **parmakla sürükleyerek** istenen yere konur.
 - **Çıkartmalar:** 24 emoji (🐺 dahil); dokununca eklenir, sürüklenir, boyutlanır.
-- **Ses:** klip sesi %0–%200 (kaydırıcı), müzik sesi %0–%100.
+- **Ses:** klip sesi %0–%200 (kaydırıcı), müzik sesi %0–%100. Ses panelinde **Ses ekle**:
+  📱 Cihazdan (dosya seçici) ya da 🌐 İnternetten (Pixabay müzik/ses efektleri, Free Music
+  Archive, Freesound tarayıcıda açılır; indirip dönünce eklemen önerilir). BÖRÜ Video'nun
+  kendisi internete çıkmaz. Basit önizlemede eklenen müzik duyulmaz, dışa aktarılan videoda vardır.
 - **Fotoğraflar:** video ile birlikte seçilebilir ya da "Fotoğraflardan video" ile slayt
   gösterisi yapılır; her fotoğrafın süresi 1–30 sn (Kırp → süre, "Tüm fotoğraflara uygula").
   Efekt → Yakınlaş fotoğrafı canlandırır.

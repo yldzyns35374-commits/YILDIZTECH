@@ -4,11 +4,12 @@
 
 - 🏷️ Şirket adı **Yunex Teknoloji**, slogan **"Geleceği geliştiriyoruz"**: BÖRÜ kendini Yunex Teknoloji'nin asistanı olarak tanıtır; menünün altında, BÖRÜ Video'nun açılış ekranında, gizlilik politikasında ve mağaza bilgilerinde yeni ad. Ürün adları (BÖRÜ AI, BÖRÜ Video) ve paket kimliği değişmedi; uygulama güncelleme olarak kurulur.
 - 🔤 BÖRÜ Video: klip başına birden çok yazı (8 renk, 3 stil, boyut) ve 24 çıkartma; önizlemede parmakla sürükleyerek istenen yere yerleştirme (0.3.1: basit önizlemede panel kapalıyken de; dokununca ilgili panel açılır).
-- 🔊 Klip sesi %0–%200, müzik sesi %0–%100.
+- 🔊 Klip sesi %0–%200, müzik sesi %0–%100. Ses panelinden ses ekleme: 📱 Cihazdan ya da 🌐 İnternetten (Pixabay, Free Music Archive, Freesound tarayıcıda açılır; indirip dönünce "İndirdiğin sesi ekleyelim mi?" sorulur — uygulamanın internet izni yine yok).
+- 🐞 Düzeltme: basit önizlemede klibin sesini kapatınca ses çalmaya devam ediyordu.
 - 🖼️ Fotoğraf ekleme ve "Fotoğraflardan video" (slayt gösterisi), fotoğraf başına süre.
 - 💾 Projelerim: düzenlemeler kendiliğinden kaydedilir; son projeler listesi, yeniden adlandırma, silme.
 - BÖRÜ sözle: "fotoğraflarımdan video yap", "videonun sesini %50 yap", "müziğin sesini kıs", "sarı yazıyla … ekle".
-- 21 yeni test (962 → 984).
+- 21 yeni test (962 → 986).
 
 ## Yayınlanmamış — BÖRÜ Video 0.2.0 (daha zarif arayüz, simgeler, efektler)
 

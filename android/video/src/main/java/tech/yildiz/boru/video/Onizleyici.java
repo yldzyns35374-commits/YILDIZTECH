@@ -38,6 +38,7 @@ final class Onizleyici {
     private VideoView video;
     private android.widget.ImageView foto;
     private boolean basit;
+    private android.media.MediaPlayer basitOynatici;   // ses seviyesini sonradan değiştirmek için
     private android.net.Uri basitUri;
 
     Onizleyici(Activity etkinlik, FrameLayout kutu, Dinleyici dinleyici) {
@@ -93,10 +94,10 @@ final class Onizleyici {
         video = new VideoView(etkinlik);
         kutu.addView(video, 0, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         video.setOnPreparedListener(mp -> {
+            basitOynatici = mp;
             Klip k = seciliKlip();
             if (k == null) return;
-            float ses = proje.orijinalSes ? Math.min(1f, k.sesSeviyesi()) : 0f;
-            mp.setVolume(ses, ses);
+            sesiUygula();
             video.seekTo((int) k.basMs);
         });
         video.setOnCompletionListener(mp -> dinleyici.oynamaDegisti(false));
@@ -107,6 +108,18 @@ final class Onizleyici {
         kutu.addView(foto, 0, new FrameLayout.LayoutParams(-1, -1));
         if (proje != null) guncelle(proje, secili);
         dinleyici.basitModaGecildi(neden);
+    }
+
+    /** Basit önizlemede klibin sesi (kapalı/seviye) anında uygulanır. */
+    private void sesiUygula() {
+        Klip k = seciliKlip();
+        if (basitOynatici == null || k == null) return;
+        float ses = proje.orijinalSes ? Math.min(1f, k.sesSeviyesi()) : 0f;
+        try {
+            basitOynatici.setVolume(ses, ses);
+        } catch (IllegalStateException ignored) {
+            // oynatıcı yeniden hazırlanıyor; hazır olunca onPrepared yine uygular
+        }
     }
 
     private Klip seciliKlip() {
@@ -134,9 +147,11 @@ final class Onizleyici {
                 return;
             }
             if (k != null && !k.uri.equals(basitUri)) {
+                basitOynatici = null;
                 basitUri = k.uri;
                 video.setVideoURI(k.uri);
             } else if (k != null) {
+                sesiUygula();
                 video.seekTo((int) Math.max(k.basMs, Math.min(k.sonMs - 100, video.getCurrentPosition())));
             }
             return;
