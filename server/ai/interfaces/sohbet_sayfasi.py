@@ -271,6 +271,11 @@ SOHBET_HTML = """
     .alt-bilgi .bildir { margin-right: 0; }
     .alt-bilgi .bildir:not(:has(~ .bildir)) { margin-right: auto; }
     .bildir.duzenle:hover, .bildir.yeniden:hover, .bildir.paylas:hover { color: var(--mavi-acik); }
+    .oneriler { display: flex; flex-wrap: wrap; gap: .4rem; margin: -.2rem 0 .6rem 2.9rem; }
+    .oneriler.baslangic { margin-left: 0; justify-content: center; }
+    .oneri { background: rgba(17, 30, 58, .85); border: 1px solid rgba(73, 150, 255, .45); color: #dbe7ff; border-radius: 16px; padding: .35rem .75rem; font-size: .85rem; cursor: pointer; text-align: left; }
+    .oneri:hover { background: rgba(73, 150, 255, .25); }
+    .sohbet-satiri.sabit .sohbet-baslik::before { content: '📌 '; }
     .hafiza-notu { margin-top: .45rem; font-size: .8rem; color: #b9f0cf; display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; }
     .hafiza-notu button { background: none; border: 1px solid rgba(185,240,207,.4); color: #b9f0cf; border-radius: 8px; padding: .05rem .45rem; font-size: .75rem; cursor: pointer; }
     #duzenleme { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 .7rem .35rem; padding: .35rem .7rem; border-radius: 10px; background: rgba(73,150,255,.16); color: #cfe0ff; font-size: .85rem; }
@@ -398,6 +403,7 @@ SOHBET_HTML = """
     <div class="alt">
       <div id="emojiler"></div>
       <div id="ekle-menu" role="menu">
+        <button id="kamera-ekle">📸 Fotoğraf çek</button>
         <button id="foto-ekle">🖼️ Fotoğraf ekle</button>
         <button id="video-ekle">🎬 Video ekle</button>
         <button id="belge-ekle">📄 Belge ekle (PDF, Word)</button>
@@ -407,6 +413,7 @@ SOHBET_HTML = """
       </div>
       <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain" hidden>
       <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
+      <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
       <input type="file" id="video-dosya" accept="video/*" hidden>
       <div class="kutu">
         <button class="ikon-dugme" id="emoji-dugme" title="Emoji" aria-label="Emoji">
@@ -795,7 +802,50 @@ SOHBET_HTML = """
       if (TOKEN_MODU) h['Authorization'] = 'Bearer ' + (token() || '');
       return h;
     }
-    function karsilama() { addBubble('Merhaba\\nBen BÖRÜ', 'ai'); }
+    function karsilama() { addBubble('Merhaba\\nBen BÖRÜ', 'ai'); baslangicOnerileri(); }
+    // 💡 Devam önerileri ve boş sohbette başlangıç önerileri
+    function onerileriKaldir() { log.querySelectorAll('.oneriler').forEach((e) => e.remove()); }
+    function oneriKutusu(oneriler, sinif, tikla) {
+      const kutu = document.createElement('div');
+      kutu.className = 'oneriler ' + sinif;
+      for (const o of oneriler) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'oneri'; b.textContent = o.yazi || o;
+        b.addEventListener('click', () => tikla(o));
+        kutu.appendChild(b);
+      }
+      log.appendChild(kutu);
+      scrollBottom();
+      return kutu;
+    }
+    const BASLANGIC = [
+      { yazi: '✍️ Bana bir dilekçe yaz', metin: 'Bana bir dilekçe yaz: ', doldur: true },
+      { yazi: '🧮 Bir matematik problemi çöz', metin: 'Şu problemi adım adım çöz: ', doldur: true },
+      { yazi: '🎨 Resim çiz', metin: 'çiz: ', doldur: true },
+      { yazi: '⏰ 10 dakika sonra hatırlat', metin: '10 dakika sonra çayı hatırlat' },
+      { yazi: '🌐 Bugün gündemde ne var?', metin: 'ara: bugün Türkiye gündemi' },
+      { yazi: '💡 Bana ilginç bir bilgi ver', metin: 'Bana bugün öğrenebileceğim ilginç bir bilgi ver' },
+    ];
+    function baslangicOnerileri() {
+      oneriKutusu(BASLANGIC, 'baslangic', (o) => {
+        if (o.doldur) { input.value = o.metin; dugmeyiGuncelle(); input.focus(); return; }
+        onerileriKaldir();
+        send(o.metin);
+      });
+    }
+    async function devamOnerileri(balon, soru) {
+      try {
+        const cevap = balon.querySelector('.metin').textContent;
+        const res = await fetch('/v1/oneriler', { method: 'POST', headers: basliklar(), body: JSON.stringify({ soru, cevap }) });
+        if (!res.ok) return;
+        const data = await res.json();
+        const msg = msgOf(balon);
+        // Bu arada yeni mesaj yazıldıysa ya da sohbet değiştiyse gösterme
+        if (!data.oneriler || !data.oneriler.length || aktifAkis || !msg.isConnected || log.lastElementChild !== msg) return;
+        oneriKutusu(data.oneriler, 'devam', (o) => { onerileriKaldir(); send(o); });
+      } catch (e) { /* öneri yoksa sorun değil */ }
+    }
+
     function yeniSohbet() {
       if (aktifAkis) aktifAkis.abort();
       sohbetiAyarla(null);
@@ -879,6 +929,7 @@ SOHBET_HTML = """
       }
       belgeModu(belgeVar);  // "Ne çizeyim?" ipucunu geri al
       $('emojiler').classList.remove('acik');
+      onerileriKaldir();
       const benim = addBubble(text, 'user');
       if (!metinIstegi) input.value = '';
       aktifAkis = new AbortController();
@@ -933,6 +984,7 @@ SOHBET_HTML = """
         if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
+        if (son && son.oneri) setTimeout(() => devamOnerileri(balon, text), 0);
       } catch (e) {
         sesliSoru = false;
         if (e.name === 'AbortError') {
@@ -1053,6 +1105,7 @@ SOHBET_HTML = """
       if (!ekleMenu.contains(e.target)) ekleMenu.classList.remove('acik');
     });
     $('foto-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('foto-dosya').click(); });
+    $('kamera-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('kamera-dosya').click(); });
     $('video-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('video-dosya').click(); });
 
     function kareAl(kaynak, genislik, yukseklik, enFazla) {
@@ -1104,6 +1157,7 @@ SOHBET_HTML = """
       return balon;
     }
     async function gorselGonder(dosya, tur) {
+      onerileriKaldir();
       let dosyalar = (Array.isArray(dosya) ? dosya : [dosya]).filter(Boolean);
       if (!dosyalar.length) return;
       if (dosyalar.length > 3) {
@@ -1144,6 +1198,7 @@ SOHBET_HTML = """
       }
     }
     $('foto-dosya').addEventListener('change', (e) => { gorselGonder(Array.from(e.target.files), 'foto'); e.target.value = ''; });
+    $('kamera-dosya').addEventListener('change', (e) => { gorselGonder(Array.from(e.target.files), 'foto'); e.target.value = ''; });
     $('video-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'video'); e.target.value = ''; });
 
     // Sohbetler paneli: eski sohbetler, yeni sohbet, silme
@@ -1184,7 +1239,7 @@ SOHBET_HTML = """
         }
         for (const s of data.sohbetler) {
           const satir = document.createElement('div');
-          satir.className = 'sohbet-satiri' + (s.id === sohbetId ? ' secili' : '');
+          satir.className = 'sohbet-satiri' + (s.id === sohbetId ? ' secili' : '') + (s.sabit ? ' sabit' : '');
           const ac = document.createElement('button');
           ac.className = 'sohbet-ac';
           const b = document.createElement('span'); b.className = 'sohbet-baslik'; b.textContent = s.baslik;
@@ -1199,6 +1254,11 @@ SOHBET_HTML = """
             const r = await fetch('/v1/sohbetler/' + s.id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ baslik: yeni.trim() }) }).catch(() => null);
             if (r && r.ok) listeyiDoldur($('sohbet-ara').value.trim());
           });
+          const sabitle = sohbetIslemi(s.sabit ? '📍' : '📌', s.sabit ? 'Sabitlemeyi kaldır' : 'Başa sabitle', async () => {
+            const r = await fetch('/v1/sohbetler/' + s.id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ sabit: !s.sabit }) }).catch(() => null);
+            if (r && r.status === 409) { const d = await r.json().catch(() => ({})); alert(d.hata || 'Sabitlenemedi.'); }
+            listeyiDoldur($('sohbet-ara').value.trim());
+          });
           const paylas = sohbetIslemi('📤', 'Paylaş / dışa aktar', () => sohbetiPaylas(s));
           const sil = sohbetIslemi('🗑', 'Sohbeti sil', async () => {
             if (!confirm('"' + s.baslik + '" silinsin mi?')) return;
@@ -1206,7 +1266,7 @@ SOHBET_HTML = """
             if (s.id === sohbetId) yeniSohbet();
             listeyiDoldur($('sohbet-ara').value.trim());
           });
-          satir.append(ac, adlandir, paylas, sil);
+          satir.append(ac, sabitle, adlandir, paylas, sil);
           liste.appendChild(satir);
         }
       } catch (e) { liste.textContent = 'Sohbetler yüklenemedi: ' + e.message; }
@@ -1372,6 +1432,13 @@ SOHBET_HTML = """
         sec.disabled = !a.yonetici;
         sec.addEventListener('change', () => ayarKaydet({ web_arama: sec.value }));
         govde.appendChild(sec);
+        const b3 = document.createElement('h3'); b3.textContent = '💡 Devam önerileri'; govde.appendChild(b3);
+        const oe = document.createElement('label'); oe.className = 'model-satiri';
+        const ok = document.createElement('input'); ok.type = 'checkbox'; ok.id = 'oneri-ayar';
+        ok.checked = a.oneriler !== 'kapali'; ok.disabled = !a.yonetici;
+        ok.addEventListener('change', () => ayarKaydet({ oneriler: ok.checked ? 'acik' : 'kapali' }));
+        const oy = document.createElement('span'); oy.textContent = 'Cevabın altında sorabileceğin 3 kısa soru öner';
+        oe.append(ok, oy); govde.appendChild(oe);
         hafizaBolumu(a);
         talimatBolumu();
         hatirlaticiBolumu();
@@ -1508,6 +1575,7 @@ SOHBET_HTML = """
     }
     const AZAMI_DOSYA = 5;
     async function belgeGonder(dosyalar) {
+      onerileriKaldir();
       dosyalar = Array.from(dosyalar || []).filter(Boolean);
       if (!dosyalar.length) return;
       if (dosyalar.length > AZAMI_DOSYA) {
@@ -1556,6 +1624,7 @@ SOHBET_HTML = """
     // Resim arka planda çizilir: bu sırada yazmaya ve sormaya devam edebilirsin
     const RESIM_SINIRI = 130000;  // ms; sunucu en fazla ~100 sn bekler
     async function resimCiz(tarif) {
+      onerileriKaldir();
       tarif = tarif.trim();
       if (!tarif) return;
       const benim = addBubble('🎨 ' + tarif, 'user');

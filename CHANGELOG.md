@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Devam önerileri, sabitleme, kamera (Android sürüm 20)
+- **💡 Devam önerileri:** buluttan gelen her cevabın altında sorabileceğin 3 kısa soru; dokununca sorulur. Cevabı geciktirmez, cevap geldikten sonra ayrıca istenir (`POST /v1/oneriler`, cevapta `oneri: true`). Komut cevaplarında çıkmaz; ⚙️ ayarlarından kapatılabilir (`oneriler: acik|kapali`)
+- **Başlangıç önerileri:** boş sohbette dilekçe yaz, matematik çöz, resim çiz, hatırlatıcı, gündem, ilginç bilgi
+- **📌 Sohbet sabitleme:** 💬 Sohbetler listesinde önemli sohbetler başa sabitlenir (en çok 10). `PATCH /v1/sohbetler/<id>` `{"sabit": true}`
+- **📸 Fotoğraf çek** (📎 menüsü): kamera doğrudan açılır, çekilen fotoğraf analiz edilir. Kamera izni istenmez; fotoğraf galeriye kaydedilmez (yeni `KameraSaglayici.java`)
+- 14 yeni test (702 → 716)
+
 ## Yayınlanmamış — Derin düşün, fotoğrafa takip soruları, cevap paylaşma (Android sürüm 19)
 - **🧠 Derin düşün** (📎 menüsü): zor sorular (matematik, kod, plan, karşılaştırma) akıl yürüten modelle, uzun düşünme süresiyle cevaplanır. Açıkken yazma kutusunun üstünde mor şerit; ✕ ile kapanır. Komutlar etkilenmez, yerel modda buluta çıkmaz. Model `reasoning_effort` parametresini kabul etmezse onsuz bir kez daha denenir (`GroqModeli(ekstra=...)`). `/ask` gövdesinde `derin: true`
 - **📷 Fotoğrafa takip soruları:** fotoğraf/video cevabından sonra yeşil şerit çıkar ("Fotoğrafa soru sor..."); sonraki sorular aynı görsele ve önceki konuşmaya bakılarak cevaplanır. Görsel diske yazılmaz, en fazla 30 dakika yalnızca bellekte tutulur. `/ask` gövdesinde `gorsel: true`; süre dolarsa `gorsel_yok`

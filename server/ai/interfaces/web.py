@@ -314,6 +314,7 @@ def _sor(s: _Soru, **akis):
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
         _gecmisi_yukle(sd, s.sohbet_id)
+        brain._turn_source = "diger"
         if s.gorsel and sd is not None and not _komut_mu(s.metin):
             reply = _gorsel_takip(s)
         elif belgeler and not _komut_mu(s.metin):
@@ -334,9 +335,33 @@ def _sor(s: _Soru, **akis):
                 sd.ekle(s.sohbet_id, "Sen", s.metin),
                 sd.ekle(s.sohbet_id, "BÖRÜ", reply.full),
             )
+        if brain._turn_source == "bulut" and _oneri_acik():
+            reply.ek["oneri"] = True  # istemci 💡 devam önerilerini ayrıca ister
     if sd is not None:
         _arka_plan_isleri(sd, s.sohbet_id, s.metin if s.yeni else None, reply.text)
     return reply
+
+
+def _oneri_acik() -> bool:
+    return ayarlar.oneriler() == "acik" and brain.mode != "yerel" and arka_plan.acik()
+
+
+@app.route("/v1/oneriler", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def devam_onerileri():
+    """💡 {"soru", "cevap"} → {"oneriler": [en çok 3 kısa devam sorusu]}.
+
+    Cevabı geciktirmemek için cevap geldikten sonra ayrıca istenir.
+    """
+    ip = request.remote_addr or "unknown"
+    if rate_limited(ip):
+        return jsonify({"oneriler": []}), 429
+    data = _json()
+    soru = str(data.get("soru") or "").strip()[: config.max_message_length()]
+    cevap = str(data.get("cevap") or "").strip()
+    if not soru or not cevap or not _oneri_acik():
+        return jsonify({"oneriler": []})
+    return jsonify({"oneriler": arka_plan.oneriler(soru, cevap)})
 
 
 # Son gönderilen görsel, takip soruları için kısa süre yalnızca bellekte tutulur (diske yazılmaz)
@@ -492,7 +517,14 @@ def sohbet(sohbet_id: int):
         sd.sil(sohbet_id)
         return jsonify({"tamam": True})
     if request.method == "PATCH":
-        baslik = str(_json().get("baslik") or "").strip()
+        data = _json()
+        if "sabit" in data:  # 📌 sabitle / sabitlemeyi kaldır
+            if not isinstance(data["sabit"], bool):
+                return jsonify({"hata": "sabit true ya da false olmalı."}), 400
+            if not sd.sabitle(sohbet_id, data["sabit"]):
+                return jsonify({"hata": f"En çok {sd.AZAMI_SABIT} sohbet sabitlenebilir."}), 409
+            return jsonify({"sabit": data["sabit"]})
+        baslik = str(data.get("baslik") or "").strip()
         if not baslik:
             return jsonify({"hata": "Başlık boş olamaz."}), 400
         return jsonify({"baslik": sd.yeniden_adlandir(sohbet_id, baslik)})
@@ -701,6 +733,7 @@ def _ayar_ozeti() -> dict:
         "resim_anahtarli": resim_uret._anahtar() is not None,
         "kisisel_hafiza": kisisel_hafiza.mod(),
         "kisisel_hafiza_modlari": list(kisisel_hafiza.MODLAR),
+        "oneriler": ayarlar.oneriler(),
     }
 
 
@@ -738,6 +771,10 @@ def ayarlari_degistir():
         if data.get("kisisel_hafiza") not in kisisel_hafiza.MODLAR:
             return jsonify({"hata": "Geçersiz kişisel hafıza ayarı."}), 400
         degisen["kisisel_hafiza"] = data["kisisel_hafiza"]
+    if "oneriler" in data:
+        if data.get("oneriler") not in ayarlar.ONERI_MODLARI:
+            return jsonify({"hata": "Geçersiz öneri ayarı."}), 400
+        degisen["oneriler"] = data["oneriler"]
     if not degisen:
         return jsonify({"hata": "Değişecek ayar yok."}), 400
     ayarlar.yaz(**degisen)

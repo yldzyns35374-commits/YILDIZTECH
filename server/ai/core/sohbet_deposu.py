@@ -63,6 +63,7 @@ class SohbetDeposu:
                 ("ozet", "TEXT NOT NULL DEFAULT ''"),
                 ("ozet_son", "INTEGER NOT NULL DEFAULT 0"),
                 ("baslik_elle", "INTEGER NOT NULL DEFAULT 0"),
+                ("sabit", "INTEGER NOT NULL DEFAULT 0"),
             ):
                 if ad not in sutunlar:
                     c.execute(f"ALTER TABLE sohbet ADD COLUMN {ad} {tanim}")
@@ -173,13 +174,13 @@ class SohbetDeposu:
         kalip = "%" + _kucuk(aranan).replace("\\", "").replace("%", "").replace("_", "") + "%"
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT s.id, s.baslik, s.guncelleme, "
+                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, "
                 "(SELECT COUNT(*) FROM mesaj WHERE sohbet_id = s.id) AS adet, "
                 "(SELECT metin FROM mesaj WHERE sohbet_id = s.id AND trkucuk(metin) LIKE ? "
                 " ORDER BY id DESC LIMIT 1) AS eslesme "
                 "FROM sohbet s WHERE s.cihaz_id IS ? AND (trkucuk(s.baslik) LIKE ? OR EXISTS "
                 "(SELECT 1 FROM mesaj WHERE sohbet_id = s.id AND trkucuk(metin) LIKE ?)) "
-                "ORDER BY s.guncelleme DESC, s.id DESC LIMIT ?",
+                "ORDER BY s.sabit DESC, s.guncelleme DESC, s.id DESC LIMIT ?",
                 (kalip, cihaz_id, kalip, kalip, max(1, son)),
             ).fetchall()
         sonuc = []
@@ -209,12 +210,32 @@ class SohbetDeposu:
     def liste(self, cihaz_id: int | None, son: int = 50) -> list[dict]:
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT s.id, s.baslik, s.guncelleme, COUNT(m.id) AS adet FROM sohbet s "
+                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, COUNT(m.id) AS adet FROM sohbet s "
                 "LEFT JOIN mesaj m ON m.sohbet_id = s.id WHERE s.cihaz_id IS ? "
-                "GROUP BY s.id ORDER BY s.guncelleme DESC, s.id DESC LIMIT ?",
+                "GROUP BY s.id ORDER BY s.sabit DESC, s.guncelleme DESC, s.id DESC LIMIT ?",
                 (cihaz_id, max(1, son)),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    AZAMI_SABIT = 10
+
+    def sabitle(self, sohbet_id: int, sabit: bool) -> bool:
+        """📌 Sohbeti listenin başına sabitler (en çok AZAMI_SABIT); güncelleme zamanı değişmez."""
+        with closing(self._baglan()) as c, c:
+            row = c.execute(
+                "SELECT cihaz_id, sabit FROM sohbet WHERE id = ?", (sohbet_id,)
+            ).fetchone()
+            if row is None:
+                return False
+            if sabit and not row["sabit"]:
+                adet = c.execute(
+                    "SELECT COUNT(*) FROM sohbet WHERE cihaz_id IS ? AND sabit = 1",
+                    (row["cihaz_id"],),
+                ).fetchone()[0]
+                if adet >= self.AZAMI_SABIT:
+                    return False
+            c.execute("UPDATE sohbet SET sabit = ? WHERE id = ?", (int(sabit), sohbet_id))
+        return True
 
     def sil(self, sohbet_id: int) -> None:
         with closing(self._baglan()) as c, c:

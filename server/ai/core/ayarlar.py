@@ -87,3 +87,12 @@ def model() -> str | None:
 def web_arama() -> str:
     m = oku().get("web_arama", "otomatik")
     return m if m in WEB_ARAMA_MODLARI else "otomatik"
+
+
+ONERI_MODLARI = ("acik", "kapali")
+
+
+def oneriler() -> str:
+    """💡 Cevabın altında devam soruları önerilsin mi."""
+    m = oku().get("oneriler", "acik")
+    return m if m in ONERI_MODLARI else "acik"

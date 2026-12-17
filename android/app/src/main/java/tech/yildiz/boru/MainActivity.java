@@ -70,6 +70,7 @@ public class MainActivity extends Activity {
     private static final int REQ_VOICE = 41;
     private static final int REQ_BILDIRIM = 42;
     private static final int REQ_DOSYA = 43;
+    private static final int REQ_KAMERA = 44;
     private static final String TAILSCALE_PAKETI = "com.tailscale.ipn";
     /** Google Play sürümü: sunucu modu ve cihaz eşleştirme menüleri yok. */
     static final boolean PLAY = "play".equals(BuildConfig.DAGITIM);
@@ -168,6 +169,7 @@ public class MainActivity extends Activity {
                                              FileChooserParams params) {
                 if (dosyaGeriCagrisi != null) dosyaGeriCagrisi.onReceiveValue(null);
                 dosyaGeriCagrisi = geri;
+                if (params.isCaptureEnabled() && kameraAc()) return true;
                 try {
                     Intent secici = params.createIntent();
                     if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
@@ -477,10 +479,37 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 📸 Kamera uygulamasını açar; fotoğraf önbellekteki tek geçici dosyaya yazılır. */
+    @SuppressWarnings("deprecation")
+    private boolean kameraAc() {
+        //noinspection ResultOfMethodCallIgnored
+        KameraSaglayici.dosya(this).delete();
+        Uri hedef = KameraSaglayici.adres(this);
+        Intent kamera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        kamera.putExtra(MediaStore.EXTRA_OUTPUT, hedef);
+        kamera.setClipData(ClipData.newRawUri("", hedef));
+        kamera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(kamera, REQ_KAMERA);
+            return true;
+        } catch (ActivityNotFoundException | SecurityException e) {
+            return false;  // kamera uygulaması yok: normal dosya seçici açılır
+        }
+    }
+
     @Override
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_KAMERA) {
+            if (dosyaGeriCagrisi != null) {
+                File f = KameraSaglayici.dosya(this);
+                boolean cekildi = resultCode == RESULT_OK && f.length() > 0;
+                dosyaGeriCagrisi.onReceiveValue(cekildi ? new Uri[]{KameraSaglayici.adres(this)} : null);
+                dosyaGeriCagrisi = null;
+            }
+            return;
+        }
         if (requestCode == REQ_DOSYA) {
             if (dosyaGeriCagrisi != null) {
                 Uri[] secilen = null;
