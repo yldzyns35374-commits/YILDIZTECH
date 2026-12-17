@@ -256,6 +256,11 @@ SOHBET_HTML = """
     .kod { margin: .4em 0 .7em; border: 1px solid rgba(120,170,255,.3); border-radius: 12px; overflow: hidden; background: #050b1c; }
     .kod-ust { display: flex; justify-content: space-between; align-items: center; padding: .3em .6em; background: rgba(73,150,255,.14); font-size: .78rem; color: var(--soluk); }
     .kod-ust button { background: none; border: none; color: var(--mavi-acik); cursor: pointer; font-size: .78rem; }
+    .kod-dugmeler { display: inline-flex; gap: .8rem; }
+    .onizleme { border-top: 1px solid rgba(120,170,255,.3); }
+    .onizleme-ust { display: flex; justify-content: space-between; align-items: center; padding: .25em .6em; font-size: .72rem; color: var(--soluk); background: rgba(60,200,150,.1); }
+    .onizleme-ust button { background: none; border: none; color: var(--mavi-acik); cursor: pointer; font-size: .75rem; }
+    .onizleme iframe { display: block; width: 100%; height: 120px; border: none; background: #fff; }
     .kod pre { margin: 0; padding: .65em .75em; overflow-x: auto; white-space: pre; }
     .kod code { background: none !important; padding: 0 !important; font-size: .86rem; font-family: ui-monospace, Menlo, Consolas, monospace; }
     .yuvarlak .dur-ikon { display: none; }
@@ -533,7 +538,7 @@ SOHBET_HTML = """
         <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
         <button id="derin-dugme">🧠 Derin düşün</button>
       </div>
-      <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain" hidden>
+      <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.tsv,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
       <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
       <input type="file" id="video-dosya" accept="video/*" hidden>
@@ -722,7 +727,15 @@ SOHBET_HTML = """
       const kb = document.createElement('button');
       kb.type = 'button'; kb.textContent = '📋 Kopyala';
       kb.addEventListener('click', () => kopyalaMetin(kod, kb));
-      ust.append(ad, kb);
+      const tur = ONIZLE_DILLERI[(dil || '').toLowerCase()] || (!dil && /^\\s*<(!doctype|html|svg)\\b/i.test(kod) ? (/^\\s*<svg/i.test(kod) ? 'svg' : 'html') : '');
+      if (tur && kod.trim()) {
+        const ob = document.createElement('button');
+        ob.type = 'button'; ob.className = 'onizle-dugme'; ob.textContent = tur === 'js' ? '▶ Çalıştır' : '▶ Önizle';
+        ob.addEventListener('click', () => kodOnizle(kutu, tur, kod, ob));
+        const sag = document.createElement('span'); sag.className = 'kod-dugmeler';
+        sag.append(ob, kb);
+        ust.append(ad, sag);
+      } else ust.append(ad, kb);
       const pre = document.createElement('pre');
       const code = document.createElement('code');
       code.textContent = kod;
@@ -2869,6 +2882,55 @@ SOHBET_HTML = """
     $('bul-sonraki').addEventListener('click', () => bulGit(1));
     $('bul-kapat').addEventListener('click', bulKapat);
     $('bul-ac').addEventListener('click', bulAc);
+    // ▶️ Kod önizleme: HTML/SVG/JavaScript kod blokları yalıtılmış bir çerçevede çalışır.
+    // sandbox="allow-scripts" (aynı köken izni YOK): BÖRÜ'nün verilerine, çerezlerine erişemez.
+    // CSP default-src 'none': internete istek atamaz, form gönderemez.
+    const ONIZLE_DILLERI = { html: 'html', htm: 'html', xml: 'html', svg: 'svg', js: 'js', javascript: 'js' };
+    const ONIZLE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'";
+    function onizlemeBelgesi(tur, kod) {
+      const kanca = '<script>(function(){var c=document.createElement("pre");c.id="__cikti";'
+        + 'c.style.cssText="margin:8px 0 0;padding:6px 8px;background:#0b1430;color:#cfe0ff;border-radius:8px;font:12px ui-monospace,monospace;white-space:pre-wrap;display:none";'
+        + 'function y(t,r){c.style.display="block";var s=document.createElement("div");if(r)s.style.color=r;s.textContent=t;c.appendChild(s);boy();}'
+        + 'function f(a){return Array.prototype.map.call(a,function(x){try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")}'
+        + 'console.log=console.info=function(){y(f(arguments))};console.warn=function(){y(f(arguments),"#ffc58f")};console.error=function(){y(f(arguments),"#ff8f8f")};'
+        + 'window.onerror=function(m,u,l){y("Hata: "+m+(l?" (satır "+l+")":""),"#ff8f8f")};'
+        + 'function boy(){parent.postMessage({boruOnizleme:1,boy:document.documentElement.scrollHeight},"*")}'
+        + 'addEventListener("load",function(){(document.body||document.documentElement).appendChild(c);boy();setTimeout(boy,300)});'
+        + 'new ResizeObserver(boy).observe(document.documentElement);})();<\\/script>';
+      const bas = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + ONIZLE_CSP + '">'
+        + '<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:system-ui,sans-serif;margin:8px;color:#14213d;background:#fff}</style>' + kanca;
+      if (tur === 'js') return bas + '</head><body><script>' + kod.replace(/<\\/script/gi, '<\\\\/script') + '<\\/script></body></html>';
+      if (tur === 'svg') return bas + '</head><body>' + kod + '</body></html>';
+      // HTML: tam belge ise kancayı <head> başına ekle
+      if (/<head[^>]*>/i.test(kod)) return kod.replace(/<head[^>]*>/i, (m) => m + bas.replace('<!doctype html><html><head>', ''));
+      return bas + '</head><body>' + kod + '</body></html>';
+    }
+    function kodOnizle(kutu, tur, kod, dugme) {
+      const acik = kutu.querySelector('.onizleme');
+      if (acik) { acik.remove(); dugme.textContent = tur === 'js' ? '▶ Çalıştır' : '▶ Önizle'; return; }
+      const alan = document.createElement('div'); alan.className = 'onizleme';
+      const ust = document.createElement('div'); ust.className = 'onizleme-ust';
+      const etiket = document.createElement('span'); etiket.textContent = '🔒 Yalıtılmış önizleme (internet yok)';
+      const yenile = document.createElement('button'); yenile.type = 'button'; yenile.textContent = '↻ Yeniden';
+      ust.append(etiket, yenile);
+      const cerceve = document.createElement('iframe');
+      cerceve.setAttribute('sandbox', 'allow-scripts');
+      cerceve.setAttribute('referrerpolicy', 'no-referrer');
+      cerceve.title = 'Kod önizlemesi';
+      const yukle = () => { cerceve.style.height = '120px'; cerceve.srcdoc = onizlemeBelgesi(tur, kod); };
+      yenile.addEventListener('click', yukle);
+      alan.append(ust, cerceve);
+      kutu.appendChild(alan);
+      yukle();
+      dugme.textContent = '✕ Kapat';
+    }
+    window.addEventListener('message', (e) => {
+      const d = e.data;
+      if (!d || d.boruOnizleme !== 1 || typeof d.boy !== 'number') return;
+      for (const f of document.querySelectorAll('.onizleme iframe')) {
+        if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(Math.ceil(d.boy) + 4, 60), 560) + 'px';
+      }
+    });
   </script>
 </body>
 </html>

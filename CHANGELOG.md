@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Kod önizleme, Excel ve CSV tabloları (Android sürüm 27)
+- **▶️ Kod önizleme:** cevaplardaki HTML, SVG ve JavaScript kod bloklarında "▶ Önizle / ▶ Çalıştır"; kod telefonda yalıtılmış bir çerçevede çalışır (sandbox: yalnızca betik; CSP: internet, form ve BÖRÜ'nün verilerine erişim yok). console.log çıktısı ve hatalar altında görünür, çerçeve içeriğe göre boyunu ayarlar
+- **📊 Excel (.xlsx) ve CSV/TSV okuma:** 📎 → Belge ekle ve Paylaş → BÖRÜ ile; tüm çalışma sayfaları, tarih hücreleri (01.02.2024), Türkçe sayılar. Tablonun başına telefonda hesaplanan bir **özet** eklenir (satır sayısı, sayısal sütunların toplam/ortalama/en az/en çok, kategori sayımları) ve her soruda modele gider; böylece büyük tablolarda da "toplam ne?" doğru cevaplanır. Başlık satırı her 25 satırda tekrarlanır
+- Belge aramada rakam içeren kelimeler (Öğrenci1500, sipariş no) tam eşleşmeyle bulunur
+- 6 yeni test (775 → 781)
+
 ## Yayınlanmamış — Cevap sürümleri, alıntıla ve sor, sohbette bul (Android sürüm 26)
 - **‹ 1/2 › Cevap sürümleri:** 🔁 Yeniden üret artık eski cevabı silmez; yeni cevap aynı mesaja sürüm olarak eklenir (en çok 10). ‹ › ile sürümler arasında geçilir; seçilen sürüm sohbetin devamında kullanılır, sohbeti yeniden açınca ve yedekte korunur. Yeniden üretirken model eski cevabı görmez. `/ask` gövdesinde `yeniden: cevap_id`, `PATCH /v1/mesajlar/<id>` `{"surum": n}`
 - **✍️ Alıntıla ve sor:** cevaptan bir parça seçince "💬 Bunu sor" düğmesi çıkar; seçilen kısım bir sonraki soruna alıntı olarak eklenir ve balonda ayrı kutuda görünür

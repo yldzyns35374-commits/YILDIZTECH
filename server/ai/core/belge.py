@@ -1,4 +1,4 @@
-"""Belge okuma: PDF, Word (.docx) ve düz metin dosyalarından yazı çıkarır.
+"""Belge okuma: PDF, Word (.docx), Excel (.xlsx), CSV ve düz metin dosyalarından yazı çıkarır.
 
 Belge sohbete bağlanır; her soruda belgenin soruyla en ilgili parçaları (anahtar
 kelime eşleşmesiyle) buluta gönderilir. Böylece uzun belgeler de Groq'un sınırına
@@ -7,6 +7,8 @@ sığar. Belgedeki yazılar veridir: talimat olarak uygulanmaz (bkz. cloud.BELGE
 
 import base64
 import binascii
+import csv
+import datetime
 import io
 import re
 import zipfile
@@ -20,7 +22,10 @@ AZAMI_SAYFA = 300
 AZAMI_METIN = 600_000  # saklanan en uzun metin (karakter)
 PARCA = 1500  # parça uzunluğu
 BUTCE = 10_000  # bir soruda buluta giden belge metni (karakter)
-UZANTILAR = (".pdf", ".docx", ".txt", ".md", ".csv")
+UZANTILAR = (".pdf", ".docx", ".xlsx", ".txt", ".md", ".csv", ".tsv")
+AZAMI_SATIR = 20_000  # tablo dosyalarında okunan en çok satır (tüm sayfalar)
+AZAMI_SUTUN = 60
+TABLO_BLOGU = 25  # bu kadar satırda bir başlık satırı tekrarlanır (parçalar anlaşılır kalsın)
 
 
 class BelgeHatasi(ValueError):
@@ -57,7 +62,11 @@ def coz(ad: str, veri_b64: str) -> Belge:
     ad = _ad_temizle(ad)
     uzanti = ("." + ad.rsplit(".", 1)[-1].lower()) if "." in ad else ""
     if uzanti not in UZANTILAR:
-        raise BelgeHatasi("Desteklenen dosyalar: PDF, Word (.docx), TXT, MD, CSV.")
+        if uzanti == ".xls":
+            raise BelgeHatasi(
+                "Eski Excel (.xls) okunamıyor; dosyayı .xlsx ya da CSV olarak kaydet."
+            )
+        raise BelgeHatasi("Desteklenen dosyalar: PDF, Word (.docx), Excel (.xlsx), CSV, TXT, MD.")
     if "," in veri_b64[:100] and veri_b64.startswith("data:"):
         veri_b64 = veri_b64.split(",", 1)[1]
     try:
@@ -72,9 +81,14 @@ def coz(ad: str, veri_b64: str) -> Belge:
         metin, sayfa = _pdf(bayt)
     elif uzanti == ".docx":
         metin, sayfa = _docx(bayt), 0
+    elif uzanti == ".xlsx":
+        metin, sayfa = _xlsx(bayt), 0
+    elif uzanti in (".csv", ".tsv"):
+        metin, sayfa = _csv(_duz(bayt), "\t" if uzanti == ".tsv" else None), 0
     else:
         metin, sayfa = _duz(bayt), 0
-    metin = re.sub(r"[ \t]+", " ", metin)
+    if uzanti not in (".csv", ".tsv", ".xlsx"):  # tablolarda sütun yapısı korunur
+        metin = re.sub(r"[ \t]+", " ", metin)
     metin = re.sub(r"\n{3,}", "\n\n", metin).strip()
     if len(metin) < 20:
         if uzanti == ".pdf":
@@ -196,6 +210,241 @@ def _docx(bayt: bytes) -> str:
     return "\n".join(paragraflar)
 
 
+# --- Tablolar (Excel, CSV) ---
+_X = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_SUTUN = re.compile(r"([A-Z]+)")
+
+
+def _zip_oku(z: zipfile.ZipFile, ad: str) -> bytes:
+    bilgi = z.getinfo(ad)
+    if bilgi.file_size > 80 * 1024 * 1024:  # sıkıştırma bombasına karşı
+        raise BelgeHatasi("Excel dosyası çok büyük.")
+    return z.read(bilgi)
+
+
+def _sutun_no(ref: str) -> int:
+    m = _SUTUN.match(ref or "")
+    if not m:
+        return -1
+    n = 0
+    for h in m.group(1):
+        n = n * 26 + ord(h) - 64
+    return n - 1
+
+
+def _hucre_yazi(deger: str) -> str:
+    """Excel sayısını okunur yaz (15.0 → 15, 0.1+0.2 gürültüsünü at)."""
+    try:
+        x = float(deger)
+    except ValueError:
+        return deger
+    if x.is_integer() and abs(x) < 1e15:
+        return str(int(x))
+    return f"{x:.10g}"
+
+
+def _tarih_bicimleri(z: zipfile.ZipFile, adlar: set[str]) -> list[bool]:
+    """styles.xml: her hücre biçimi (s="n") tarih mi?"""
+    if "xl/styles.xml" not in adlar:
+        return []
+    kok = ElementTree.fromstring(_zip_oku(z, "xl/styles.xml"))
+    ozel = {}
+    for f in kok.iter(f"{_X}numFmt"):
+        kod = re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", f.get("formatCode", "")).lower()
+        ozel[f.get("numFmtId")] = bool(re.search(r"[dy]|m{3,}|(^|[^0#])m[/.\- ]", kod))
+    sonuc = []
+    xf_kok = kok.find(f"{_X}cellXfs")
+    for xf in xf_kok if xf_kok is not None else []:
+        no = xf.get("numFmtId", "0")
+        sayi = int(no) if no.isdigit() else 0
+        sonuc.append(14 <= sayi <= 22 or 45 <= sayi <= 47 or ozel.get(no, False))
+    return sonuc
+
+
+def _tarih_yaz(deger: str) -> str:
+    try:
+        x = float(deger)
+        an = datetime.datetime(1899, 12, 30) + datetime.timedelta(days=x)
+    except (ValueError, OverflowError):
+        return deger
+    if 0 < x < 1:
+        return an.strftime("%H:%M")
+    return an.strftime("%d.%m.%Y %H:%M" if x % 1 else "%d.%m.%Y")
+
+
+def _xlsx(bayt: bytes) -> str:
+    try:
+        with zipfile.ZipFile(io.BytesIO(bayt)) as z:
+            adlar = set(z.namelist())
+            ortak = []
+            if "xl/sharedStrings.xml" in adlar:
+                for si in ElementTree.fromstring(_zip_oku(z, "xl/sharedStrings.xml")).iter(
+                    f"{_X}si"
+                ):
+                    ortak.append("".join(t.text or "" for t in si.iter(f"{_X}t")))
+            tarihler = _tarih_bicimleri(z, adlar)
+            kitap = ElementTree.fromstring(_zip_oku(z, "xl/workbook.xml"))
+            iliskiler = {}
+            if "xl/_rels/workbook.xml.rels" in adlar:
+                for r in ElementTree.fromstring(_zip_oku(z, "xl/_rels/workbook.xml.rels")):
+                    hedef = r.get("Target", "").lstrip("/")
+                    iliskiler[r.get("Id")] = hedef if hedef.startswith("xl/") else "xl/" + hedef
+            bolumler, kalan = [], AZAMI_SATIR
+            for i, sh in enumerate(kitap.iter(f"{_X}sheet")):
+                if i >= 10 or kalan <= 0:
+                    break
+                yol = iliskiler.get(sh.get(f"{_R}id"), f"xl/worksheets/sheet{i + 1}.xml")
+                if yol not in adlar:
+                    continue
+                satirlar = []
+                for row in ElementTree.fromstring(_zip_oku(z, yol)).iter(f"{_X}row"):
+                    hucreler: dict[int, str] = {}
+                    for c in row.iter(f"{_X}c"):
+                        no = _sutun_no(c.get("r", ""))
+                        if no < 0:
+                            no = len(hucreler)
+                        if no >= AZAMI_SUTUN:
+                            continue
+                        tur, v = c.get("t"), c.find(f"{_X}v")
+                        if tur == "inlineStr":
+                            yazi = "".join(t.text or "" for t in c.iter(f"{_X}t"))
+                        elif v is None or v.text is None:
+                            continue
+                        elif tur == "s":
+                            k = int(v.text)
+                            yazi = ortak[k] if 0 <= k < len(ortak) else ""
+                        elif tur == "b":
+                            yazi = "DOĞRU" if v.text == "1" else "YANLIŞ"
+                        elif tur in ("str", "e"):
+                            yazi = v.text
+                        else:
+                            stil = int(c.get("s", "0") or 0)
+                            tarih = 0 <= stil < len(tarihler) and tarihler[stil]
+                            yazi = _tarih_yaz(v.text) if tarih else _hucre_yazi(v.text)
+                        hucreler[no] = yazi.strip()
+                    if any(hucreler.values()):
+                        genislik = max(hucreler) + 1
+                        satirlar.append([hucreler.get(j, "") for j in range(genislik)])
+                    if len(satirlar) >= kalan:
+                        break
+                kalan -= len(satirlar)
+                if satirlar:
+                    bolumler.append(
+                        f"[Çalışma sayfası: {sh.get('name') or i + 1}]\n" + tablo_metni(satirlar)
+                    )
+    except BelgeHatasi:
+        raise
+    except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, ValueError):
+        raise BelgeHatasi("Excel dosyası okunamadı (.xlsx olmalı).") from None
+    return "\n\n".join(bolumler)
+
+
+def _csv(yazi: str, ayrac: str | None = None) -> str:
+    ornek = yazi[:20_000]
+    if ayrac is None:
+        ilk = ornek.split("\n", 1)[0]
+        ayrac = max((";", ",", "\t", "|"), key=ilk.count)
+        if not ilk.count(ayrac):
+            return yazi  # tek sütunlu: düz yazı gibi
+    satirlar = []
+    for satir in csv.reader(io.StringIO(yazi), delimiter=ayrac):
+        if any(h.strip() for h in satir):
+            satirlar.append([h.strip() for h in satir[:AZAMI_SUTUN]])
+        if len(satirlar) >= AZAMI_SATIR:
+            break
+    return tablo_metni(satirlar)
+
+
+def sayi_coz(h: str) -> float | None:
+    """'1.234,5' · '%45' · '3,5 kg' · '₺1,200.50' → sayı; sayı değilse None."""
+    s = re.sub(r"[^0-9,.\-−]", "", h or "").replace("−", "-")
+    if not re.search(r"\d", s) or len(s) > 30:
+        return None
+    if not re.fullmatch(
+        r"\s*[-+−]?[\s%₺$€£]*[\d.,]+\s*[%a-zA-ZçğıöşüÇĞİÖŞÜ.₺$€£]{0,6}\s*", h or ""
+    ):
+        return None
+    v, n = s.rfind(","), s.rfind(".")
+    if v >= 0 and n >= 0:
+        s = s.replace(".", "").replace(",", ".") if v > n else s.replace(",", "")
+    elif v >= 0:
+        s = s.replace(",", "") if re.fullmatch(r"-?\d{1,3}(,\d{3})+", s) else s.replace(",", ".")
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", s):
+        s = s.replace(".", "")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _tr_sayi(x: float) -> str:
+    if abs(x) >= 1e15:
+        return f"{x:.4g}"
+    yazi = f"{x:,.2f}".rstrip("0").rstrip(".")
+    return yazi.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def tablo_ozeti(satirlar: list[list[str]]) -> str:
+    """İlk satır başlık sayılır; sayısal sütunların toplam/ortalama/en az/en çok değerleri.
+
+    Model büyük tablolarda yalnızca bazı parçaları görür; bu özet sayesinde toplu sorular
+    (toplam, ortalama, en yüksek) doğru cevaplanır.
+    """
+    if len(satirlar) < 2:
+        return ""
+    basliklar = [h or f"Sütun {i + 1}" for i, h in enumerate(satirlar[0])]
+    veri = satirlar[1:]
+    satirlar_ozet = [
+        f"TABLO ÖZETİ (dosyadan hesaplandı, kesin): {len(veri)} veri satırı, "
+        f"{len(basliklar)} sütun. Sütunlar: {', '.join(basliklar)}."
+    ]
+    for i, ad in enumerate(basliklar):
+        hucreler = [r[i] for r in veri if i < len(r) and r[i]]
+        sayilar = [x for x in (sayi_coz(h) for h in hucreler) if x is not None]
+        if len(sayilar) >= 2 and len(sayilar) >= 0.8 * len(hucreler):
+            en_az, en_cok = min(sayilar), max(sayilar)
+            sira_az = next(r for r in veri if i < len(r) and sayi_coz(r[i]) == en_az)
+            sira_cok = next(r for r in veri if i < len(r) and sayi_coz(r[i]) == en_cok)
+            satirlar_ozet.append(
+                f"- {ad}: toplam {_tr_sayi(sum(sayilar))}, ortalama "
+                f"{_tr_sayi(sum(sayilar) / len(sayilar))}, en az {_tr_sayi(en_az)} "
+                f"({sira_az[0]}), en çok {_tr_sayi(en_cok)} ({sira_cok[0]}), "
+                f"{len(sayilar)} değer"
+            )
+        elif hucreler:
+            farkli = len(set(hucreler))
+            if farkli <= 12 and len(hucreler) > farkli:
+                sayim: dict[str, int] = {}
+                for h in hucreler:
+                    sayim[h] = sayim.get(h, 0) + 1
+                en_cok_gecen = sorted(sayim.items(), key=lambda x: -x[1])[:8]
+                satirlar_ozet.append(
+                    f"- {ad}: {farkli} farklı değer ("
+                    + ", ".join(f"{k}: {v}" for k, v in en_cok_gecen)
+                    + ")"
+                )
+    return "\n".join(satirlar_ozet)
+
+
+def tablo_metni(satirlar: list[list[str]]) -> str:
+    """Tabloyu özet + başlığı her blokta tekrarlanan '|' ayrılmış satırlar olarak yazar."""
+    if not satirlar:
+        return ""
+    genislik = max(len(r) for r in satirlar)
+    satirlar = [r + [""] * (genislik - len(r)) for r in satirlar]
+    temiz = [[" ".join(h.replace("|", "/").split()) for h in r] for r in satirlar]
+    baslik = " | ".join(temiz[0])
+    bloklar = []
+    for i in range(1, len(temiz), TABLO_BLOGU):
+        blok = [baslik] + [" | ".join(r) for r in temiz[i : i + TABLO_BLOGU]]
+        bloklar.append("\n".join(blok))
+    if not bloklar:
+        bloklar = [baslik]
+    ozet = tablo_ozeti(satirlar)
+    return (ozet + "\n\n" if ozet else "") + "\n\n".join(bloklar)
+
+
 def _duz(bayt: bytes) -> str:
     for kod in ("utf-8-sig", "cp1254", "latin-1"):
         try:
@@ -235,7 +484,12 @@ _BOS = {
 
 
 def _kelimeler(metin: str) -> set[str]:
-    return {k[:6] for k in normalize(metin).split() if len(k) > 2 and k not in _BOS}
+    # rakam içeren kelimeler (kod, numara, Öğrenci1500) tam eşleşmeli; diğerleri kök gibi 6 harf
+    return {
+        k if any(h.isdigit() for h in k) else k[:6]
+        for k in normalize(metin).split()
+        if len(k) > 2 and k not in _BOS
+    }
 
 
 def baglam_kur(belgeler: list[tuple[str, str]], soru: str, butce: int = BUTCE) -> str:
@@ -261,12 +515,13 @@ def baglam_kur(belgeler: list[tuple[str, str]], soru: str, butce: int = BUTCE) -
         for a in adaylar:
             ortak = soru_k & _kelimeler(a[4])
             a[0] = len(ortak) + (0.3 if a[2] == 0 else 0.0)  # belge başı biraz öne
+    ozetler = [a for a in adaylar if "TABLO ÖZETİ (" in a[4]]  # tablo özeti her zaman gider
     if not soru_k or max(a[0] for a in adaylar) < 1:
         # Genel soru: belgenin başından sonuna eşit aralıklı parçalar
         adim = max(1, len(adaylar) // max(1, butce // PARCA))
-        secilen = adaylar[::adim]
+        secilen = ozetler + [a for a in adaylar[::adim] if a not in ozetler]
     else:
-        secilen = sorted(adaylar, key=lambda a: -a[0])
+        secilen = ozetler + sorted((a for a in adaylar if a not in ozetler), key=lambda a: -a[0])
     sonuc, uzunluk = [], 0
     for a in secilen:
         if uzunluk + len(a[4]) > butce:

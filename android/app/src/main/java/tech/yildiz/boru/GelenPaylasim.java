@@ -117,7 +117,9 @@ final class GelenPaylasim {
             case "application/pdf": return ".pdf";
             case "application/vnd.openxmlformats-officedocument.wordprocessingml.document": return ".docx";
             case "text/markdown": return ".md";
-            case "text/csv": return ".csv";
+            case "text/csv": case "text/comma-separated-values": return ".csv";
+            case "text/tab-separated-values": return ".tsv";
+            case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": return ".xlsx";
             default: return mime.startsWith("text/") ? ".txt" : "";
         }
     }
@@ -128,6 +130,7 @@ final class GelenPaylasim {
         String kucuk = ad.toLowerCase(Locale.ROOT);
         if (mime == null || "application/octet-stream".equals(mime)) {
             if (kucuk.endsWith(".pdf")) mime = "application/pdf";
+            else if (kucuk.endsWith(".xlsx")) mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
             else if (kucuk.endsWith(".docx")) mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             else if (kucuk.endsWith(".txt") || kucuk.endsWith(".md") || kucuk.endsWith(".csv")) mime = "text/plain";
             else if (kucuk.matches(".*\\.(jpe?g|png|webp|heic)$")) mime = "image/jpeg";
@@ -142,7 +145,7 @@ final class GelenPaylasim {
         if (mime.startsWith("image/")) return resim(bayt, ad);
         String ext = uzanti(mime);
         if (ext.isEmpty()) return null;  // video, ses ve diğer türler desteklenmiyor
-        if (!kucuk.endsWith(ext) && !(ext.equals(".txt") && kucuk.matches(".*\\.(md|csv|txt)$"))) ad = ad + ext;
+        if (!kucuk.endsWith(ext) && !(ext.equals(".txt") && kucuk.matches(".*\\.(md|csv|tsv|txt)$"))) ad = ad + ext;
         return new JSONObject().put("ad", ad).put("mime", mime)
                 .put("veri", Base64.encodeToString(bayt, Base64.NO_WRAP));
     }
