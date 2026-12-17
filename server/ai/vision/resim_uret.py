@@ -14,10 +14,12 @@ import json
 import os
 import random
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 
 from server.ai import dil
@@ -144,7 +146,7 @@ def _pollinations(istem: str, boyut: int, model: str, zaman_asimi: float) -> byt
 # --- AI Horde: gönüllülerin bilgisayarlarında çalışan ücretsiz, anonim kullanılabilen servis ---
 HORDE_URL = "https://aihorde.net/api/v2"
 HORDE_ANONIM = "0000000000"
-HORDE_BEKLEME = 150.0  # anonim sıra yavaş olabilir
+HORDE_BEKLEME = 95.0  # anonim sıra yavaş olabilir
 
 
 def _horde_istek(yol: str, govde: dict | None = None, zaman_asimi: float = 30.0) -> dict:
@@ -162,13 +164,20 @@ def _horde_istek(yol: str, govde: dict | None = None, zaman_asimi: float = 30.0)
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _horde(istem: str, bekle=time.sleep, saat=time.monotonic) -> bytes:
+def _horde(
+    istem: str,
+    bekle=time.sleep,
+    saat=time.monotonic,
+    dur: threading.Event | None = None,
+) -> bytes:
+    """AI Horde'a iş verir ve bitmesini bekler. dur kurulursa iş iptal edilir."""
+    kimlik = None
     try:
         is_ = _horde_istek(
             "/generate/async",
             {
                 "prompt": istem,
-                "params": {"width": 512, "height": 512, "steps": 25, "n": 1},
+                "params": {"width": 512, "height": 512, "steps": 20, "n": 1},
                 "nsfw": False,
                 "censor_nsfw": True,
                 "r2": False,  # resim cevapta base64 gelsin (başka sunucuya gitmeden)
@@ -177,6 +186,8 @@ def _horde(istem: str, bekle=time.sleep, saat=time.monotonic) -> bytes:
         kimlik = is_["id"]
         bitis = saat() + HORDE_BEKLEME
         while True:
+            if dur is not None and dur.is_set():
+                raise _GeciciHata("AI Horde gerek kalmadı")
             durum = _horde_istek(f"/generate/check/{kimlik}", zaman_asimi=15)
             if durum.get("faulted"):
                 raise _GeciciHata("AI Horde işi başarısız")
@@ -184,8 +195,9 @@ def _horde(istem: str, bekle=time.sleep, saat=time.monotonic) -> bytes:
                 break
             if saat() > bitis:
                 raise _GeciciHata("AI Horde sırası çok uzun")
-            bekle(min(10.0, max(3.0, float(durum.get("wait_time") or 5) / 3)))
-        sonuc = _horde_istek(f"/generate/status/{kimlik}", zaman_asimi=30)
+            bekle(min(6.0, max(2.0, float(durum.get("wait_time") or 4) / 3)))
+        kimlik_bitti, kimlik = kimlik, None
+        sonuc = _horde_istek(f"/generate/status/{kimlik_bitti}", zaman_asimi=30)
         uretim = (sonuc.get("generations") or [{}])[0]
         if uretim.get("censored"):
             raise ResimHatasi("Resim güvenlik süzgecine takıldı. Başka bir tarif dener misin?")
@@ -199,30 +211,82 @@ def _horde(istem: str, bekle=time.sleep, saat=time.monotonic) -> bytes:
         raise _GeciciHata(f"AI Horde HTTP {e.code}") from None
     except Exception as e:
         raise _GeciciHata(f"AI Horde {type(e).__name__}") from None
+    finally:
+        if kimlik is not None:  # yarıda kaldı: gönüllülerin emeği boşa gitmesin, işi sil
+            try:
+                req = urllib.request.Request(
+                    f"{HORDE_URL}/generate/status/{kimlik}",
+                    headers={"Client-Agent": "BORU:1.0:anon", "User-Agent": USER_AGENT},
+                    method="DELETE",
+                )
+                urllib.request.urlopen(req, timeout=5).close()
+            except Exception:
+                pass
 
 
-def uret(tarif: str, boyut: int = 1024, zaman_asimi: float = 90.0) -> Resim:
-    """Sırayla dener: Pollinations (flux, sonra turbo) → AI Horde. Hepsi düşerse ResimHatasi."""
-    tarif = tarifi_dogrula(tarif)
-    istem = istem_hazirla(tarif)
+TOPLAM_SURE = 100.0  # bir resim için en uzun bekleme (sn)
+HORDE_GECIKMESI = 6.0  # Pollinations bu sürede bitmezse AI Horde da yarışa girer
+
+
+def _pollinations_sirali(istem: str, boyut: int) -> bytes:
     hatalar = []
-    for model in ("flux", "turbo"):
+    for model, sure in (("flux", 45.0), ("turbo", 30.0)):
         try:
-            return _resimden(_pollinations(istem, boyut, model, zaman_asimi), istem)
+            return _pollinations(istem, boyut, model, sure)
         except _GeciciHata as e:
             hatalar.append(str(e))
+    raise _GeciciHata("; ".join(hatalar))
+
+
+def uret(tarif: str, boyut: int = 1024) -> Resim:
+    """Pollinations (flux, sonra turbo) ile AI Horde'u yarıştırır; ilk gelen resim kazanır.
+
+    AI Horde, Pollinations birkaç saniyede bitmezse başlar. En fazla TOPLAM_SURE beklenir.
+    """
+    tarif = tarifi_dogrula(tarif)
+    istem = istem_hazirla(tarif)
+    bitis = time.monotonic() + TOPLAM_SURE
+    dur = threading.Event()
+    havuz = ThreadPoolExecutor(max_workers=2, thread_name_prefix="boru-resim")
+    bekleyen = {havuz.submit(_pollinations_sirali, istem, boyut)}
+    horde_basladi = False
+    hatalar: list[str] = []
+    son_hata: ResimHatasi | None = None
     try:
-        return _resimden(_horde(istem), istem)
-    except _GeciciHata as e:
-        hatalar.append(str(e))
+        while True:
+            kalan = bitis - time.monotonic()
+            if not bekleyen and horde_basladi:
+                break
+            if kalan <= 0:
+                hatalar.append("çok uzun sürdü")
+                break
+            sure = min(kalan, HORDE_GECIKMESI) if not horde_basladi else kalan
+            biten, bekleyen = wait(bekleyen, timeout=sure, return_when=FIRST_COMPLETED)
+            for f in biten:
+                try:
+                    veri = f.result()
+                except _GeciciHata as e:
+                    hatalar.append(str(e))
+                    continue
+                except ResimHatasi as e:  # anahtar reddi, süzgeç: kullanıcıya özel mesaj
+                    son_hata = e
+                    continue
+                try:
+                    return _resimden(veri, istem)
+                except ResimHatasi as e:  # bozuk/boş resim: diğer servisi bekle
+                    hatalar.append(str(e).rstrip("."))
+            if not horde_basladi:
+                bekleyen.add(havuz.submit(_horde, istem, dur=dur))
+                horde_basladi = True
+    finally:
+        dur.set()
+        havuz.shutdown(wait=False, cancel_futures=True)
+    if son_hata is not None:
+        raise son_hata
     ipucu = (
         ""
         if _anahtar()
-        else " Ücretsiz anahtar: enter.pollinations.ai → ⋮ → Uygulama ayarları → Resim anahtarı."
+        else " Daha hızlı ve güvenilir olması için ücretsiz anahtar: enter.pollinations.ai → "
+        "⋮ → Uygulama ayarları → Resim anahtarı."
     )
-    raise ResimHatasi(
-        "Resim servisleri şu an yanıt vermiyor ("
-        + "; ".join(hatalar)
-        + "). Biraz sonra dene."
-        + ipucu
-    )
+    raise ResimHatasi("Resim çizilemedi (" + "; ".join(hatalar) + "). Biraz sonra dene." + ipucu)

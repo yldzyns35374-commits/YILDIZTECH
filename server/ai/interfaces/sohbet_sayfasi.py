@@ -245,6 +245,7 @@ SOHBET_HTML = """
     .bildir.kopyala:has(+ .ses), .bildir:has(+ .ses), .bildir.kopyala:has(+ .kaydet), .bildir.kaydet:has(+ .ses) { margin-right: 0; }
     .bildir.ses { margin-right: auto; }
     .bildir.ses:hover, .bildir.kaydet:hover { color: var(--mavi-acik); }
+    .vazgec { background: none; border: 1px solid rgba(120,170,255,.4); color: var(--mavi-acik); border-radius: 10px; padding: .15rem .6rem; margin-left: .3rem; cursor: pointer; font-size: .8rem; }
     .uretilen { display: block; width: min(72vw, 320px); border-radius: 12px; margin-bottom: .4rem; }
     #ayar-paneli { position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.82); display: none; align-items: center; justify-content: center; }
     #ayar-paneli.open { display: flex; }
@@ -699,7 +700,6 @@ SOHBET_HTML = """
       $('emojiler').classList.remove('acik');
       const benim = addBubble(text, 'user');
       if (!metinIstegi) input.value = '';
-      input.disabled = true;
       aktifAkis = new AbortController();
       dugmeyiGuncelle();
       durumYaz('yazıyor…', 'yaziyor');
@@ -921,14 +921,13 @@ SOHBET_HTML = """
       const soru = input.value.trim();
       input.value = '';
       dugmeyiGuncelle();
-      btn.disabled = true; input.disabled = true;
       let resimler;
       try {
         durumYaz(tur === 'foto' ? 'fotoğraf hazırlanıyor…' : 'videodan kareler alınıyor…', 'yaziyor');
         resimler = tur === 'foto' ? await fotoKucult(dosya) : await videoKareleri(dosya);
       } catch (err) {
         addBubble(err.message, 'ai');
-        btn.disabled = false; input.disabled = false; durumYaz('Çevrimiçi');
+        durumYaz('Çevrimiçi');
         return;
       }
       const etiket = (tur === 'foto' ? '📷 Fotoğraf' : '🎬 Video (' + resimler.length + ' kare)') + (soru ? '\\n' + soru : '');
@@ -948,7 +947,6 @@ SOHBET_HTML = """
         balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
         durumYaz('Bağlantı yok', 'yok');
       }
-      btn.disabled = false; input.disabled = false;
     }
     $('foto-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'foto'); e.target.value = ''; });
     $('video-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'video'); e.target.value = ''; });
@@ -1173,7 +1171,6 @@ SOHBET_HTML = """
       const soru = input.value.trim();
       input.value = '';
       dugmeyiGuncelle();
-      btn.disabled = true; input.disabled = true;
       const etiket = '📄 ' + dosya.name + (soru ? '\\n' + soru : '');
       const benim = addBubble(etiket, 'user');
       durumYaz('belge okunuyor…', 'yaziyor');
@@ -1205,7 +1202,6 @@ SOHBET_HTML = """
         balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
         durumYaz('Bağlantı yok', 'yok');
       }
-      btn.disabled = false; input.disabled = false;
     }
     $('belge-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('belge-dosya').click(); });
     $('belge-dosya').addEventListener('change', (e) => { belgeGonder(e.target.files[0]); e.target.value = ''; });
@@ -1217,17 +1213,33 @@ SOHBET_HTML = """
       a.href = veriUrl; a.download = 'boru-resim.' + (veriUrl.split(';')[0].split('/')[1] || 'jpg');
       document.body.appendChild(a); a.click(); a.remove();
     }
+    // Resim arka planda çizilir: bu sırada yazmaya ve sormaya devam edebilirsin
+    const RESIM_SINIRI = 130000;  // ms; sunucu en fazla ~100 sn bekler
     async function resimCiz(tarif) {
       tarif = tarif.trim();
       if (!tarif) return;
-      btn.disabled = true; input.disabled = true;
       const benim = addBubble('🎨 ' + tarif, 'user');
-      durumYaz('çiziyor…', 'yaziyor');
-      const balon = yaziyorBalonu();
+      const balon = addBubble('', 'ai');
+      const metin = balon.querySelector('.metin');
+      balon.querySelector('.alt-bilgi').style.display = 'none';
+      const durum = document.createElement('span');
+      const vazgec = document.createElement('button');
+      vazgec.type = 'button'; vazgec.className = 'vazgec'; vazgec.textContent = 'Vazgeç';
+      metin.append(durum, document.createTextNode(' '), vazgec);
+      const baslangic = Date.now();
+      const sayac = () => { durum.textContent = '🎨 Çiziyorum… ' + Math.round((Date.now() - baslangic) / 1000) + ' sn'; };
+      sayac();
+      const zamanlayici = setInterval(sayac, 1000);
+      const iptal = new AbortController();
+      let vazgecildi = false;
+      vazgec.addEventListener('click', () => { vazgecildi = true; iptal.abort(); });
+      const sinir = setTimeout(() => iptal.abort(), RESIM_SINIRI);
+      const bitir = () => { clearInterval(zamanlayici); clearTimeout(sinir); metin.textContent = ''; };
       try {
-        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), body: JSON.stringify({ tarif, sohbet: sohbetId }) });
+        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), signal: iptal.signal, body: JSON.stringify({ tarif, sohbet: sohbetId }) });
         const data = await res.json().catch(() => ({ hata: 'Resim alınamadı (HTTP ' + res.status + ').' }));
-        if (data.sohbet) sohbetiAyarla(data.sohbet);
+        bitir();
+        if (data.sohbet && balon.isConnected && !sohbetId) sohbetiAyarla(data.sohbet);
         if (data.resim && data.resim.startsWith('data:image/')) {
           balonuDoldur(balon, 'İşte çizdiğim resim 🎨', 'çiz: ' + tarif);
           const img = document.createElement('img');
@@ -1246,13 +1258,14 @@ SOHBET_HTML = """
         } else {
           balonuDoldur(balon, data.hata || 'Resim çizilemedi.');
         }
-        durumYaz('Çevrimiçi');
       } catch (err) {
-        balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
-        durumYaz('Bağlantı yok', 'yok');
+        bitir();
+        if (err.name === 'AbortError') {
+          balonuDoldur(balon, vazgecildi ? '(Resim çizmekten vazgeçildi)' : 'Resim servisleri çok yavaş yanıt veriyor; biraz sonra tekrar dene. Uygulama menüsünden ücretsiz bir resim anahtarı (Pollinations) girersen daha hızlı olur.');
+        } else {
+          balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
+        }
       }
-      btn.disabled = false; input.disabled = false;
-      input.focus();
     }
     $('resim-ciz').addEventListener('click', () => {
       ekleMenu.classList.remove('acik');

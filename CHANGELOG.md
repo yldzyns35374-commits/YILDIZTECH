@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Resim çizerken ekran kilitlenmiyor (Android sürüm 15)
+- Resim arka planda çizilir: balonda geçen süre ve **Vazgeç** düğmesi; bu sırada yazmaya, sormaya, sohbet değiştirmeye devam edilebilir. Belge ve fotoğraf yüklerken ve cevap akarken de yazma kutusu artık kilitlenmiyor
+- Daha hızlı: Pollinations 6 sn içinde bitmezse AI Horde da yarışa girer, ilk gelen resim kazanır; kaybedenin işi iptal edilir. Bir resim için en fazla ~100 sn beklenir (eskiden sırayla 5 dakikayı bulabiliyordu)
+- Anahtar reddi ve güvenlik süzgeci gibi durumlarda genel hata yerine açık mesaj
 ## Yayınlanmamış — Telefondan gelen düzeltmeler (Android sürüm 14)
 - **Resim çizme HTTP 503 verince:** Pollinations önce `flux`, sonra `turbo` modeliyle denenir; ikisi de düşerse ücretsiz ve anonim **AI Horde** (aihorde.net) yedeği kullanılır (512×512, NSFW süzgeci açık, sıra en fazla 150 sn beklenir). Hepsi düşerse hangi servisin ne dediği gösterilir
 - Uygulama menüsüne **Resim anahtarı (Pollinations)** eklendi (isteğe bağlı, telefonda saklanır)

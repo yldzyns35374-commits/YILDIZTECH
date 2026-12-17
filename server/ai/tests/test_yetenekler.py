@@ -516,7 +516,7 @@ def test_resim_uret_yedekler_de_duserse(monkeypatch, hata, anahtar, parca):
     def patla(req, timeout=0):
         raise hata
 
-    def horde_yok(istem):
+    def horde_yok(istem, dur=None):
         raise resim_uret._GeciciHata("AI Horde yok")
 
     monkeypatch.setattr(resim_uret.urllib.request, "urlopen", patla)
@@ -581,7 +581,9 @@ def test_pollinations_duserse_ai_horde(monkeypatch):
         return _json_yanit({"generations": [{"img": base64.b64encode(JPEG).decode()}]})
 
     monkeypatch.setattr(resim_uret.urllib.request, "urlopen", sahte)
-    monkeypatch.setattr(resim_uret, "_horde", lambda istem: _HORDE(istem, bekle=lambda s: None))
+    monkeypatch.setattr(
+        resim_uret, "_horde", lambda istem, dur=None: _HORDE(istem, bekle=lambda s: None, dur=dur)
+    )
     r = resim_uret.uret("kurt resmi")
     assert r.veri_url.startswith("data:image/jpeg") and istekler[-1].endswith(
         "/generate/status/is1"
@@ -913,3 +915,78 @@ def test_belge_ocr_akisi(ortam, monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY")
     r = c.post("/v1/belge", json={"ad": "x.pdf", "sayfalar": [sayfa]}, headers=H)
     assert "bulut anahtarı" in r.get_json()["reply"]
+
+
+def test_resim_yarisi_ve_sure_siniri(monkeypatch):
+    """Pollinations takılırsa AI Horde yarışa girer; ikisi de bitmezse süre sınırı."""
+    import threading
+
+    from server.ai.dil.temel import YokModel
+
+    monkeypatch.setattr(resim_uret.dil, "sec", lambda: YokModel())
+    monkeypatch.setattr(resim_uret, "HORDE_GECIKMESI", 0.05)
+    serbest = threading.Event()
+
+    def yavas_pollinations(istem, boyut):
+        serbest.wait(2)
+        raise resim_uret._GeciciHata("Pollinations yavaş")
+
+    monkeypatch.setattr(resim_uret, "_pollinations_sirali", yavas_pollinations)
+    monkeypatch.setattr(resim_uret, "_horde", lambda istem, dur=None: JPEG)
+    assert resim_uret.uret("kurt resmi").veri_url.startswith("data:image/jpeg")
+
+    durduruldu = []
+
+    def bekleyen_horde(istem, dur=None):
+        dur.wait(2)
+        durduruldu.append(dur.is_set())
+        raise resim_uret._GeciciHata("AI Horde gerek kalmadı")
+
+    monkeypatch.setattr(resim_uret, "_horde", bekleyen_horde)
+    monkeypatch.setattr(resim_uret, "TOPLAM_SURE", 0.2)
+    with pytest.raises(resim_uret.ResimHatasi, match="çok uzun sürdü"):
+        resim_uret.uret("kurt resmi")
+    serbest.set()
+    import time as _t
+
+    for _ in range(50):
+        if durduruldu:
+            break
+        _t.sleep(0.02)
+    assert durduruldu == [True]
+
+
+def test_resim_sansur_hatasi_iletilir(monkeypatch):
+    from server.ai.dil.temel import YokModel
+
+    monkeypatch.setattr(resim_uret.dil, "sec", lambda: YokModel())
+
+    def sansur(istem, boyut):
+        raise resim_uret.ResimHatasi("Resim güvenlik süzgecine takıldı.")
+
+    def horde_sansur(istem, dur=None):
+        raise resim_uret.ResimHatasi("Resim güvenlik süzgecine takıldı.")
+
+    monkeypatch.setattr(resim_uret, "_pollinations_sirali", sansur)
+    monkeypatch.setattr(resim_uret, "_horde", horde_sansur)
+    with pytest.raises(resim_uret.ResimHatasi, match="süzgecine"):
+        resim_uret.uret("kurt resmi")
+
+
+def test_horde_iptal_ve_silme(monkeypatch):
+    import threading
+
+    istekler = []
+
+    def sahte(req, timeout=0):
+        istekler.append((req.get_method(), req.full_url))
+        if req.full_url.endswith("/generate/async"):
+            return _json_yanit({"id": "is9"})
+        return _json_yanit({"done": False})
+
+    monkeypatch.setattr(resim_uret.urllib.request, "urlopen", sahte)
+    dur = threading.Event()
+    dur.set()
+    with pytest.raises(resim_uret._GeciciHata, match="gerek kalmadı"):
+        _HORDE("wolf", bekle=lambda s: None, dur=dur)
+    assert istekler[-1] == ("DELETE", resim_uret.HORDE_URL + "/generate/status/is9")
