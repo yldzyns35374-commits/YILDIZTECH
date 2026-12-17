@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Çalışma modu (test), düzenleme alanı (Android sürüm 31)
+
+- 🎓 Çalışma modu ("test hazırla: konu", "10 soruluk" gibi sayı; 📎 → 🎓 Test hazırla): çoktan seçmeli test (3–10 soru) etkileşimli kart olarak gelir; her soruda doğru/yanlış ve açıklama, sonunda puan, "yanlışları tekrar sor", "baştan çöz", "yeni test". Sohbette belge varsa sorular belgeden çıkarılır. Şıklar sunucuda karıştırılır; bozuk biçimde bir kez daha denenir. Test sohbete kaydedilir, yeniden açınca kart yine gelir.
+- 📝 Düzenleme alanı: cevabın altındaki 📝 ile tam ekran düzenleyici; elle düzeltme, hazır istekler (kısalt, resmi yap, yazım düzelt…) ya da serbest istek. Bir kısım seçiliyse yalnızca o kısım değişir. ↶ geri al; 💾 Kaydet ile cevabın yeni sürümü olur (‹1/2› ile eskisine dönülür) ve sohbet bu hâliyle devam eder.
+- 25 yeni test (826 → 851).
+
 ## Yayınlanmamış — Geçici sohbet, derin araştırma (Android sürüm 30)
 
 - 🕶️ Geçici sohbet (⋮ → 🕶️ Geçici sohbet): mesajlar hiçbir yere kaydedilmez (sohbet listesi, yedek, kişisel hafıza); geçmişi yalnızca ekran tutar ve her soruda en çok 24 mesaj olarak gönderir. Kişisel hafıza okunmaz, yeni bilgi çıkarılmaz. Fotoğraf ve resim çizme çalışır; belge eklenemez. Şeritteki ✕ ya da yeni sohbet ile biter.

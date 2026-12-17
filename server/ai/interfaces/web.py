@@ -21,14 +21,17 @@ from server.ai.core import (
     ayarlar,
     baglanti,
     belge,
+    calisma,
     cloud,
     config,
     derin_arastirma,
     gecmis_hatirla,
     kisisel_hafiza,
+    tuval,
     yedek,
 )
 from server.ai.core import asistan as asistan_mod
+from server.ai.core import boru_brain as _beyin
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, Reply, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
@@ -363,7 +366,7 @@ _KOMUT_KELIMELERI = frozenset(
 def _komut_mu(metin: str) -> bool:
     """Belgeli sohbette bile beyne giden komutlar (öğret:, kaydet, neden…)."""
     low = metin.strip().lower()
-    if derin_arastirma.komut(metin) is not None:
+    if derin_arastirma.komut(metin) is not None or calisma.komut(metin) is not None:
         return True
     if low in _KOMUT_KELIMELERI or low.startswith(("benim adım", "mod:", "ton:")):
         return True
@@ -384,6 +387,13 @@ def _sor(s: _Soru, **akis):
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
         _gecmisi_yukle(sd, s.sohbet_id, s.yeniden[0] if s.yeniden else None, s.gecici)
         hatirlanan = _gecmise_bak(s, sd) if s.gecici is None else []
+        test_istegi = calisma.komut(s.metin)
+        # 🎓 sohbete belge eklenmişse test o belgeden hazırlanır
+        brain.calisma_kaynagi = (
+            belge.baglam_kur(belgeler, test_istegi[0] or s.metin)
+            if test_istegi and belgeler
+            else ""
+        )
         brain._turn_source = "diger"
         if hatalar and not okunan:
             brain.history.append(("Sen", s.metin))
@@ -427,6 +437,7 @@ def _sor(s: _Soru, **akis):
                 reply.hint = "(Cevap paylaştığın bağlantıdaki sayfaya dayanıyor)"
         if brain._turn_source == "bulut" and _oneri_acik():
             reply.ek["oneri"] = True  # istemci 💡 devam önerilerini ayrıca ister
+        brain.calisma_kaynagi = ""
         if s.gecici is not None:
             reply.ek["gecici"] = True
             if reply.hint.startswith("(Hafızama almamı"):
@@ -844,6 +855,42 @@ def mesaj_guncelle(mesaj_id: int):
     if not SohbetDeposu().yildizla(mesaj_id, kimlik().cihaz_id, yildiz):
         return jsonify({"hata": "Cevap bulunamadı."}), 404
     return jsonify({"yildiz": yildiz})
+
+
+@app.route("/v1/mesajlar/<int:mesaj_id>/surum", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def mesaj_surumu(mesaj_id: int):
+    """📝 {"metin"}: düzenleme alanında değiştirilen cevabı yeni sürüm olarak kaydeder."""
+    metin = _json().get("metin")
+    if not isinstance(metin, str) or not metin.strip() or len(metin) > tuval.AZAMI_METIN:
+        return jsonify({"hata": "Metin boş ya da çok uzun."}), 400
+    sd = SohbetDeposu()
+    with brain_lock:
+        if not sd.cevap_sahibi_mi(mesaj_id, kimlik().cihaz_id):
+            return jsonify({"hata": "Cevap bulunamadı."}), 404
+        surumler, surum = sd.surum_ekle(mesaj_id, metin)
+    return jsonify({"surumler": surumler, "surum": surum, "metin": metin})
+
+
+@app.route("/v1/tuval", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def tuval_uc():
+    """📝 {"metin", "talimat", "bas"?, "son"?}: metni (ya da seçili kısmı) isteğe göre düzenler."""
+    if rate_limited(request.remote_addr or "unknown"):
+        return jsonify({"hata": "Çok fazla istek gönderdin. Biraz bekle."}), 429
+    data = _json()
+    try:
+        metin, talimat, secim = tuval.dogrula(
+            data.get("metin"), data.get("talimat"), data.get("bas"), data.get("son")
+        )
+    except tuval.TuvalHatasi as e:
+        return jsonify({"hata": str(e)}), 400
+    if brain.mode == "yerel" or cloud.get_api_key() is None:
+        return jsonify({"hata": "Düzenleme alanı bulut anahtarıyla çalışıyor."}), 409
+    sonuc, hata = tuval.duzenle(metin, talimat, secim, _beyin.ask_cloud)
+    if sonuc is None:
+        return jsonify({"hata": f"Düzenleyemedim ({hata[:160]})."}), 502
+    return jsonify(sonuc)
 
 
 @app.route("/v1/sohbetler/<int:sohbet_id>", methods=["GET", "DELETE", "PATCH"])

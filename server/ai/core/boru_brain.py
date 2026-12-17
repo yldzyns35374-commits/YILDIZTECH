@@ -23,6 +23,7 @@ from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
 from server.ai.core import (
     ayarlar,
+    calisma,
     cihaz,
     config,
     derin_arastirma,
@@ -286,6 +287,7 @@ class BoruBrain:
         self.proje_talimati = ""  # 📁 sohbetin projesi (web her istekte kurar)
         self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
         self.gecici = False  # 🕶️ geçici sohbet: kişisel hafıza okunmaz ve yazılmaz
+        self.calisma_kaynagi = ""  # 🎓 test sohbetteki belgeden hazırlanacaksa (web kurar)
 
     # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
     @property
@@ -881,6 +883,34 @@ class BoruBrain:
             hint="(İnternetten bulundu; bilgi zamanla değişebilir. Hafızama almak için: kaydet)",
         )
 
+    # --- 🎓 Çalışma modu: çoktan seçmeli test ---
+    def _test_hazirla(self, konu: str, adet: int) -> Reply:
+        if self.mode == "yerel":
+            return Reply(
+                "Yerel moddayım: test hazırlamak bulut gerektiriyor.",
+                hint="(Açmak için: mod: otomatik)",
+            )
+        if get_api_key() is None:
+            return Reply(
+                "Test hazırlamak bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        if not konu and not self.calisma_kaynagi:
+            return Reply(
+                "Hangi konuda test hazırlayayım?",
+                hint="(Ör. test hazırla: fotosentez · 10 soruluk da yazabilirsin)",
+            )
+        if not is_online():
+            return Reply("İnternete bağlı değilim; test hazırlayamıyorum.")
+        self._status("🎓 Test hazırlıyorum… ✍️")
+        test, hata = calisma.hazirla(konu, adet, ask_cloud, kaynak=self.calisma_kaynagi)
+        if test is None:
+            return Reply(f"Test hazırlayamadım ({hata[:160]}). Biraz sonra yeniden dene.")
+        return Reply(
+            calisma.blok(test),
+            hint="(🎓 Şıklara dokunarak cevapla; sonunda puanını görürsün)",
+        )
+
     # --- 🔬 Derin araştırma ---
     def _derin_arastirma(self, konu: str) -> Reply:
         if (engel := self._web_engeli()) is not None:
@@ -1193,6 +1223,9 @@ class BoruBrain:
 
         if low in ("değerlendir", "degerlendir"):
             return self._evaluate()
+
+        if (istek := calisma.komut(text)) is not None:
+            return self._test_hazirla(*istek)
 
         if (konu := derin_arastirma.komut(text)) is not None:
             return self._derin_arastirma(konu)

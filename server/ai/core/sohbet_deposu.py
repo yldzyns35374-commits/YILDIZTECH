@@ -532,6 +532,18 @@ class SohbetDeposu:
         return dict(row) if row else None
 
     # --- ⭐ Kaydedilen cevaplar (sohbet silinince onlar da silinir) ---
+    def cevap_sahibi_mi(self, mesaj_id: int, cihaz_id: int | None) -> bool:
+        """Mesaj bu cihazın bir sohbetindeki BÖRÜ cevabı mı?"""
+        with closing(self._baglan()) as c:
+            return (
+                c.execute(
+                    "SELECT 1 FROM mesaj m JOIN sohbet s ON s.id = m.sohbet_id "
+                    "WHERE m.id = ? AND m.rol = 'BÖRÜ' AND s.cihaz_id IS ?",
+                    (mesaj_id, cihaz_id),
+                ).fetchone()
+                is not None
+            )
+
     def yildizla(self, mesaj_id: int, cihaz_id: int | None, yildiz: bool) -> bool:
         """Bu cihazın sohbetindeki bir BÖRÜ cevabını kaydeder / kaydı kaldırır."""
         with closing(self._baglan()) as c, c:

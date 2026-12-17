@@ -338,6 +338,39 @@ SOHBET_HTML = """
     #duzenleme.acik { display: flex; }
     .mod-serit { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 .7rem .35rem; padding: .35rem .7rem; border-radius: 10px; background: rgba(140,110,255,.18); color: #ddd3ff; font-size: .82rem; }
     .mod-serit.acik { display: flex; }
+    .test-karti { margin: .6rem 0 .2rem; padding: .75rem; border-radius: 14px; background: rgba(47,140,255,.10); border: 1px solid rgba(110,170,255,.35); display: flex; flex-direction: column; gap: .5rem; }
+    .test-ust { font-size: .8rem; color: var(--soluk); }
+    .test-cubuk { height: 5px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+    .test-cubuk span { display: block; height: 100%; background: var(--mavi); transition: width .3s; }
+    .test-soru { font-weight: 600; line-height: 1.4; }
+    .test-secenekler { display: flex; flex-direction: column; gap: .4rem; }
+    .test-secenek { text-align: left; padding: .6rem .75rem; border-radius: 10px; border: 1px solid rgba(140,170,230,.4); background: rgba(255,255,255,.04); color: inherit; font: inherit; cursor: pointer; }
+    .test-secenek:disabled { cursor: default; opacity: .75; }
+    .test-secenek.dogru { background: rgba(40,180,90,.25); border-color: #36c06a; opacity: 1; }
+    .test-secenek.yanlis { background: rgba(220,60,60,.25); border-color: #e05050; opacity: 1; }
+    .test-aciklama { font-size: .88rem; line-height: 1.45; }
+    .test-puan { font-size: 1.25rem; font-weight: 700; }
+    .test-dugmeler { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .test-ileri, .test-ikincil { align-self: flex-start; padding: .5rem .9rem; border-radius: 18px; border: none; background: var(--mavi); color: #fff; font: inherit; font-size: .88rem; cursor: pointer; }
+    .test-ikincil { background: rgba(255,255,255,.08); color: inherit; border: 1px solid rgba(140,170,230,.4); }
+    #tuval { position: fixed; inset: 0; z-index: 45; display: none; flex-direction: column; gap: .5rem; padding: .5rem .6rem .7rem; background: #06122e; color: #e8f0ff; }
+    #tuval.acik { display: flex; }
+    .tuval-ust { display: flex; align-items: center; gap: .5rem; }
+    .tuval-ust strong { flex: 1; font-size: 1rem; }
+    .tuval-ust button { background: none; border: none; color: inherit; font-size: 1.15rem; padding: .35rem .5rem; cursor: pointer; }
+    .tuval-ust button:disabled { opacity: .35; }
+    .tuval-ust .tuval-kaydet { background: var(--mavi); color: #fff; border-radius: 16px; font-size: .9rem; padding: .45rem .85rem; }
+    #tuval-metin { flex: 1; width: 100%; box-sizing: border-box; resize: none; border-radius: 12px; border: 1px solid rgba(110,150,220,.35); background: rgba(255,255,255,.05); color: inherit; padding: .8rem; font: inherit; font-size: .95rem; line-height: 1.55; }
+    #tuval-bilgi { font-size: .8rem; color: var(--soluk); min-height: 1.1em; }
+    #tuval-bilgi.hata { color: #ff8a8a; }
+    #tuval-hizli { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .1rem; }
+    .tuval-cip { white-space: nowrap; padding: .4rem .7rem; border-radius: 16px; border: 1px solid rgba(140,170,230,.45); background: rgba(255,255,255,.05); color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
+    .tuval-istek { display: flex; gap: .4rem; }
+    .tuval-istek input { flex: 1; min-width: 0; padding: .65rem .8rem; border-radius: 20px; border: 1px solid rgba(110,150,220,.45); background: rgba(255,255,255,.06); color: inherit; font: inherit; }
+    .tuval-istek button { border: none; border-radius: 20px; padding: 0 .95rem; background: var(--mavi); color: #fff; font: inherit; font-size: .88rem; cursor: pointer; }
+    .tuval-istek button:disabled { opacity: .5; }
+    html.acik #tuval { background: #f4f7fc; color: #13203a; }
+    html.acik .test-karti { background: rgba(47,140,255,.08); }
     .gecici-serit { background: rgba(120,130,150,.22); color: #dfe6f2; }
     body.gecici #log { box-shadow: inset 0 0 0 2px rgba(150,160,180,.25); }
     #gorsel-serit { background: rgba(60,200,150,.16); color: #c4f5df; }
@@ -539,6 +572,19 @@ SOHBET_HTML = """
       {% if token_modu %}<button id="cikis">🚪 Bu cihazın eşleşmesini unut</button>{% endif %}
     </div>
 
+    <div id="tuval" role="dialog" aria-label="Düzenleme alanı">
+      <div class="tuval-ust">
+        <button type="button" id="tuval-kapat" title="Kapat" aria-label="Kapat">✕</button>
+        <strong>📝 Düzenleme alanı</strong>
+        <button type="button" id="tuval-geri" title="Geri al" aria-label="Geri al" disabled>↶</button>
+        <button type="button" id="tuval-kaydet" class="tuval-kaydet">💾 Kaydet</button>
+      </div>
+      <textarea id="tuval-metin" spellcheck="true" aria-label="Düzenlenen metin"></textarea>
+      <div id="tuval-bilgi" aria-live="polite"></div>
+      <div id="tuval-hizli"></div>
+      <div class="tuval-istek"><input id="tuval-istek" placeholder="Ne yapayım? ör. ikinci paragrafı kısalt" autocomplete="off" enterkeyhint="send" aria-label="Düzenleme isteği"><button type="button" id="tuval-uygula">✨ Uygula</button></div>
+    </div>
+
     <div id="bul-cubugu" role="search">
       <input id="bul-girdi" type="search" placeholder="Sohbette bul…" aria-label="Sohbette bul" autocomplete="off" enterkeyhint="search">
       <span id="bul-sayac" aria-live="polite"></span>
@@ -566,6 +612,7 @@ SOHBET_HTML = """
         <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
         <button id="derin-dugme">🧠 Derin düşün</button>
         <button id="arastirma-dugme">🔬 Derin araştırma</button>
+        <button id="test-dugme">🎓 Test hazırla</button>
       </div>
       <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.tsv,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
@@ -849,6 +896,9 @@ SOHBET_HTML = """
           const ilk = nl < 0 ? parca : parca.slice(0, nl);
           const dilVar = /^[\\w+#.-]{1,20}$/.test(ilk.trim());
           const kod = dilVar ? (nl < 0 ? '' : parca.slice(nl + 1)) : parca;
+          if (dilVar && ilk.trim() === 'boru-test') {
+            try { el.appendChild(testKarti(JSON.parse(kod))); return; } catch (e) { /* bozuksa kod olarak göster */ }
+          }
           el.appendChild(kodBlogu(dilVar ? ilk.trim() : '', kod.replace(/\\n$/, '')));
           return;
         }
@@ -1118,6 +1168,7 @@ SOHBET_HTML = """
       { yazi: '⏰ 10 dakika sonra hatırlat', metin: '10 dakika sonra çayı hatırlat' },
       { yazi: '🌐 Bugün gündemde ne var?', metin: 'ara: bugün Türkiye gündemi' },
       { yazi: '🔬 Derin araştırma yap', metin: 'derin araştır: ', doldur: true },
+      { yazi: '🎓 Beni test et', metin: 'test hazırla: ', doldur: true },
       { yazi: '💡 Bana ilginç bir bilgi ver', metin: 'Bana bugün öğrenebileceğim ilginç bir bilgi ver' },
     ];
     function baslangicOnerileri() {
@@ -2341,6 +2392,7 @@ SOHBET_HTML = """
       });
       if (b) yildizYaz(b, durum);
       for (const eski of log.querySelectorAll('.bildir.degistir')) eski.remove();
+      if (!(balon._metin || '').includes('```boru-test')) islemDugmesi(balon, 'tuval', '📝', 'Düzenleme alanında aç', () => tuvalAc(balon, cevapId));
       islemDugmesi(balon, 'degistir', '✂️', 'Cevabı değiştir', () => {
         const acik = log.querySelector('.oneriler.degistir');
         onerileriKaldir();
@@ -3176,6 +3228,162 @@ SOHBET_HTML = """
       dugmeyiGuncelle();
       input.focus();
     });
+    // 🎓 Test kartı: ```boru-test bloğu etkileşimli teste dönüşür
+    function testKarti(veri, sorular) {
+      sorular = sorular || veri.sorular || [];
+      const kart = document.createElement('div');
+      kart.className = 'test-karti';
+      let i = 0, dogruSayi = 0;
+      const yanlislar = [];
+      const el = (etiket, sinif, yazi) => {
+        const e = document.createElement(etiket);
+        if (sinif) e.className = sinif;
+        if (yazi !== undefined) e.textContent = yazi;
+        return e;
+      };
+      const dugme = (sinif, yazi, isle) => {
+        const b = el('button', sinif, yazi); b.type = 'button'; b.addEventListener('click', isle); return b;
+      };
+      const ilerleme = (oran) => {
+        const c = el('div', 'test-cubuk'); const d = el('span'); d.style.width = Math.round(oran * 100) + '%'; c.appendChild(d); return c;
+      };
+      const sonuc = () => {
+        const yuzde = Math.round(dogruSayi * 100 / sorular.length);
+        kart.append(el('div', 'test-ust', '🎓 Sonuç'), ilerleme(1));
+        kart.appendChild(el('div', 'test-puan', (yuzde >= 80 ? '🏆 ' : yuzde >= 50 ? '👍 ' : '💪 ') + dogruSayi + '/' + sorular.length + ' doğru (%' + yuzde + ')'));
+        kart.appendChild(el('div', 'test-aciklama', yuzde === 100 ? 'Hepsi doğru, harika!' : yuzde >= 50 ? 'İyi gidiyorsun; yanlışlarını bir kez daha çöz.' : 'Sorun değil, tekrar ederek öğreneceksin.'));
+        const alt = el('div', 'test-dugmeler');
+        if (yanlislar.length) alt.appendChild(dugme('test-ileri', '🔁 Yanlışları tekrar sor (' + yanlislar.length + ')', () => kart.replaceWith(testKarti(veri, yanlislar.slice()))));
+        alt.appendChild(dugme('test-ikincil', '🔄 Baştan çöz', () => kart.replaceWith(testKarti(veri, sorular))));
+        alt.appendChild(dugme('test-ikincil', '➕ Yeni test', () => { if (!aktifAkis) send('test hazırla: ' + (veri.baslik || 'aynı konu') + ' (farklı sorular)'); }));
+        kart.appendChild(alt);
+      };
+      const ciz = () => {
+        kart.textContent = '';
+        if (i >= sorular.length) { sonuc(); return; }
+        const s = sorular[i];
+        kart.append(el('div', 'test-ust', '🎓 ' + (veri.baslik || 'Test') + ' · Soru ' + (i + 1) + '/' + sorular.length), ilerleme(i / sorular.length));
+        kart.appendChild(el('div', 'test-soru', s.soru));
+        const secenekler = el('div', 'test-secenekler');
+        s.secenekler.forEach((sec, j) => {
+          secenekler.appendChild(dugme('test-secenek', 'ABCDE'[j] + ') ' + sec, (e) => {
+            if (secenekler.dataset.cevaplandi) return;
+            secenekler.dataset.cevaplandi = '1';
+            const dogru = j === s.dogru;
+            if (dogru) dogruSayi++; else yanlislar.push(s);
+            [...secenekler.children].forEach((x, k) => { x.disabled = true; if (k === s.dogru) x.classList.add('dogru'); });
+            if (!dogru) e.currentTarget.classList.add('yanlis');
+            kart.appendChild(el('div', 'test-aciklama', (dogru ? '✅ Doğru! ' : '❌ Yanlış. Doğrusu: ' + 'ABCDE'[s.dogru] + '. ') + (s.aciklama || '')));
+            kart.appendChild(dugme('test-ileri', i + 1 < sorular.length ? 'Sonraki soru ›' : 'Sonucu gör ›', () => { i++; ciz(); }));
+          }));
+        });
+        kart.appendChild(secenekler);
+      };
+      ciz();
+      return kart;
+    }
+    $('test-dugme').addEventListener('click', () => {
+      ekleMenu.classList.remove('acik');
+      input.value = 'test hazırla: ';
+      dugmeyiGuncelle();
+      input.focus();
+    });
+
+    // 📝 Düzenleme alanı (tuval): cevabı tam ekranda düzenle; seçili kısım ya da tamamı
+    const TUVAL_HIZLI = ['Daha kısa yap', 'Daha ayrıntılı yap', 'Daha resmi yap', 'Daha sade anlat', 'Yazım hatalarını düzelt', 'Madde madde yaz', 'İngilizceye çevir'];
+    let tuvalDurum = null;  // { balon, cevapId, ilk, gecmis, secim, mesgul }
+    const tuvalMetni = $('tuval-metin');
+    function tuvalBilgi(m, hata) { const b = $('tuval-bilgi'); b.textContent = m; b.classList.toggle('hata', !!hata); }
+    function tuvalAc(balon, cevapId) {
+      if (aktifAkis || !cevapId) return;
+      const metin = balon._metin || '';
+      tuvalDurum = { balon, cevapId, ilk: metin, gecmis: [], secim: null, mesgul: false };
+      tuvalMetni.value = metin;
+      $('tuval-geri').disabled = true;
+      $('tuval-istek').value = '';
+      tuvalBilgi('Bir kısmı seçersen yalnızca o değişir; seçmezsen metnin tamamı.');
+      $('tuval').classList.add('acik');
+      tuvalMetni.scrollTop = 0;
+    }
+    function tuvalSecimi() {
+      if (!tuvalDurum || document.activeElement !== tuvalMetni) return;
+      const bas = tuvalMetni.selectionStart, son = tuvalMetni.selectionEnd;
+      tuvalDurum.secim = son > bas && tuvalMetni.value.slice(bas, son).trim() ? [bas, son] : null;
+      const u = tuvalDurum.uygulanan;  // yeni metin seçili duruyorsa ✅ mesajı kalsın
+      if (u && u[0] === bas && u[1] === son) return;
+      tuvalDurum.uygulanan = null;
+      if (!tuvalDurum.mesgul) tuvalBilgi(tuvalDurum.secim ? '✂️ Seçili kısım (' + (son - bas) + ' karakter) değişecek.' : 'Bir kısmı seçersen yalnızca o değişir; seçmezsen metnin tamamı.');
+    }
+    document.addEventListener('selectionchange', tuvalSecimi);
+    tuvalMetni.addEventListener('input', () => { if (tuvalDurum) tuvalDurum.secim = null; });
+    async function tuvalUygula(talimat) {
+      talimat = (talimat || '').trim();
+      if (!talimat || !tuvalDurum || tuvalDurum.mesgul) return;
+      const secim = tuvalDurum.secim;
+      const govde = { metin: tuvalMetni.value, talimat };
+      if (secim) { govde.bas = secim[0]; govde.son = secim[1]; }
+      tuvalDurum.mesgul = true;
+      $('tuval-uygula').disabled = true;
+      tuvalBilgi(secim ? '✨ Seçili kısmı düzenliyorum…' : '✨ Metnin tamamını düzenliyorum…');
+      try {
+        const res = await fetch('/v1/tuval', { method: 'POST', headers: basliklar(), body: JSON.stringify(govde) });
+        const d = await res.json().catch(() => ({}));
+        if (!tuvalDurum) return;
+        if (!res.ok || typeof d.metin !== 'string') { tuvalBilgi(d.hata || ('Düzenlenemedi (HTTP ' + res.status + ').'), true); return; }
+        tuvalDurum.gecmis.push(tuvalMetni.value);
+        $('tuval-geri').disabled = false;
+        tuvalMetni.value = d.metin;
+        tuvalDurum.uygulanan = [d.bas, d.son];
+        tuvalMetni.focus();
+        tuvalMetni.setSelectionRange(d.bas, d.son);
+        tuvalDurum.secim = d.son > d.bas ? [d.bas, d.son] : null;
+        $('tuval-istek').value = '';
+        tuvalBilgi('✅ Değişti (seçili). Beğenmezsen ↶ ile geri al; bitince 💾 Kaydet.');
+      } catch (e) {
+        tuvalBilgi('Bağlantı hatası: ' + e.message, true);
+      } finally {
+        if (tuvalDurum) tuvalDurum.mesgul = false;
+        $('tuval-uygula').disabled = false;
+      }
+    }
+    function tuvalKapat(sor) {
+      if (sor && tuvalDurum && tuvalMetni.value !== tuvalDurum.ilk && !confirm('Değişiklikler kaydedilmedi. Kapatılsın mı?')) return;
+      tuvalDurum = null;
+      $('tuval').classList.remove('acik');
+    }
+    async function tuvalKaydet() {
+      if (!tuvalDurum || tuvalDurum.mesgul) return;
+      const metin = tuvalMetni.value;
+      const { balon, cevapId, ilk } = tuvalDurum;
+      if (metin === ilk || !metin.trim()) { tuvalKapat(false); return; }
+      try {
+        const res = await fetch('/v1/mesajlar/' + cevapId + '/surum', { method: 'POST', headers: basliklar(), body: JSON.stringify({ metin }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { tuvalBilgi(d.hata || 'Kaydedilemedi.', true); return; }
+        sesDurdur();
+        metniGuncelle(balon, d.metin);
+        surumGezgini(balon, cevapId, d.surumler, d.surum);
+        tuvalKapat(false);
+      } catch (e) { tuvalBilgi('Bağlantı hatası: ' + e.message, true); }
+    }
+    for (const h of TUVAL_HIZLI) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'tuval-cip'; b.textContent = h;
+      b.addEventListener('mousedown', (e) => e.preventDefault());  // seçim kaybolmasın
+      b.addEventListener('click', () => tuvalUygula(h));
+      $('tuval-hizli').appendChild(b);
+    }
+    $('tuval-uygula').addEventListener('click', () => tuvalUygula($('tuval-istek').value));
+    $('tuval-istek').addEventListener('keydown', (e) => { if (e.key === 'Enter') tuvalUygula($('tuval-istek').value); });
+    $('tuval-geri').addEventListener('click', () => {
+      if (!tuvalDurum || !tuvalDurum.gecmis.length) return;
+      tuvalMetni.value = tuvalDurum.gecmis.pop();
+      tuvalDurum.secim = null;
+      $('tuval-geri').disabled = !tuvalDurum.gecmis.length;
+      tuvalBilgi('↶ Geri alındı.');
+    });
+    $('tuval-kaydet').addEventListener('click', tuvalKaydet);
+    $('tuval-kapat').addEventListener('click', () => tuvalKapat(true));
   </script>
 </body>
 </html>
