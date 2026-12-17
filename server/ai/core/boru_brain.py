@@ -382,7 +382,11 @@ class BoruBrain:
             hint=(
                 "(Fotoğraflarını seç; istersen 🎵 Müzik ekle, sonra ⬆️ Dışa aktar'a bas. "
                 if ayar.get("slayt")
-                else "(Videonu seç, ayarları önizlemede kontrol et ve ⬆️ Dışa aktar'a bas. "
+                else (
+                    "(Video ve fotoğraflarını seç; şablon kendiliğinden uygulanır, ⬆️ Dışa aktar'a bas. "
+                    if ayar.get("sablon")
+                    else "(Videonu seç, ayarları önizlemede kontrol et ve ⬆️ Dışa aktar'a bas. "
+                )
             )
             + "Video telefonundan çıkmaz.)",
             ek={"video_duzen": ayar},

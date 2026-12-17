@@ -45,6 +45,36 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.5.0 ile gelenler
+
+- **Zaman çizelgesi:** ortada sabit beyaz oynatma çizgisi, saniye cetveli, gerçek karelerden
+  film şeridi. İki parmakla yakınlaş/uzaklaş, kaydırınca video o kareye gider (scrubbing),
+  "Sığdır" tüm projeyi ekrana sığdırır. Seçili klibin iki kenarındaki beyaz tutamaçlar
+  sürüklenerek kırpılır (anlık süre etiketi). Altında satırlar: üst video (mor), sesler
+  (seslendirme yeşil, efekt turuncu, dosya mavi), müzik. Basılı tutup sürükleyince zamanı değişir.
+- **🎙️ Seslendir:** oynatma çizgisinden başlayarak video oynarken mikrofona konuş; kayıt
+  sırasında video ve müzik kısılır, video bitince kayıt kendiliğinden durur. Mikrofon izni ilk
+  kullanımda istenir.
+- **🔔 Ses efektleri:** uygulamanın içinde gelen 10 ses (ding, pop, vınn, bip, davul, alkış,
+  zil, deklanşör, boing, ta-da; `android/video/araclar/ses_efektleri.py` ile sentezlendi, telif
+  yok) ya da cihazdan/internetten ses; oynatma çizgisine eklenir, ses seviyesi 0–%200.
+- **Yazı animasyonları ve zamanlı yazı:** giriş (solma, kayma, büyüme, daktilo, zıplama) ve
+  çıkış (solma, kayma, küçülme); yazı/çıkartma klibin yalnızca bir bölümünde görünebilir
+  (Başı/Sonu "şimdi", "Tüm klip").
+- **🌫️ Bulanık arka plan:** oran dışında kalan boşluklar videonun bulanık hâliyle dolar.
+- **⏪ Ters:** klibi tersten oynatan yeni bir video üretir (en çok 30 sn, sessiz).
+- **❄️ Donuk kare:** oynatma konumundaki kareyi 1–5 sn donuk fotoğraf olarak araya koyar.
+- **📈 Hız eğrisi:** montaj, kahraman, hızlan, yavaşla, ritim — hız klip içinde parça parça değişir.
+- **🖼️ Üst video (resim içinde resim):** ana videonun üstüne ikinci video/fotoğraf; konum
+  köşeleri ya da önizlemede sürükleme, boyut, zaman aralığı.
+- **🧩 Şablonlar (8):** doğum günü, gezi, hikâye, anı, enerjik, sinematik, romantik, başarı —
+  tek dokunuşla oran, efekt, filtre, geçiş, başlık, çıkartma ve açılış sesi; ↶ ile geri alınır.
+  Boş ekranda "Şablonla başla". BÖRÜ'ye "doğum günü şablonuyla video yap" demek de olur.
+- **📝 Altyazı:** "BÖRÜ ile otomatik": onay verirsen kliplerin yalnızca sesi (görüntü değil)
+  BÖRÜ uygulamasına verilir, BÖRÜ onu Groq Whisper ile yazıya döker ve satırlar zamanlı yazı
+  olarak eklenir. BÖRÜ Video'nun kendisi yine internete çıkmaz (ses, dışa açık olmayan bir
+  sağlayıcıdan geçici okuma izniyle yalnızca BÖRÜ paketine verilir). "Şu ana elle" de var.
+
 ## BÖRÜ ile birlikte
 
 - BÖRÜ'de 📎 → ✂️ Video düzenle (BÖRÜ Video) uygulamayı açar.
@@ -72,11 +102,17 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
-Örnek: [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
+Örnek: [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
-## Bilinen sınırlar (0.4.0)
+## Bilinen sınırlar (0.5.0)
 
 - Gerçek telefonda henüz denenmedi; dışa aktarma hızı, canlı önizleme ve desteklenen biçimler
-  telefonun kodlayıcısına bağlıdır.
-- Geçiş tüm klipler için tektir; yazı/çıkartma tüm klip boyunca görünür (bir kısmı için klibi böl).
+  telefonun kodlayıcısına bağlıdır. Özellikle denenmesi gerekenler: üst video ve bulanık arka
+  planın dışa aktarımı (Media3 çok katmanlı birleştirici), ters video kodlayıcısı, mikrofon
+  kaydı, otomatik altyazı (Groq Whisper), ses efektlerinin dışa aktarılan videoda duyulması.
+- Canlı önizleme katmanlı projeyi açamazsa önce katmansız denenir, olmazsa basit önizlemeye
+  geçilir; basit önizlemede üst video ve bulanık arka plan küçük resimle gösterilir.
+- Ters video sessizdir ve en çok 30 saniyedir. Geçiş tüm klipler için tektir.
+- Otomatik altyazı için BÖRÜ'nün kurulu ve Groq anahtarının girilmiş olması gerekir; ses
+  25 MB'ı geçemez.
 - Fotoğrafların yönü (EXIF) Media3'e bırakıldı; telefonda denenmedi.

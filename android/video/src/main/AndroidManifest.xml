@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- İzin yok: videolar sistem dosya seçicisiyle açılır, sonuç MediaStore'a (Filmler) yazılır.
-         Android 9 ve altında Filmler klasörüne yazmak için depolama izni gerekir. -->
+    <!-- İnternet izni yok: video telefondan çıkmaz. Videolar sistem dosya seçicisiyle açılır,
+         sonuç MediaStore'a (Filmler) yazılır. Android 9 ve altında Filmler klasörüne yazmak için
+         depolama izni gerekir. Mikrofon yalnızca Seslendir'e dokununca sorulur. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -44,5 +46,16 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <!-- Altyazı için çıkarılan sesler: dışa kapalı, yalnızca BÖRÜ'ye geçici okuma izniyle verilir -->
+        <provider
+            android:name=".SesSaglayici"
+            android:authorities="tech.yildiz.boru.video.ses"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
+
+    <!-- Android 11+: BÖRÜ yüklü mü (altyazı) bakabilmek için -->
+    <queries>
+        <package android:name="tech.yildiz.boru" />
+    </queries>
 </manifest>

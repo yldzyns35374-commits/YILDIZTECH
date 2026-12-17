@@ -30,6 +30,21 @@ final class Klip {
     String filtre = "yok";
     String efekt = "yok";       // yakinlas / uzaklas / nabiz / sarsinti / ayna / ruya / isik
     final List<Katman> katmanlar = new ArrayList<>();   // yazılar ve çıkartmalar
+    String hizEgri = "yok";     // hız eğrisi (EGRILER)
+    /** Film şeridi için klipten alınmış küçük kareler (kaydedilmez). */
+    List<Bitmap> kareler;
+
+    /** 📈 Hız eğrileri: kaynak eşit parçalara bölünür, her parça klibin hızıyla çarpılır. */
+    static final String[] EGRILER = {"yok", "montaj", "kahraman", "hizlan", "yavasla", "ritim"};
+    static final String[] EGRI_ADLARI = {"Yok", "Yavaş-hızlı-yavaş", "Hızlı-yavaş-hızlı", "Hızlanan", "Yavaşlayan", "Ritim"};
+    private static final float[][] EGRI_CARPANLARI = {
+            {1f},
+            {0.5f, 1.5f, 3f, 1.5f, 0.5f},
+            {2.5f, 1f, 0.35f, 1f, 2.5f},
+            {0.6f, 1f, 1.6f, 2.4f, 3.2f},
+            {3.2f, 2.4f, 1.6f, 1f, 0.6f},
+            {2f, 0.5f, 2f, 0.5f, 2f, 0.5f},
+    };
 
     Klip(Uri uri, long kaynakSureMs, int en, int boy, boolean sesVar, Bitmap kucukResim) {
         this(uri, kaynakSureMs, en, boy, sesVar, kucukResim, false);
@@ -49,8 +64,65 @@ final class Klip {
 
     /** Çıktıdaki süre (hız uygulanmış). */
     long sureMs() {
-        return (long) ((sonMs - basMs) / hiz);
+        return kaynaktanCikti(sonMs - basMs);
     }
+
+    static float[] carpanlar(String egri) {
+        for (int i = 0; i < EGRILER.length; i++) if (EGRILER[i].equals(egri)) return EGRI_CARPANLARI[i];
+        return EGRI_CARPANLARI[0];
+    }
+
+    private float[] hizlar() {
+        float[] c = resim ? EGRI_CARPANLARI[0] : carpanlar(hizEgri);
+        float[] h = new float[c.length];
+        for (int i = 0; i < c.length; i++) h[i] = Math.max(0.2f, Math.min(6f, (resim ? 1f : hiz) * c[i]));
+        return h;
+    }
+
+    /** Kaynak içindeki konum (klibin başından, ms) → o ana kadar geçen çıktı süresi. */
+    long kaynaktanCikti(long kaynakOfsetMs) {
+        float[] h = hizlar();
+        double parca = (double) (sonMs - basMs) / h.length, t = 0, kalan = Math.max(0, kaynakOfsetMs);
+        for (float v : h) {
+            double d = Math.min(parca, kalan);
+            t += d / v;
+            kalan -= d;
+            if (kalan <= 0) break;
+        }
+        return Math.round(t);
+    }
+
+    /** Çıktı süresi (klibin başından, ms) → kaynak içindeki konum (klibin başından). */
+    long ciktidanKaynak(long ciktiOfsetMs) {
+        float[] h = hizlar();
+        double parca = (double) (sonMs - basMs) / h.length, s = 0, kalan = Math.max(0, ciktiOfsetMs);
+        for (float v : h) {
+            double cikti = parca / v;
+            if (kalan <= cikti) return Math.round(s + kalan * v);
+            s += parca;
+            kalan -= cikti;
+        }
+        return sonMs - basMs;
+    }
+
+    /** Kaynak konumundaki anlık hız (önizlemede oynatma hızı için). */
+    float anlikHiz(long kaynakOfsetMs) {
+        float[] h = hizlar();
+        int i = (int) (Math.max(0, kaynakOfsetMs) * h.length / Math.max(1, sonMs - basMs));
+        return h[Math.max(0, Math.min(h.length - 1, i))];
+    }
+
+    /** Dışa aktarma için parçalı hız: {parça sınırları (us, klip başına göre), hızlar}. */
+    long[] egriSinirlariUs() {
+        float[] h = hizlar();
+        long[] s = new long[h.length];
+        for (int i = 0; i < h.length; i++) s[i] = (sonMs - basMs) * 1000L * i / h.length;
+        return s;
+    }
+
+    float[] egriHizlari() { return hizlar(); }
+
+    boolean egriVar() { return !resim && !"yok".equals(hizEgri); }
 
     /** Duyulacak ses seviyesi (0 = sessiz). */
     float sesSeviyesi() {
@@ -72,6 +144,8 @@ final class Klip {
         k.dondur = dondur;
         k.filtre = filtre;
         k.efekt = efekt;
+        k.hizEgri = hizEgri;
+        k.kareler = kareler;
         for (Katman y : katmanlar) k.katmanlar.add(y.kopya());
         return k;
     }
@@ -86,7 +160,7 @@ final class Klip {
         for (Katman y : katmanlar) k.put(y.json());
         return new JSONObject().put("uri", uri.toString()).put("resim", resim)
                 .put("bas", basMs).put("son", sonMs).put("hiz", hiz).put("sessiz", sessiz).put("ses", ses)
-                .put("dondur", dondur).put("filtre", filtre).put("efekt", efekt).put("katmanlar", k);
+                .put("dondur", dondur).put("filtre", filtre).put("efekt", efekt).put("egri", hizEgri).put("katmanlar", k);
     }
 
     /** Kaydedilmiş düzenlemeleri yeniden okunan klibe uygular. */
@@ -99,6 +173,7 @@ final class Klip {
         dondur = ((j.optInt("dondur", 0) % 360) + 360) % 360 / 90 * 90;
         filtre = j.optString("filtre", "yok");
         efekt = j.optString("efekt", "yok");
+        hizEgri = j.optString("egri", "yok");
         katmanlar.clear();
         JSONArray k = j.optJSONArray("katmanlar");
         if (k != null) for (int i = 0; i < k.length(); i++) {

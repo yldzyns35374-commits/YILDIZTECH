@@ -22,6 +22,51 @@ _SLAYT = re.compile(
     r"(?<!\w)(?:(?:fotoğraf|foto|resim)\w*\s+(?:ile\s+|ve\s+müzikle\s+)?(?:bir\s+)?(?:video|slayt|klip)\w*"
     r"|slayt\s*(?:gösterisi)?)\s+(?:yap|hazırla|oluştur|çıkar)"
 )
+# Şablonlar (BÖRÜ Video'daki Sablonlar.HEPSI ile aynı kimlikler)
+SABLONLAR = {
+    "dogum_gunu": r"doğum\s*gün\w*",
+    "gezi": r"gezi\w*|tatil\w*|seyahat\w*",
+    "hikaye": r"hikaye\w*|hikâye\w*|story",
+    "ani": r"anı(?:lar)?\w*|hatıra\w*",
+    "enerjik": r"enerjik|hareketli|spor\w*|dans\w*",
+    "sinematik": r"sinematik|film\s+gibi",
+    "romantik": r"romantik|sevgili\w*|aşk\w*",
+    "basari": r"mezuniyet\w*|başarı\w*|tebrik\w*",
+}
+SABLON_ADLARI = {
+    "dogum_gunu": "🎂 Doğum günü",
+    "gezi": "✈️ Gezi",
+    "hikaye": "📱 Hikâye",
+    "ani": "🎞️ Anılar",
+    "enerjik": "⚡ Enerjik",
+    "sinematik": "🎬 Sinematik",
+    "romantik": "💕 Romantik",
+    "basari": "🏆 Başarı / mezuniyet",
+}
+# "doğum günü videosu yap", "gezi şablonuyla video hazırla"
+_SABLON_ISTEK = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(SABLONLAR.values())
+    + r")\s+(?:(?:videosu|klibi|videoyu|şablonu\w*)\s+)?"
+    r"(?:(?:ile\s+|bir\s+)?video\w*\s+)?(?:yap|hazırla|oluştur|çıkar|kur)"
+)
+_SABLON_KELIME = re.compile(r"(?<!\w)(?:videosu|şablon\w*|klibi)(?!\w)")
+EGRILER = {
+    "montaj": r"yavaş\s*-?\s*hızlı\s*-?\s*yavaş|hız\s+eğrisi|montaj\s+hız\w*",
+    "kahraman": r"hızlı\s*-?\s*yavaş\s*-?\s*hızlı",
+    "hizlan": r"gittikçe\s+hızlan\w*|giderek\s+hızlan\w*",
+    "yavasla": r"gittikçe\s+yavaşla\w*|giderek\s+yavaşla\w*",
+}
+EGRI_ADLARI = {
+    "montaj": "yavaş-hızlı-yavaş",
+    "kahraman": "hızlı-yavaş-hızlı",
+    "hizlan": "gittikçe hızlanan",
+    "yavasla": "gittikçe yavaşlayan",
+}
+_BULANIK = re.compile(
+    r"bulanık\s+arka\s*plan\w*|arka\s*plan\w*\s+bulanık\w*|arka\s*plan\w*\s+bulanıklaştır"
+)
+
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun)(?!\w)"
@@ -151,6 +196,8 @@ def video_istegi_mi(metin: str) -> bool:
         return True
     if _SLAYT.search(low) and not _SORU.search(low):
         return True
+    if _SABLON_ISTEK.search(low) and _SABLON_KELIME.search(low) and not _SORU.search(low):
+        return True
     return bool(_VIDEO.search(low) and _FIIL.search(low) and not _SORU.search(low))
 
 
@@ -189,6 +236,22 @@ def coz(metin: str) -> dict | None:
         ):
             ayar["foto_sn"] = min(30.0, max(1.0, _saniye(m.group(1))))
 
+    if _SABLON_KELIME.search(low):
+        for ad, kalip in SABLONLAR.items():
+            if re.search(r"(?<!\w)(?:" + kalip + r")", low):
+                ayar["sablon"] = ad
+                break
+
+    egri_var = False
+    for ad, kalip in EGRILER.items():
+        if re.search(kalip, low):
+            ayar["egri"] = ad
+            egri_var = True
+            break
+    if _BULANIK.search(low):
+        ayar["arka"] = "bulanik"
+        low = _BULANIK.sub(" ", low)
+
     muzik_metni = re.search(r"müzi[kğ]\w*\s+ses\w*[^,.;]*", low)
     if muzik_metni:
         parca = muzik_metni.group(0)
@@ -211,7 +274,9 @@ def coz(metin: str) -> dict | None:
     elif re.search(r"ses\w*\s+(?:biraz\s+)?(?:artır|yükselt|aç)", low):
         ayar["ses"] = 150
 
-    if m := _HIZ_KAT.search(low):
+    if egri_var:
+        pass
+    elif m := _HIZ_KAT.search(low):
         kat = float(m.group(1).replace(",", "."))
         if m.group(2) == "yavaş" and kat > 1:
             kat = 1 / kat
@@ -288,6 +353,8 @@ def ozet(ayar: dict) -> list[str]:
         s.append(f"✂️ Son {_sn_yazi(ayar['sondan_sn'])} saniye kesilecek")
     if "son_kalan_sn" in ayar:
         s.append(f"✂️ Yalnızca son {_sn_yazi(ayar['son_kalan_sn'])} saniye kalacak")
+    if "sablon" in ayar:
+        s.append(f"🧩 Şablon: {SABLON_ADLARI[ayar['sablon']]}")
     if ayar.get("slayt"):
         sn = ayar.get("foto_sn")
         s.append("🖼️ Fotoğraflardan video" + (f" (her fotoğraf {_sn_yazi(sn)} sn)" if sn else ""))
@@ -299,6 +366,8 @@ def ozet(ayar: dict) -> list[str]:
         s.append(f"🎵 Müzik sesi %{ayar['muzik_ses']}")
     if "hiz" in ayar:
         s.append(f"⚡ Hız {ayar['hiz']:g}x".replace(".", ","))
+    if "egri" in ayar:
+        s.append(f"📈 Hız eğrisi: {EGRI_ADLARI[ayar['egri']]}")
     if "dondur" in ayar:
         yon = {90: "sağa", 180: "ters", 270: "sola"}[ayar["dondur"]]
         s.append(f"🔄 {yon.capitalize()} döndürülecek")
@@ -312,6 +381,8 @@ def ozet(ayar: dict) -> list[str]:
         konum = {"ust": "üstte", "orta": "ortada", "alt": "altta"}[ayar["yazi_konum"]]
         renk = f", {YAZI_RENK_ADLARI[ayar['yazi_renk']]}" if "yazi_renk" in ayar else ""
         s.append(f"🔤 Yazı ({konum}{renk}): {ayar['yazi']}")
+    if ayar.get("arka") == "bulanik":
+        s.append("🌫️ Boşluklar bulanık arka planla dolacak")
     if "oran" in ayar:
         s.append(f"📐 Oran: {ORAN_ADLARI[ayar['oran']]}")
     if "kalite" in ayar:

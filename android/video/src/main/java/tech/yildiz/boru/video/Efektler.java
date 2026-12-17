@@ -37,7 +37,7 @@ final class Efektler {
     private static final long GECIS_US = 400_000;
 
     /** Klibin yerel zamanı: ilk görülen kare 0. Geri sarılınca yeniden başlar. */
-    private static final class Saat {
+    static final class Saat {
         private long ilk = Long.MIN_VALUE;
         long yerel(long t) {
             if (ilk == Long.MIN_VALUE || t < ilk) ilk = t;

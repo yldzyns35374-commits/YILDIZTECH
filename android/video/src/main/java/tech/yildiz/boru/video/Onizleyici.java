@@ -1,6 +1,10 @@
 package tech.yildiz.boru.video;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.RenderEffect;
+import android.graphics.Shader;
+import android.os.Build;
 import android.graphics.Outline;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
@@ -19,6 +23,10 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.transformer.CompositionPlayer;
 
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
 /**
  * Önizleme. Gelişmiş modda tüm proje (efekt, filtre, yazı, müzik dahil) Media3 CompositionPlayer
  * ile canlı oynatılır. Telefon bunu desteklemezse basit moda geçilir: klipler (video ve
@@ -29,6 +37,7 @@ final class Onizleyici {
     interface Dinleyici {
         void oynamaDegisti(boolean oynuyor);
         void basitModaGecildi(String neden);
+        void katmanlarOnizlenemedi();
     }
 
     private static final String ETIKET = "BORU_VIDEO";
@@ -42,6 +51,9 @@ final class Onizleyici {
     private SurfaceView yuzey;
     private CompositionPlayer oyuncu;
     private boolean hazir;
+    private boolean katmansiz;              // bulanık arka / resim içinde resim canlı önizlenemedi
+    private boolean sonKatmanli;
+    private boolean sessizMod;              // seslendirme kaydı sırasında önizleme sessiz
 
     // basit
     private boolean basit;
@@ -59,6 +71,10 @@ final class Onizleyici {
     private MediaPlayer muzik;
     private Uri muzikUri;
     private boolean muzikHazir;
+    private ImageView arka;                 // bulanık arka plan (klibin küçük resmi)
+    private FrameLayout ustKutu;            // resim içinde resim (küçük resim olarak)
+    private final Map<SesKlibi, MediaPlayer> sesCalarlar = new HashMap<>();
+    private final Map<SesKlibi, Boolean> sesHazir = new HashMap<>();
 
     Onizleyici(Activity etkinlik, FrameLayout kutu, Dinleyici dinleyici) {
         this.etkinlik = etkinlik;
@@ -101,6 +117,19 @@ final class Onizleyici {
 
             @Override public void onPlayerError(PlaybackException e) {
                 Log.w(ETIKET, "önizleme hatası", e);
+                if (sonKatmanli && !katmansiz && proje != null) {
+                    // önce katmanlar olmadan dene: önizleme yine canlı kalsın
+                    katmansiz = true;
+                    hazir = false;
+                    try {
+                        oyuncu.stop();
+                        guncelle(proje, secili);
+                        dinleyici.katmanlarOnizlenemedi();
+                        return;
+                    } catch (Throwable t) {
+                        Log.w(ETIKET, "katmansız önizleme de açılamadı", t);
+                    }
+                }
                 Throwable kok = e.getCause() != null ? e.getCause() : e;
                 basitKur("Canlı önizleme bu videoda çalışmadı (" + e.getErrorCodeName() + "): " + neden(kok));
             }
@@ -122,9 +151,18 @@ final class Onizleyici {
         basitNeden = neden;
         video = new VideoView(etkinlik);
         kutu.addView(video, 0, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        arka = new ImageView(etkinlik);
+        arka.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        arka.setVisibility(View.GONE);
+        if (Build.VERSION.SDK_INT >= 31) arka.setRenderEffect(RenderEffect.createBlurEffect(40f, 40f, Shader.TileMode.CLAMP));
+        arka.setColorFilter(0x55000000);
+        kutu.addView(arka, 0, new FrameLayout.LayoutParams(-1, -1));
+        ustKutu = new FrameLayout(etkinlik);
+        kutu.addView(ustKutu, kutu.indexOfChild(video) + 1, new FrameLayout.LayoutParams(-1, -1));
         video.setOnPreparedListener(mp -> {
             videoSesi = mp;
             videoHazir = true;
+            sonHiz = 1f;
             sesiUygula();
             Klip k = klip(calan);
             long hedef = bekleyenKonumMs >= 0 ? bekleyenKonumMs : (k == null ? 0 : k.basMs);
@@ -141,7 +179,7 @@ final class Onizleyici {
         foto = new ImageView(etkinlik);
         foto.setScaleType(ImageView.ScaleType.FIT_CENTER);
         foto.setVisibility(View.GONE);
-        kutu.addView(foto, 0, new FrameLayout.LayoutParams(-1, -1));
+        kutu.addView(foto, kutu.indexOfChild(arka) + 1, new FrameLayout.LayoutParams(-1, -1));
         if (proje != null) guncelle(proje, secili);
         dinleyici.basitModaGecildi(neden);
     }
@@ -155,6 +193,7 @@ final class Onizleyici {
         Klip k = klip(i);
         calan = i;
         if (k == null) return;
+        arkaGoster(k);
         if (k.resim) {
             if (video.isPlaying()) video.pause();
             video.setVisibility(View.INVISIBLE);
@@ -167,7 +206,7 @@ final class Onizleyici {
         }
         foto.setVisibility(View.GONE);
         video.setVisibility(View.VISIBLE);
-        long kaynak = Math.min(k.sonMs - 50, k.basMs + (long) (yerelMs * k.hiz));
+        long kaynak = Math.min(k.sonMs - 50, k.basMs + k.ciktidanKaynak(yerelMs));
         if (!k.uri.equals(videoUri)) {
             videoUri = k.uri;
             videoHazir = false;
@@ -183,26 +222,132 @@ final class Onizleyici {
         }
     }
 
+    private float sonHiz = 1f;
+
     private void videoBaslat(Klip k) {
-        if (videoSesi != null && k.hiz != 1f) {
-            try {
-                videoSesi.setPlaybackParams(new PlaybackParams().setSpeed(k.hiz));
-            } catch (Exception e) {
-                Log.w(ETIKET, "hız önizlenemedi", e);
+        hizAyarla(k, Math.max(0, video.getCurrentPosition() - k.basMs), true);
+        video.start();
+    }
+
+    /** Hız eğrisinde oynatma hızını kaynağın o anki parçasına göre ayarlar. */
+    private void hizAyarla(Klip k, long kaynakOfset, boolean zorla) {
+        float h = k.anlikHiz(kaynakOfset);
+        if (videoSesi == null || (!zorla && Math.abs(h - sonHiz) < 0.01f)) return;
+        if (zorla && h == 1f && sonHiz == 1f) return;
+        try {
+            videoSesi.setPlaybackParams(new PlaybackParams().setSpeed(h));
+            sonHiz = h;
+        } catch (Exception e) {
+            Log.w(ETIKET, "hız önizlenemedi", e);
+        }
+    }
+
+    /** Basit önizlemede bulanık arka plan: klibin küçük resmi, kareyi doldurur. */
+    private void arkaGoster(Klip k) {
+        if (arka == null) return;
+        boolean goster = proje != null && proje.bulanikMi() && k.kucukResim != null;
+        arka.setVisibility(goster ? View.VISIBLE : View.GONE);
+        if (goster) {
+            int[] a = alan();
+            if (a != null) arka.setLayoutParams(new FrameLayout.LayoutParams(a[2], a[3], Gravity.CENTER));
+            arka.setImageBitmap(k.kucukResim);
+        }
+    }
+
+    /** Basit önizlemede resim içinde resim: o anda görünen katmanların küçük resimleri. */
+    private void ustleriGoster() {
+        if (ustKutu == null || proje == null) return;
+        int[] a = alan();
+        int gorunen = 0;
+        for (UstKatman u : proje.ustler) if (konum >= u.konumMs && konum < u.bitisMs()) gorunen++;
+        if (a == null || gorunen == 0) {
+            if (ustKutu.getChildCount() > 0) ustKutu.removeAllViews();
+            return;
+        }
+        if (ustKutu.getTag() instanceof Integer && (Integer) ustKutu.getTag() == ustImza(a)) return;
+        ustKutu.setTag(ustImza(a));
+        ustKutu.removeAllViews();
+        int[] cikti = proje.ciktiBoyutu();
+        for (UstKatman u : proje.ustler) {
+            if (konum < u.konumMs || konum >= u.bitisMs() || u.kucukResim == null) continue;
+            int[] b = Disari.ustBoyutu(u, cikti[0]);
+            int w = Math.round(b[0] * (float) a[2] / cikti[0]), h = Math.round(b[1] * (float) a[3] / cikti[1]);
+            ImageView i = new ImageView(etkinlik);
+            i.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            i.setImageBitmap(u.kucukResim);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+            lp.leftMargin = Math.round(a[0] + (u.x + 1) / 2 * a[2] - w / 2f);
+            lp.topMargin = Math.round(a[1] + (1 - u.y) / 2 * a[3] - h / 2f);
+            ustKutu.addView(i, lp);
+        }
+    }
+
+    private int ustImza(int[] a) {
+        int h = a[2] * 31 + a[3];
+        for (UstKatman u : proje.ustler) {
+            boolean g = konum >= u.konumMs && konum < u.bitisMs();
+            h = h * 31 + (g ? 1 : 0) + Float.floatToIntBits(u.x) * 7 + Float.floatToIntBits(u.y) * 13 + Float.floatToIntBits(u.olcek);
+        }
+        return h;
+    }
+
+    // ------------------------------------------------------------ ses klipleri (basit mod)
+
+    private void sesleriHazirla() {
+        Iterator<Map.Entry<SesKlibi, MediaPlayer>> it = sesCalarlar.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<SesKlibi, MediaPlayer> e = it.next();
+            if (!proje.sesler.contains(e.getKey())) {
+                e.getValue().release();
+                sesHazir.remove(e.getKey());
+                it.remove();
             }
         }
-        video.start();
+        for (SesKlibi s : proje.sesler) {
+            if (sesCalarlar.containsKey(s)) continue;
+            try {
+                MediaPlayer m = new MediaPlayer();
+                m.setDataSource(etkinlik, s.uri);
+                m.setOnPreparedListener(mp -> sesHazir.put(s, true));
+                m.setOnErrorListener((mp, a, b) -> { sesHazir.remove(s); return true; });
+                m.prepareAsync();
+                sesCalarlar.put(s, m);
+            } catch (Exception e) {
+                Log.w(ETIKET, "ses önizlenemedi", e);
+            }
+        }
+    }
+
+    /** Konuma göre ses kliplerini başlat/durdur. */
+    private void sesleriZamanla(boolean oynuyor) {
+        for (Map.Entry<SesKlibi, MediaPlayer> e : sesCalarlar.entrySet()) {
+            SesKlibi s = e.getKey();
+            MediaPlayer m = e.getValue();
+            if (!Boolean.TRUE.equals(sesHazir.get(s))) continue;
+            try {
+                boolean icinde = oynuyor && konum >= s.konumMs && konum < s.bitisMs();
+                if (icinde && !m.isPlaying()) {
+                    float v = sessizMod ? 0f : Math.min(1f, s.ses);
+                    m.setVolume(v, v);
+                    m.seekTo((int) (konum - s.konumMs));
+                    m.start();
+                } else if (!icinde && m.isPlaying()) {
+                    m.pause();
+                }
+            } catch (IllegalStateException ignored) { /* hazırlanıyor */ }
+        }
     }
 
     /** Klibin sesi (kapalı/seviye) ve müzik seviyesi anında uygulanır. */
     private void sesiUygula() {
         Klip k = klip(calan);
         if (videoSesi != null && k != null) {
-            float ses = proje.orijinalSes ? Math.min(1f, k.sesSeviyesi()) : 0f;
+            float ses = proje.orijinalSes && !sessizMod ? Math.min(1f, k.sesSeviyesi()) : 0f;
             try { videoSesi.setVolume(ses, ses); } catch (IllegalStateException ignored) { /* hazırlanıyor */ }
         }
         if (muzik != null && muzikHazir) {
-            try { muzik.setVolume(proje.muzikSes, proje.muzikSes); } catch (IllegalStateException ignored) { /* */ }
+            float m = sessizMod ? 0f : proje.muzikSes;
+            try { muzik.setVolume(m, m); } catch (IllegalStateException ignored) { /* */ }
         }
     }
 
@@ -270,6 +415,7 @@ final class Onizleyici {
         basitOynuyor = false;
         if (video.isPlaying()) video.pause();
         if (muzik != null && muzikHazir && muzik.isPlaying()) muzik.pause();
+        sesleriZamanla(false);
         dinleyici.oynamaDegisti(false);
     }
 
@@ -282,6 +428,8 @@ final class Onizleyici {
         boolean bos = p.klipler.isEmpty();
         if (basit) {
             muzikHazirla();
+            sesleriHazirla();
+            ustKutu.setTag(null);
             if (bos) {
                 basitDurdur();
                 video.setVisibility(View.INVISIBLE);
@@ -297,7 +445,8 @@ final class Onizleyici {
                     || !k.uri.equals(k.resim ? fotoUri : videoUri)
                     || (k.resim ? video.getVisibility() == View.VISIBLE : foto.getVisibility() == View.VISIBLE);
             if (degisti) yukle((int) yer[0], yer[1]);
-            else sesiUygula();
+            else { sesiUygula(); arkaGoster(k); }
+            ustleriGoster();
             return;
         }
         yuzey.setVisibility(bos ? View.INVISIBLE : View.VISIBLE);
@@ -309,7 +458,9 @@ final class Onizleyici {
             boolean caliyor = oyuncu.isPlaying();
             long simdiki = hazir ? oyuncu.getCurrentPosition() : 0;
             long toplam = p.toplamSureMs();
-            oyuncu.setComposition(Disari.olustur(p, true), Math.max(0, Math.min(simdiki, toplam - 50)));
+            sonKatmanli = !katmansiz && Disari.katmanliMi(p);
+            oyuncu.setComposition(Disari.olustur(p, true, !katmansiz), Math.max(0, Math.min(simdiki, toplam - 50)));
+            oyuncu.setVolume(sessizMod ? 0f : 1f);
             if (!hazir) {
                 oyuncu.prepare();
                 hazir = true;
@@ -395,7 +546,21 @@ final class Onizleyici {
         long[] yer = yerBul(konum);
         yukle((int) yer[0], yer[1]);
         muzikGit();
+        for (MediaPlayer m : sesCalarlar.values()) {
+            try { if (m.isPlaying()) m.pause(); } catch (IllegalStateException ignored) { /* */ }
+        }
+        ustleriGoster();
     }
+
+    /** Seslendirme kaydı sırasında önizlemenin sesini kapat / aç. */
+    void sessizOynat(boolean sessiz) {
+        sessizMod = sessiz;
+        if (basit) sesiUygula();
+        else if (oyuncu != null) oyuncu.setVolume(sessiz ? 0f : 1f);
+    }
+
+    /** Katmanlar (bulanık arka plan, resim içinde resim) canlı önizlenebiliyor mu. */
+    boolean katmanlarGorunur() { return !basit && !katmansiz; }
 
     /** Basit modda zamanı ilerletir, klip bitince sıradakine geçer (100 ms'de bir çağrılır). */
     void tik() {
@@ -410,12 +575,15 @@ final class Onizleyici {
             konum += gecen;
         } else if (videoHazir && video.isPlaying()) {
             int poz = video.getCurrentPosition();
-            konum = bas + (long) (Math.max(0, poz - k.basMs) / k.hiz);
+            konum = bas + k.kaynaktanCikti(Math.max(0, poz - k.basMs));
             if (poz >= k.sonMs - 30) { sonrakiKlip(); return; }
+            if (k.egriVar()) hizAyarla(k, poz - k.basMs, false);
         } else {
             return;   // video yükleniyor
         }
         if (konum >= bas + k.sureMs()) { sonrakiKlip(); return; }
+        sesleriZamanla(true);
+        ustleriGoster();
         // müzik seçilen bölümün sonuna gelince başa sarsın
         if (muzik != null && muzikHazir && muzik.isPlaying()
                 && muzik.getCurrentPosition() >= proje.muzikSonMs(muzik.getDuration())) {
@@ -433,6 +601,9 @@ final class Onizleyici {
             muzik.release();
             muzik = null;
         }
+        for (MediaPlayer m : sesCalarlar.values()) m.release();
+        sesCalarlar.clear();
+        sesHazir.clear();
     }
 
     static void yuvarlat(View v, float yaricap) {

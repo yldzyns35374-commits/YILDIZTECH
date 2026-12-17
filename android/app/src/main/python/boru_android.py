@@ -171,3 +171,12 @@ def set_groq_key(key: str) -> None:
         os.environ["GROQ_API_KEY"] = key
     else:
         os.environ.pop("GROQ_API_KEY", None)
+
+
+def altyazi(yol: str, dil: str = "tr") -> str:
+    """📝 BÖRÜ Video'dan gelen sesi yazıya döker; JSON metni döndürür."""
+    import json
+
+    from server.ai.dil.altyazi import yaziya_dok
+
+    return json.dumps(yaziya_dok(yol, dil), ensure_ascii=False)

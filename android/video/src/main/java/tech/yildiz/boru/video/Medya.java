@@ -76,6 +76,60 @@ final class Medya {
         return new Klip(u, Klip.FOTO_AZAMI_MS, en, boy, false, kucult(kare, h), true);
     }
 
+    /** 🎞️ Film şeridi: videonun tamamına eşit aralıklarla yayılmış küçük kareler. */
+    static java.util.List<Bitmap> kareler(Context c, Klip k, int h) {
+        java.util.List<Bitmap> l = new java.util.ArrayList<>();
+        if (k.resim) {
+            if (k.kucukResim != null) l.add(k.kucukResim);
+            return l;
+        }
+        int n = (int) Math.max(2, Math.min(16, k.kaynakSureMs / 1500));
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(c, k.uri);
+            for (int i = 0; i < n; i++) {
+                long t = k.kaynakSureMs * 1000L * (2 * i + 1) / (2L * n);
+                Bitmap b = android.os.Build.VERSION.SDK_INT >= 27
+                        ? r.getScaledFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, h * 2, h)
+                        : r.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                if (b != null) l.add(kucult(b, h));
+            }
+        } catch (Exception ignored) {
+            // kareler alınamazsa küçük resim tekrarlanır
+        } finally {
+            try { r.release(); } catch (Exception ignored) { /* */ }
+        }
+        if (l.isEmpty() && k.kucukResim != null) l.add(k.kucukResim);
+        return l;
+    }
+
+    /** Ses dosyasının süresi (ms); okunamazsa 0. */
+    static long sure(Context c, Uri u) {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(c, u);
+            String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+            return d == null ? 0 : Long.parseLong(d);
+        } catch (Exception e) {
+            return 0;
+        } finally {
+            try { r.release(); } catch (Exception ignored) { /* */ }
+        }
+    }
+
+    /** Videonun belli bir anındaki kare (tam boy, döndürme uygulanmış). */
+    static Bitmap kare(Context c, Uri u, long kaynakMs) throws Exception {
+        MediaMetadataRetriever r = new MediaMetadataRetriever();
+        try {
+            r.setDataSource(c, u);
+            Bitmap b = r.getFrameAtTime(kaynakMs * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
+            if (b == null) throw new IllegalStateException("kare alınamadı");
+            return b;
+        } finally {
+            r.release();
+        }
+    }
+
     static Bitmap kucult(Bitmap kare, int h) {
         if (kare == null || kare.getHeight() == 0) return kare;
         return Bitmap.createScaledBitmap(kare, Math.max(1, kare.getWidth() * h / kare.getHeight()), h, true);

@@ -24,6 +24,9 @@ final class Proje {
     long muzikSureMs;           // müziğin tamamı (bilinmiyorsa 0)
     String kimlik;              // taslak dosyasının adı (ilk kayıtta verilir)
     String ad;                  // kullanıcının verdiği ad (boşsa tarih gösterilir)
+    String arkaPlan = "siyah";  // oran dışında kalan yer: siyah / bulanik
+    final List<SesKlibi> sesler = new ArrayList<>();    // seslendirme ve ses efektleri
+    final List<UstKatman> ustler = new ArrayList<>();   // resim içinde resim
 
     /** Geri al için tam kopya. */
     Proje kopya() {
@@ -41,6 +44,9 @@ final class Proje {
         p.muzikSureMs = muzikSureMs;
         p.kimlik = kimlik;
         p.ad = ad;
+        p.arkaPlan = arkaPlan;
+        for (SesKlibi x : sesler) p.sesler.add(x.kopya());
+        for (UstKatman x : ustler) p.ustler.add(x.kopya());
         return p;
     }
 
@@ -59,6 +65,11 @@ final class Proje {
         muzikSureMs = p.muzikSureMs;
         kimlik = p.kimlik;
         ad = p.ad;
+        arkaPlan = p.arkaPlan;
+        sesler.clear();
+        sesler.addAll(p.sesler);
+        ustler.clear();
+        ustler.addAll(p.ustler);
     }
 
     /** Yeni boş proje (taslak kimliği sıfırlanır). */
@@ -71,7 +82,13 @@ final class Proje {
         for (Klip x : klipler) k.put(x.json());
         JSONObject j = new JSONObject().put("surum", 1).put("klipler", k).put("oran", oran)
                 .put("kalite", kalite).put("orijinalSes", orijinalSes).put("gecis", gecis)
-                .put("muzikSes", muzikSes).put("sureMs", toplamSureMs());
+                .put("muzikSes", muzikSes).put("sureMs", toplamSureMs()).put("arkaPlan", arkaPlan);
+        JSONArray s = new JSONArray();
+        for (SesKlibi x : sesler) s.put(x.json());
+        j.put("sesler", s);
+        JSONArray u = new JSONArray();
+        for (UstKatman x : ustler) u.put(x.json());
+        j.put("ustler", u);
         if (ad != null) j.put("ad", ad);
         if (muzik != null) {
             j.put("muzik", muzik.toString()).put("muzikAdi", muzikAdi)
@@ -94,7 +111,17 @@ final class Proje {
         muzikBasMs = Math.max(0, j.optLong("muzikBas", 0));
         muzikBitisMs = Math.max(0, j.optLong("muzikBitis", 0));
         muzikSureMs = Math.max(0, j.optLong("muzikSure", 0));
+        arkaPlan = j.optString("arkaPlan", "siyah");
+        sesler.clear();
+        JSONArray s = j.optJSONArray("sesler");
+        if (s != null) for (int i = 0; i < s.length(); i++) {
+            JSONObject o = s.optJSONObject(i);
+            if (o != null && !o.optString("uri").isEmpty()) sesler.add(SesKlibi.oku(o));
+        }
+        // üst katmanlar dosyaları yeniden okunarak eklenir (Taslaklar / projeAc)
     }
+
+    boolean bulanikMi() { return "bulanik".equals(arkaPlan); }
 
     /** Müziğin kullanılan bölümünün sonu (bitiş seçilmediyse müziğin sonu). */
     long muzikSonMs(long tamSure) {

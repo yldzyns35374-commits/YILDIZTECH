@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.5.0 (Android sürüm 39)
+
+- 🎞️ Yeni zaman çizelgesi: sabit oynatma çizgisi, cetvel, film şeridi, iki parmakla yakınlaştırma, kaydırarak kare kare gezinme, kenar tutamaçlarıyla kırpma, ses/müzik/üst video satırları ve sürükleyerek taşıma.
+- 🎙️ Seslendirme (mikrofon kaydı) ve 🔔 10 hazır ses efekti; cihazdan/internetten ses de oynatma çizgisine eklenir.
+- 🔤 Yazı animasyonları (5 giriş, 3 çıkış) ve yazının klibin yalnızca bir bölümünde görünmesi.
+- 🌫️ Bulanık arka plan, ⏪ ters video, ❄️ donuk kare, 📈 hız eğrisi (5 hazır eğri), 🖼️ üst video (resim içinde resim).
+- 🧩 8 şablon ve "Şablonla başla"; BÖRÜ sözle şablon, hız eğrisi ve bulanık arka planı anlar.
+- 📝 BÖRÜ ile otomatik altyazı: onayla yalnızca ses BÖRÜ'ye verilir, BÖRÜ Groq Whisper ile yazıya döker; BÖRÜ Video'ya internet izni eklenmedi.
+- 27 yeni test (997 → 1024).
+
 ## Yayınlanmamış — BÖRÜ Video 0.4.0 (Android sürüm 38)
 
 - ▶️ Basit önizleme yeniden yazıldı: fotoğraflar ve videolar sırayla oynar, müzik birlikte çalar (önceden fotoğraflarda oynat çalışmıyordu), hız ve ses seviyesi önizlemede uygulanır. "Basit önizleme" rozetine dokununca nedeni gösterilir ve kopyalanabilir.

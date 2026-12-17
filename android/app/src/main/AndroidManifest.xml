@@ -68,6 +68,18 @@
                 android:resource="@xml/kisayollar" />
         </activity>
 
+        <!-- 📝 BÖRÜ Video'dan otomatik altyazı isteği (kullanıcı onayıyla) -->
+        <activity
+            android:name=".AltyaziEtkinligi"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="tech.yildiz.boru.ALTYAZI" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".SunucuServisi"
             android:exported="false"
