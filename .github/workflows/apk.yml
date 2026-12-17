@@ -64,6 +64,25 @@ jobs:
           cp ffmpeg_tmp/ffprobe android/libs/arm64-v8a/libffprobe.so
           ls -la android/libs/arm64-v8a
 
+      - name: Android SDK (makinede kurulu olanı kullan)
+        run: |
+          set -e
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "SDK: $SDK"
+          ls "$SDK/build-tools" "$SDK/platforms" || true
+          # buildozer eski 'tools/bin/sdkmanager' yolunu bekliyor
+          sudo mkdir -p "$SDK/tools/bin"
+          sudo ln -sf "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"
+          sudo ln -sf "$SDK/cmdline-tools/latest/bin/avdmanager" "$SDK/tools/bin/avdmanager"
+          yes | sudo "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+            "build-tools;35.0.0" "platforms;android-35" "platform-tools" >/dev/null
+          sudo chown -R "$(id -u):$(id -g)" "$SDK"
+          {
+            echo "android.sdk_path = $SDK"
+            echo "android.skip_update = True"
+          } >> android/buildozer.spec
+          tail -3 android/buildozer.spec
+
       - name: Buildozer önbelleği
         uses: actions/cache@v4
         with:

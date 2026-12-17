@@ -14,7 +14,6 @@ fullscreen = 0
 android.permissions = READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, (name=android.permission.READ_EXTERNAL_STORAGE;maxSdkVersion=32), (name=android.permission.WRITE_EXTERNAL_STORAGE;maxSdkVersion=28)
 
 android.api = 35
-android.build_tools_version = 35.0.0
 android.minapi = 24
 android.archs = arm64-v8a
 android.accept_sdk_license = True
