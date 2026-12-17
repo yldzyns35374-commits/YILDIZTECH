@@ -60,12 +60,14 @@ def ask_cloud(
             messages.append({"role": "system", "content": f"Hafızadaki bilgiler:\n{fact_text}"})
     messages.extend(build_messages(history))
 
-    payload = json.dumps({
-        "model": DEFAULT_MODEL,
-        "messages": messages,
-        "max_tokens": 512,
-        "temperature": 0.7,
-    }).encode("utf-8")
+    payload = json.dumps(
+        {
+            "model": DEFAULT_MODEL,
+            "messages": messages,
+            "max_tokens": 512,
+            "temperature": 0.7,
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         API_URL,
@@ -73,7 +75,7 @@ def ask_cloud(
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+            "User-Agent": "yildiztech-boru/0.6",
         },
         method="POST",
     )
@@ -82,9 +84,10 @@ def ask_cloud(
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         content = data["choices"][0]["message"]["content"]
-        return content.strip(), ""
+        return content.strip(), None
     except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="ignore")
-        return None, f"HTTP {e.code}: {err_body[:200]}"
-    except Exception as e:
-        return None, f"Hata: {e}"
+        return None, f"API hatası {e.code}"
+    except (urllib.error.URLError, OSError) as e:
+        return None, f"Bağlantı hatası: {getattr(e, 'reason', e)}"
+    except (KeyError, IndexError, TypeError, ValueError):
+        return None, "API yanıtı anlaşılamadı"

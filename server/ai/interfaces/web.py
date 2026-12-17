@@ -1,4 +1,5 @@
 import os
+import secrets
 import threading
 import time
 from collections import defaultdict, deque
@@ -16,13 +17,16 @@ auth = HTTPBasicAuth()
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
 
-# Kullanıcı adı ve şifre (.env'den okunur, yoksa varsayılan)
-BORU_USER = os.environ.get("BORU_USER", "yunus")
-BORU_PASS = os.environ.get("BORU_PASS", "boru2026")
+# Kullanıcı adı ve şifre .env'den okunur. Şifre verilmezse koda gömülü sabit bir
+# şifre KULLANILMAZ: her açılışta rastgele bir şifre üretilip konsola yazılır.
+BORU_USER = os.environ.get("BORU_USER", "boru")
+BORU_PASS = os.environ.get("BORU_PASS") or secrets.token_urlsafe(12)
+_PASS_GENERATED = not os.environ.get("BORU_PASS")
 
 users = {BORU_USER: generate_password_hash(BORU_PASS)}
 
@@ -215,16 +219,28 @@ def index():
 @app.route("/ask", methods=["POST"])
 @auth.login_required
 def ask():
+    """POST /ask  {"q": "..."} (veya {"text": "..."}) → {"answer": "...", "reply": "..."}.
+
+    "reply"/"text" alanları PWA arayüzü, "q"/"answer" REST API için korunur.
+    """
+
+    def out(message: str, code: int = 200):
+        return jsonify({"answer": message, "reply": message}), code
+
     ip = request.remote_addr or "unknown"
     if rate_limited(ip):
-        return jsonify({"reply": "Çok fazla mesaj gönderdin. Biraz bekle."}), 429
-    data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
+        return out("Çok fazla mesaj gönderdin. Biraz bekle.", 429)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return out("Geçersiz istek: JSON gövde bekleniyor.", 400)
+    text = str(data.get("q") or data.get("text") or "").strip()
     if not text:
-        return jsonify({"reply": "Boş mesaj gönderdin."})
+        return out("Boş mesaj gönderdin.", 400)
+    if len(text) > config.max_message_length():
+        return out("Mesaj çok uzun.", 413)
     with brain_lock:
         reply = brain.handle(text)
-    return jsonify({"reply": reply.full})
+    return out(reply.full)
 
 
 @app.route("/health")
@@ -244,6 +260,8 @@ def main() -> None:
     print("🐺 BÖRÜ AI Web Arayüzü")
     print(f"📍 http://{host}:{port}")
     print(f"🔐 Kullanıcı: {BORU_USER}")
+    if _PASS_GENERATED:
+        print(f"🔑 Geçici şifre (BORU_PASS ayarlanmadı): {BORU_PASS}")
     if host not in ("127.0.0.1", "localhost"):
         print("⚠️  Ağdan erişime açık: aynı ağdaki herkes BÖRÜ'yü kullanabilir.")
     print("Durdurmak için: Ctrl+C\n")

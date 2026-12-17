@@ -5,7 +5,6 @@ Aşama 5 (alışkanlık öğrenme) için veri toplar.
 """
 
 import json
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -27,6 +26,7 @@ def log_wifi() -> dict:
     """Wi-Fi durumunu kaydeder."""
     try:
         from server.ai.core import cihaz
+
         info = cihaz.wifi_bilgisi()
     except Exception as e:
         info = f"Hata: {e}"
@@ -43,6 +43,7 @@ def log_location() -> dict:
     """Konumu kaydeder."""
     try:
         from server.ai.core import cihaz
+
         info = cihaz.konum()
     except Exception as e:
         info = f"Hata: {e}"

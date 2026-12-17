@@ -1,3 +1,4 @@
+import base64
 import json
 
 import pytest
@@ -13,7 +14,7 @@ from server.ai.interfaces import web
 
 @pytest.fixture
 def make_brain(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
     def _make(classifier="auto"):
         return BoruBrain(
@@ -162,3 +163,17 @@ def test_memory_delete_and_connections_closed(tmp_path):
 
 def test_brain_module_exports():
     assert boru_brain.UNKNOWN_REPLY.startswith("Bunu henüz")
+
+
+def test_web_requires_auth(web_auth):
+    client = web_auth()  # kimliksiz istemci
+    assert client.get("/").status_code == 401
+    assert client.post("/ask", json={"q": "saat kaç"}).status_code == 401
+    bad = base64.b64encode(b"test:yanlis").decode()
+    assert client.get("/", headers={"Authorization": f"Basic {bad}"}).status_code == 401
+
+
+def test_web_has_no_hardcoded_default_password():
+    import inspect
+
+    assert "boru2026" not in inspect.getsource(web)

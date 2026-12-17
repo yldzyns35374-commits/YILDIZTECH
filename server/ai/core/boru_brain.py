@@ -23,7 +23,7 @@ from server.ai.core.entities import extract_city, extract_number
 from server.ai.core.habit import get_patterns, predict
 from server.ai.core.hybrid import MODES, pick_engine
 from server.ai.core.intent import IntentClassifier
-from server.ai.core.matcher import find_best, normalize
+from server.ai.core.matcher import normalize
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.core.sensor_log import log_event
 from server.ai.core.ses import dinle
@@ -75,7 +75,14 @@ class BoruBrain:
         log_event("message", {"text": text})
 
         reply = None
-        for step in (self._commands, self._rules, self._arac, self._cihaz, self._neural, self._hybrid):
+        for step in (
+            self._commands,
+            self._rules,
+            self._arac,
+            self._cihaz,
+            self._neural,
+            self._hybrid,
+        ):
             reply = step(text, text.lower())
             if reply:
                 break
@@ -278,6 +285,7 @@ class BoruBrain:
         has_key = get_api_key() is not None
         need_cloud = self.mode != "yerel" and has_key and (self.mode == "bulut" or not answer)
         engine = pick_engine(answer, self.mode, is_online() if need_cloud else False, has_key)
+        err = ""
 
         if engine == "bulut":
             self._status("Buluttan düşünüyorum... ☁️")
@@ -290,7 +298,9 @@ class BoruBrain:
             engine = "yerel" if answer else "yok"
 
         if engine == "yok":
-            return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+            if err:
+                return Reply(f"Buluta ulaşamadım ({err}). {self.persona.unknown()}")
+            return Reply(self.persona.unknown())
 
         if engine == "yerel":
             return Reply(answer)

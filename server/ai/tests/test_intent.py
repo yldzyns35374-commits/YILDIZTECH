@@ -50,9 +50,9 @@ def test_generalizes_to_unseen_phrases(clf, text, expected):
     assert intent == expected
 
 
-def test_adin_ne_stays_with_memory(clf):
-    # Hafızaya öğretilmiş bilgiler sinir ağına kaçmamalı
-    assert classify(clf, "adın ne")[0] == UNKNOWN
+def test_adin_ne_is_identity(clf):
+    # V6'dan itibaren "adın ne" eğitim verisinde açıkça 'kimlik' niyetidir
+    assert classify(clf, "adın ne")[0] == "kimlik"
 
 
 def test_classify_without_model():

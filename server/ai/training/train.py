@@ -45,15 +45,15 @@ def main() -> None:
 
     start = time.time()
     clf, history = IntentClassifier.train(
-    train_data,
-    epochs=300,
-    lr=0.05,
-    momentum=0.5,
-    dropout=0.1,
-    l2=1e-4,
-    val_data=val_data,
-    patience=30,
-)
+        train_data,
+        epochs=300,
+        lr=0.05,
+        momentum=0.5,
+        dropout=0.1,
+        l2=1e-4,
+        val_data=val_data,
+        patience=30,
+    )
     elapsed = time.time() - start
     print(f"Kayıp: {history[0]:.3f} -> {history[-1]:.3f}  ({elapsed:.1f} sn)")
 

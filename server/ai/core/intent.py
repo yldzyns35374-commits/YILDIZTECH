@@ -68,7 +68,9 @@ class IntentClassifier:
             for t in examples
         ]
 
-        net = NeuralNet(len(vocab), n_hidden, len(labels), dropout=dropout, l2=l2, n_hidden2=n_hidden2)
+        net = NeuralNet(
+            len(vocab), n_hidden, len(labels), dropout=dropout, l2=l2, n_hidden2=n_hidden2
+        )
 
         val_samples = []
         if val_data:
@@ -91,9 +93,7 @@ class IntentClassifier:
 
         for _ in range(epochs):
             rng.shuffle(samples)
-            total = sum(
-                net._train_step(a, t, lr, momentum=momentum, rng=rng) for a, t in samples
-            )
+            total = sum(net._train_step(a, t, lr, momentum=momentum, rng=rng) for a, t in samples)
             history.append(total / max(len(samples), 1))
 
             v_loss = 0.0

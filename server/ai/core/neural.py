@@ -42,29 +42,25 @@ class NeuralNet:
 
         # Katman 1: giriş -> gizli 1
         self.W1 = [
-            [rng.uniform(-1, 1) * scale1 * 3 for _ in range(n_hidden)]
-            for _ in range(n_inputs)
+            [rng.uniform(-1, 1) * scale1 * 3 for _ in range(n_hidden)] for _ in range(n_inputs)
         ]
         self.b1 = [0.0] * n_hidden
 
         if n_hidden2:
             # Katman 2: gizli 1 -> gizli 2
             self.W2 = [
-                [rng.uniform(-1, 1) * scale2 for _ in range(n_hidden2)]
-                for _ in range(n_hidden)
+                [rng.uniform(-1, 1) * scale2 for _ in range(n_hidden2)] for _ in range(n_hidden)
             ]
             self.b2 = [0.0] * n_hidden2
             # Katman 3: gizli 2 -> çıkış
             self.W3 = [
-                [rng.uniform(-1, 1) * scale3 for _ in range(n_hidden2)]
-                for _ in range(n_outputs)
+                [rng.uniform(-1, 1) * scale3 for _ in range(n_hidden2)] for _ in range(n_outputs)
             ]
             self.b3 = [0.0] * n_outputs
         else:
             # Katman 2 (tek gizli): gizli 1 -> çıkış
             self.W2 = [
-                [rng.uniform(-1, 1) * scale2 for _ in range(n_hidden)]
-                for _ in range(n_outputs)
+                [rng.uniform(-1, 1) * scale2 for _ in range(n_hidden)] for _ in range(n_outputs)
             ]
             self.b2 = [0.0] * n_outputs
             self.W3 = []
@@ -224,10 +220,7 @@ class NeuralNet:
         data = list(samples)
         for _ in range(epochs):
             rng.shuffle(data)
-            total = sum(
-                self._train_step(a, t, lr, momentum=momentum, rng=rng)
-                for a, t in data
-            )
+            total = sum(self._train_step(a, t, lr, momentum=momentum, rng=rng) for a, t in data)
             history.append(total / max(len(data), 1))
         return history
 

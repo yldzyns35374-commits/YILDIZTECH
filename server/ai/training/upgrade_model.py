@@ -7,7 +7,6 @@ Kullanım:
     python -m server.ai.training.upgrade_model
 """
 
-import json
 import shutil
 from pathlib import Path
 
@@ -270,7 +269,7 @@ def update_neural():
     shutil.copy(NEURAL_PATH, NEURAL_BACKUP)
     print(f"✅ Yedek alındı: {NEURAL_BACKUP}")
     NEURAL_PATH.write_text(NEW_NEURAL_CODE, encoding="utf-8")
-    print(f"✅ neural.py güncellendi (V4: 2 gizli katman desteği)")
+    print("✅ neural.py güncellendi (V4: 2 gizli katman desteği)")
     return True
 
 
@@ -300,19 +299,33 @@ def test():
 
     m = IntentClassifier.load()
     tests = [
-        ("merhaba", "selam"), ("selamlar", "selam"), ("günaydın", "selam"),
-        ("sen kimsin", "kimlik"), ("adın ne", "kimlik"),
-        ("çık", "cikis"), ("görüşürüz", "cikis"),
-        ("saat kaç", "saat"), ("bugün hangi gün", "tarih"),
-        ("hava nasıl", "hava"), ("yardım", "yardim"),
-        ("hafıza sayısı", "hafiza_sayisi"), ("ne konuştuk", "gecmis"),
-        ("araba çalıştır", "arac_calistir"), ("motoru kapat", "arac_durdur"),
-        ("ilerle", "arac_hizlan"), ("yavaşla", "arac_fren"),
-        ("sağa dön", "arac_don"), ("hız kaç", "arac_durum"),
-        ("pil ne kadar", "cihaz_pil"), ("wifi bilgisi", "cihaz_wifi"),
-        ("neredeyim", "cihaz_konum"), ("sesi aç", "cihaz_ses"),
-        ("feneri aç", "cihaz_fener"), ("titreşim ver", "cihaz_titresim"),
-        ("bildirim gönder", "cihaz_bildirim"), ("şiir yaz", "diger"),
+        ("merhaba", "selam"),
+        ("selamlar", "selam"),
+        ("günaydın", "selam"),
+        ("sen kimsin", "kimlik"),
+        ("adın ne", "kimlik"),
+        ("çık", "cikis"),
+        ("görüşürüz", "cikis"),
+        ("saat kaç", "saat"),
+        ("bugün hangi gün", "tarih"),
+        ("hava nasıl", "hava"),
+        ("yardım", "yardim"),
+        ("hafıza sayısı", "hafiza_sayisi"),
+        ("ne konuştuk", "gecmis"),
+        ("araba çalıştır", "arac_calistir"),
+        ("motoru kapat", "arac_durdur"),
+        ("ilerle", "arac_hizlan"),
+        ("yavaşla", "arac_fren"),
+        ("sağa dön", "arac_don"),
+        ("hız kaç", "arac_durum"),
+        ("pil ne kadar", "cihaz_pil"),
+        ("wifi bilgisi", "cihaz_wifi"),
+        ("neredeyim", "cihaz_konum"),
+        ("sesi aç", "cihaz_ses"),
+        ("feneri aç", "cihaz_fener"),
+        ("titreşim ver", "cihaz_titresim"),
+        ("bildirim gönder", "cihaz_bildirim"),
+        ("şiir yaz", "diger"),
     ]
     passed = 0
     print("\n📊 Test sonuçları:")
