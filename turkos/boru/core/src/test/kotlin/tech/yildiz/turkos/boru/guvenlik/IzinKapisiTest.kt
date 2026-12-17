@@ -7,7 +7,7 @@ import org.junit.Test
 
 class IzinKapisiTest {
     private fun kapi(depo: IzinDeposu = BellekIzinDeposu(), sinir: Int = 200) =
-        IzinKapisi(depo, saat = { 42L }, kayitSiniri = sinir)
+        IzinKapisi(depo, saat = { 42L }, denetim = BellekDenetimDeposu(sinir))
 
     @Test
     fun hassasYetkilerVarsayilanOlarakKapali() {

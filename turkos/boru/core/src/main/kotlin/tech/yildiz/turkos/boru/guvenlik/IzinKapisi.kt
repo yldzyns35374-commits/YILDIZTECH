@@ -46,17 +46,15 @@ data class DenetimKaydi(val zamanMs: Long, val yetki: Yetki, val sonuc: String, 
  * Kurallar:
  *  1. Hassas yetki için kayıt yoksa → REDDEDİLİR (varsayılan kapalı).
  *  2. Hassas yetki yalnızca [kullaniciOnayladi] ile açılır; BÖRÜ kendi kendine açamaz.
- *  3. Her karar denetim kaydına yazılır (en fazla [kayitSiniri] satır tutulur).
+ *  3. Her karar denetim kaydına ([denetim]) yazılır; depo kendi sınırını uygular.
  *
  * Binder iş parçacıklarından aynı anda çağrılabildiği için yöntemler senkronizedir.
  */
 class IzinKapisi(
     private val depo: IzinDeposu,
     private val saat: () -> Long = System::currentTimeMillis,
-    private val kayitSiniri: Int = 200,
+    private val denetim: DenetimDeposu = BellekDenetimDeposu(),
 ) {
-    private val kayitlar = ArrayDeque<DenetimKaydi>()
-
     @Synchronized
     fun izinliMi(yetki: Yetki): Boolean = depo.oku()[yetki] ?: !yetki.hassas
 
@@ -82,10 +80,9 @@ class IzinKapisi(
     }
 
     @Synchronized
-    fun denetimKaydi(): List<DenetimKaydi> = kayitlar.toList()
+    fun denetimKaydi(): List<DenetimKaydi> = denetim.hepsi()
 
     private fun kaydet(yetki: Yetki, sonuc: String, neden: String) {
-        kayitlar.addLast(DenetimKaydi(saat(), yetki, sonuc, neden))
-        while (kayitlar.size > kayitSiniri) kayitlar.removeFirst()
+        denetim.ekle(DenetimKaydi(saat(), yetki, sonuc, neden))
     }
 }

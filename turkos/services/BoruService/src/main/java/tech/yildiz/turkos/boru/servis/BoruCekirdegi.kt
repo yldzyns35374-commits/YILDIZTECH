@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import java.io.File
 import tech.yildiz.turkos.boru.BoruAsistan
 import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.guvenlik.DosyaDenetimDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
@@ -25,7 +27,11 @@ object BoruCekirdegi {
 
     @Synchronized
     fun kapi(context: Context): IzinKapisi =
-        kapiOrnegi ?: IzinKapisi(TercihIzinDeposu(context.applicationContext)).also { kapiOrnegi = it }
+        kapiOrnegi ?: IzinKapisi(
+            TercihIzinDeposu(context.applicationContext),
+            // Uygulamanın özel dizini (noBackupFilesDir): yedeğe girmez, başka uygulama okuyamaz.
+            denetim = DosyaDenetimDeposu(File(context.applicationContext.noBackupFilesDir, "boru_denetim.log")),
+        ).also { kapiOrnegi = it }
 
     @Synchronized
     fun asistan(context: Context): BoruAsistan =

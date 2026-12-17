@@ -15,7 +15,7 @@
     <string name="android_izni_reddedildi">Mikrofon izni verilmedi. Sesli komut kullanılamıyor.</string>
     <string name="tanima_yok">Bu cihazda konuşma tanıma hizmeti yok.</string>
     <string name="izinler_baslik">BÖRÜ İzinleri</string>
-    <string name="denetim_kaydi">Denetim kaydı (bu oturum)</string>
+    <string name="denetim_kaydi">Denetim kaydı (son 100)</string>
     <string name="kayit_yok">Henüz kayıt yok.</string>
     <string name="hassas">hassas</string>
 </resources>
