@@ -1,0 +1,2 @@
+# Android paketleyicisi (p4a) Android wheel kuramadığı için saf Python sürümleri
+charset-normalizer==3.3.2

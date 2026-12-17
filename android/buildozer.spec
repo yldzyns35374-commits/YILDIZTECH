@@ -4,9 +4,10 @@ package.name = boruvideo
 package.domain = com.yildiztech
 source.dir = .
 source.include_exts = py
+source.exclude_patterns = pip-constraints.txt
 source.exclude_dirs = bin, libs, .buildozer
 version = 0.2.0
-requirements = python3,kivy,pyjnius,android,charset-normalizer==3.3.2
+requirements = python3,kivy,pyjnius,android
 orientation = portrait
 fullscreen = 0
 

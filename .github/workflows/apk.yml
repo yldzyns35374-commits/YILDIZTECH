@@ -92,7 +92,9 @@ jobs:
 
       - name: APK derle
         working-directory: android
-        run: yes | buildozer android debug
+        run: |
+          export PIP_CONSTRAINT="$PWD/pip-constraints.txt"
+          yes | buildozer android debug
 
       - name: APK kontrolü
         run: |
