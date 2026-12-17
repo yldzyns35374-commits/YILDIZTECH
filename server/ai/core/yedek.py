@@ -32,6 +32,10 @@ def disa_aktar(
         "surum": SURUM,
         "tarih": dt.datetime.now().isoformat(timespec="seconds"),
         "projeler": [{"ad": p["ad"], "talimat": p["talimat"]} for p in sd.projeler(cihaz_id)],
+        "asistanlar": [
+            {k: a[k] for k in ("ad", "emoji", "talimat", "oneriler")}
+            for a in sd.asistanlar(cihaz_id)
+        ],
         "sohbetler": sd.disa_aktar(cihaz_id),
         "hafiza": [{"metin": b["metin"], "kaynak": b["kaynak"]} for b in hafiza.liste(cihaz_id)],
         "talimat": hafiza.talimat(cihaz_id),
@@ -95,6 +99,7 @@ def _sohbet(s) -> dict:
         "guncelleme": _zaman(s.get("guncelleme")),
         "sabit": s.get("sabit") in (1, True),
         "proje": s["proje"][:40] if isinstance(s.get("proje"), str) else None,
+        "asistan": s["asistan"][:60] if isinstance(s.get("asistan"), str) else "",
         "mesajlar": mesajlar,
         "belgeler": belgeler,
     }
@@ -125,6 +130,17 @@ def ice_aktar(
             if p["ad"].strip() not in mevcut_projeler:
                 sd.proje_olustur(cihaz_id, p["ad"], _metin(p.get("talimat") or "", 2000))
         except (ValueError, YedekHatasi):
+            continue
+    mevcut_asistanlar = {a["ad"] for a in sd.asistanlar(cihaz_id)}
+    for a in veri.get("asistanlar") or []:
+        if not isinstance(a, dict) or not isinstance(a.get("ad"), str):
+            continue
+        try:
+            if a["ad"].strip() not in mevcut_asistanlar:
+                sd.asistan_olustur(
+                    cihaz_id, a["ad"], a.get("emoji"), a.get("talimat"), a.get("oneriler")
+                )
+        except ValueError:
             continue
     for s in sohbetler:
         if sd.ice_aktar(cihaz_id, s):

@@ -467,6 +467,26 @@ SOHBET_HTML = """
     #proje-pencere .ikincil { background: none; border: none; color: var(--soluk); padding: .5rem; cursor: pointer; }
     html.acik #proje-pencere .kart { background: #fff; }
     html.acik #proje-ad, html.acik #proje-talimat { background: #f5f8fd; }
+    #asistan-etiket { margin-left: .3rem; color: #b9a8ff; font-weight: 600; }
+    .asistan-seridi { display: flex; gap: .4rem; overflow-x: auto; padding: .1rem .1rem .45rem; margin: -.2rem 0 .3rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .asistan-seridi::-webkit-scrollbar { display: none; }
+    .asistan-cip { flex: 0 0 auto; background: rgba(17,30,58,.85); border: 1px solid rgba(140,110,255,.45); color: #e3dcff; border-radius: 16px; padding: .35rem .75rem; font-size: .85rem; cursor: pointer; white-space: nowrap; }
+    .asistan-cip.secili { background: #6a4ce2; border-color: #6a4ce2; color: #fff; }
+    .asistan-cip.islem { background: none; border-style: dashed; color: var(--soluk); }
+    #asistan-pencere { position: fixed; inset: 0; z-index: 13; background: rgba(3, 8, 22, 0.82); display: none; align-items: center; justify-content: center; }
+    #asistan-pencere.open { display: flex; }
+    #asistan-pencere .kart { background: #0a1631; border: 1px solid rgba(140,110,255,.45); border-radius: 18px; width: min(92vw, 440px); padding: 1.1rem; display: flex; flex-direction: column; gap: .55rem; max-height: 92vh; overflow-y: auto; }
+    #asistan-pencere h2 { margin: 0; font-size: 1.1rem; }
+    .asistan-satir { display: flex; gap: .5rem; }
+    #asistan-emoji { width: 3.4rem; text-align: center; font-size: 1.2rem; }
+    #asistan-ad { flex: 1; min-width: 0; }
+    #asistan-emoji, #asistan-ad, #asistan-talimat, #asistan-oneriler { background: #050b1c; color: var(--yazi); border: 1px solid rgba(140,110,255,.4); border-radius: 10px; padding: .55rem; font: inherit; font-size: .92rem; }
+    #asistan-pencere .ikincil { background: none; border: none; color: var(--soluk); padding: .5rem; cursor: pointer; }
+    html.acik #asistan-pencere .kart { background: #fff; }
+    html.acik #asistan-emoji, html.acik #asistan-ad, html.acik #asistan-talimat, html.acik #asistan-oneriler { background: #f5f8fd; }
+    html.acik .asistan-cip { background: #fff; color: #3b2a8c; }
+    html.acik .asistan-cip.secili { background: #6a4ce2; color: #fff; }
+    html.acik #asistan-etiket { color: #5a3fd0; }
     .tarih-ayrac { align-self: center; font-size: .75rem; color: var(--soluk); background: rgba(73,150,255,.1); border-radius: 10px; padding: .15rem .6rem; margin: .2rem 0; }
     .kayit { border: 1px solid rgba(120,170,255,.3); border-radius: 12px; padding: .55rem .65rem; display: flex; flex-direction: column; gap: .3rem; background: rgba(73,150,255,.05); }
     .kayit-ust { font-size: .75rem; color: var(--soluk); }
@@ -486,7 +506,7 @@ SOHBET_HTML = """
         <div class="ad">BÖRÜ
           <svg viewBox="0 0 24 24" aria-label="BÖRÜ"><path fill="#2f8cff" d="M12 1l2.6 2.1 3.3-.4 1 3.2 3 1.5-.9 3.2 1.6 2.9-2.6 2.1.2 3.4-3.3.7-1.4 3-3.1-1.2L9.3 23l-1.6-3-3.3-.6.1-3.4L2 13.9l1.5-3-1-3.2 3-1.6.9-3.2 3.3.3z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.3l3 3 6-6.3"/></svg>
         </div>
-        <div class="alt-baslik">Yapay Zekâ Asistanın <span id="proje-etiket" style="display:none"></span></div>
+        <div class="alt-baslik">Yapay Zekâ Asistanın <span id="proje-etiket" style="display:none"></span><span id="asistan-etiket" style="display:none"></span></div>
         <div id="durum">Çevrimiçi</div>
       </div>
       <button class="ikon-dugme" id="yeni-sohbet" title="Yeni sohbet" aria-label="Yeni sohbet">
@@ -501,6 +521,7 @@ SOHBET_HTML = """
       <button id="sohbetler-ac">💬 Sohbetler</button>
       <button id="kaydedilenler-ac">⭐ Kaydedilenler</button>
       <button id="bul-ac">🔍 Sohbette bul</button>
+      <button id="asistanlar-ac">🤖 Asistanlar</button>
       <button id="yazdir-ac">🖨️ Sohbeti PDF yap</button>
       <button id="ayarlar-ac">⚙️ Yapay zekâ ayarları</button>
       <button data-komut="neden">🧭 Son cevap neden?</button>
@@ -612,6 +633,18 @@ SOHBET_HTML = """
       </div>
       <div id="proje-secenekler"></div>
       <button id="proje-vazgec" class="ikincil">Vazgeç</button>
+    </div>
+  </div>
+
+  <div id="asistan-pencere" role="dialog" aria-modal="true" aria-label="Asistan">
+    <div class="kart">
+      <h2 id="asistan-baslik">🤖 Asistan</h2>
+      <div class="asistan-satir"><input id="asistan-emoji" maxlength="8" placeholder="🤖" aria-label="Emoji" autocomplete="off"><input id="asistan-ad" maxlength="40" placeholder="Adı (ör. Fizik hocam)" aria-label="Asistanın adı" autocomplete="off"></div>
+      <textarea id="asistan-talimat" maxlength="2000" rows="5" placeholder="Bu asistan ne yapsın, nasıl konuşsun? Örn: “Lise fizik öğretmenisin. Konuyu günlük hayattan örneklerle anlat, sonunda bir soru sor.”" aria-label="Talimat"></textarea>
+      <textarea id="asistan-oneriler" rows="3" placeholder="Başlangıç önerileri (her satıra bir tane, en çok 4) — isteğe bağlı" aria-label="Başlangıç önerileri"></textarea>
+      <p id="asistan-durum" class="ayar-not"></p>
+      <div class="rehber-dugmeler"><button id="asistan-kaydet" type="button" class="rehber-dugme">Kaydet</button><button id="asistan-sil" type="button" class="hafiza-sil-hepsi">Asistanı sil</button></div>
+      <button id="asistan-vazgec" class="ikincil">Vazgeç</button>
     </div>
   </div>
 
@@ -1041,7 +1074,11 @@ SOHBET_HTML = """
       if (id && !sohbetId && yeniProje) {  // fotoğraf/belge/resimle açılan yeni sohbet de projeye girer
         fetch('/v1/sohbetler/' + id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ proje: yeniProje }) }).catch(() => {});
       }
+      if (id && !sohbetId && yeniAsistan) {  // fotoğraf/belge ile açılan yeni sohbet de asistanla
+        fetch('/v1/sohbetler/' + id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ asistan: yeniAsistan }) }).catch(() => {});
+      }
       if (!id || id !== sohbetId) yeniProje = id ? null : yeniProje;
+      if (!id || id !== sohbetId) yeniAsistan = id ? null : yeniAsistan;
       sohbetId = id || null;
       if (sohbetId) localStorage.setItem(SOHBET_KEY, String(sohbetId)); else localStorage.removeItem(SOHBET_KEY);
     }
@@ -1050,7 +1087,7 @@ SOHBET_HTML = """
       if (TOKEN_MODU) h['Authorization'] = 'Bearer ' + (token() || '');
       return h;
     }
-    function karsilama() { addBubble('Merhaba\\nBen BÖRÜ', 'ai'); baslangicOnerileri(); }
+    function karsilama() { addBubble('Merhaba\\nBen BÖRÜ', 'ai'); asistanSeridi(); baslangicOnerileri(); }
     // 💡 Devam önerileri ve boş sohbette başlangıç önerileri
     function onerileriKaldir() { log.querySelectorAll('.oneriler').forEach((e) => e.remove()); }
     function oneriKutusu(oneriler, sinif, tikla) {
@@ -1075,6 +1112,11 @@ SOHBET_HTML = """
       { yazi: '💡 Bana ilginç bir bilgi ver', metin: 'Bana bugün öğrenebileceğim ilginç bir bilgi ver' },
     ];
     function baslangicOnerileri() {
+      const a = asistanBul(yeniAsistan);
+      if (a && a.oneriler && a.oneriler.length) {
+        oneriKutusu(a.oneriler, 'baslangic', (o) => { onerileriKaldir(); send(o); });
+        return;
+      }
       oneriKutusu(BASLANGIC, 'baslangic', (o) => {
         if (o.doldur) { input.value = o.metin; dugmeyiGuncelle(); input.focus(); return; }
         onerileriKaldir();
@@ -1098,6 +1140,7 @@ SOHBET_HTML = """
       if (aktifAkis) aktifAkis.abort();
       sohbetiAyarla(null);
       yeniProje = null; projeEtiketi(null);
+      yeniAsistan = null; asistanEtiketi(null); input.placeholder = 'Mesaj yaz...';
       sesDurdur();
       duzenlemeyiBirak();
       gorselTakip = false; $('gorsel-serit').classList.remove('acik');
@@ -1117,6 +1160,7 @@ SOHBET_HTML = """
         gorselTakip = false; $('gorsel-serit').classList.remove('acik');
         let sonSoru = '', sonBenim = null, sonId = null, sonGun = '';
         projeEtiketi(data.proje);
+        asistanEtiketi(data.asistan);
         for (const m of data.mesajlar) {
           const gun = gunYaz(m.ts);
           if (gun && gun !== sonGun) {
@@ -1188,6 +1232,7 @@ SOHBET_HTML = """
       belgeModu(belgeVar);  // "Ne çizeyim?" ipucunu geri al
       $('emojiler').classList.remove('acik');
       onerileriKaldir();
+      log.querySelectorAll('.asistan-seridi').forEach((e) => e.remove());
       const benim = addBubble(text, 'user');
       if (!metinIstegi) input.value = '';
       aktifAkis = new AbortController();
@@ -1200,7 +1245,7 @@ SOHBET_HTML = """
       try {
         const res = await fetch('/ask/akis', {
           method: 'POST', headers: basliklar(), signal: aktifAkis.signal,
-          body: JSON.stringify({ text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId, proje: sohbetId ? undefined : yeniProje, yeniden: secenek && secenek.yeniden })
+          body: JSON.stringify({ text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId, proje: sohbetId ? undefined : yeniProje, asistan: sohbetId ? undefined : (yeniAsistan || undefined), yeniden: secenek && secenek.yeniden })
         });
         if (TOKEN_MODU && res.status === 401) {
           localStorage.removeItem(TOKEN_KEY);
@@ -1513,7 +1558,7 @@ SOHBET_HTML = """
           satir.className = 'sohbet-satiri' + (s.id === sohbetId ? ' secili' : '') + (s.sabit ? ' sabit' : '');
           const ac = document.createElement('button');
           ac.className = 'sohbet-ac';
-          const b = document.createElement('span'); b.className = 'sohbet-baslik'; b.textContent = s.baslik;
+          const b = document.createElement('span'); b.className = 'sohbet-baslik'; b.textContent = (asistanBul(s.asistan) ? asistanBul(s.asistan).emoji + ' ' : '') + s.baslik;
           ac.appendChild(b);
           if (s.eslesme) { const e = document.createElement('span'); e.className = 'sohbet-eslesme'; e.textContent = s.eslesme; ac.appendChild(e); }
           const t = document.createElement('span'); t.className = 'sohbet-tarih'; t.textContent = tarihYaz(s.guncelleme);
@@ -2931,6 +2976,114 @@ SOHBET_HTML = """
         if (f.contentWindow === e.source) f.style.height = Math.min(Math.max(Math.ceil(d.boy) + 4, 60), 560) + 'px';
       }
     });
+    // 🤖 Asistanlar: boş sohbette bir asistan seçilir; sohbet onun talimatıyla sürer.
+    // (karsilama() betik yüklenirken çağrıldığı için durum değişkenleri var ile tanımlı)
+    var yeniAsistan = yeniAsistan || null;  // yeni açılacak sohbetin asistanı ("h:kod", "o:3")
+    var asistanVerisi = asistanVerisi || { hazir: [], ozel: [] };
+    var asistanIstegi = asistanIstegi || null;
+    function asistanlariGetir(zorla) {
+      if (!asistanIstegi || zorla) {
+        asistanIstegi = fetch('/v1/asistanlar', { headers: basliklar() })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => { if (d) asistanVerisi = d; return asistanVerisi; })
+          .catch(() => asistanVerisi);
+      }
+      return asistanIstegi;
+    }
+    function asistanBul(k) {
+      if (!k) return null;
+      return asistanVerisi.hazir.concat(asistanVerisi.ozel).find((a) => a.kimlik === k) || null;
+    }
+    function asistanEtiketi(a) {
+      const e = $('asistan-etiket');
+      e.textContent = a ? a.emoji + ' ' + a.ad : '';
+      e.style.display = a ? 'inline' : 'none';
+    }
+    function asistanSeridi() {
+      log.querySelectorAll('.asistan-seridi').forEach((e) => e.remove());
+      const serit = document.createElement('div');
+      serit.className = 'asistan-seridi';
+      serit.setAttribute('role', 'listbox'); serit.setAttribute('aria-label', 'Asistan seç');
+      log.appendChild(serit);
+      asistanlariGetir().then(() => asistanSeridiniDoldur(serit));
+    }
+    function asistanSeridiniDoldur(serit) {
+      if (!serit.isConnected) return;
+      serit.textContent = '';
+      const cip = (yazi, secili, isle, sinif, baslik) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'asistan-cip' + (secili ? ' secili' : '') + (sinif ? ' ' + sinif : '');
+        b.textContent = yazi; if (baslik) b.title = baslik;
+        if (sinif !== 'islem') b.setAttribute('aria-selected', secili ? 'true' : 'false');
+        b.addEventListener('click', isle);
+        serit.appendChild(b);
+      };
+      cip('🐺 BÖRÜ', !yeniAsistan, () => asistanSec(null), '', 'Genel BÖRÜ');
+      for (const a of asistanVerisi.hazir.concat(asistanVerisi.ozel)) {
+        cip(a.emoji + ' ' + a.ad, yeniAsistan === a.kimlik, () => asistanSec(a.kimlik), '', a.aciklama || '');
+      }
+      const secili = asistanBul(yeniAsistan);
+      if (secili && secili.id) cip('✏️ Düzenle', false, () => asistanDuzenle(secili), 'islem');
+      cip('＋ Asistan oluştur', false, () => asistanDuzenle(null), 'islem');
+    }
+    function asistanSec(k) {
+      if (sohbetId) return;
+      yeniAsistan = k;
+      asistanEtiketi(asistanBul(k));
+      log.querySelectorAll('.asistan-seridi').forEach(asistanSeridiniDoldur);
+      log.querySelectorAll('.oneriler.baslangic').forEach((e) => e.remove());
+      baslangicOnerileri();
+      input.placeholder = k && asistanBul(k) ? asistanBul(k).ad + ' ile yaz…' : 'Mesaj yaz...';
+    }
+    function asistanDuzenle(a) {
+      const w = $('asistan-pencere');
+      w.dataset.id = a && a.id ? a.id : '';
+      $('asistan-baslik').textContent = a ? '🤖 Asistanı düzenle' : '🤖 Yeni asistan';
+      $('asistan-emoji').value = a ? a.emoji : '';
+      $('asistan-ad').value = a ? a.ad : '';
+      $('asistan-talimat').value = a ? (a.talimat || '') : '';
+      $('asistan-oneriler').value = a ? (a.oneriler || []).join('\\n') : '';
+      $('asistan-sil').style.display = a ? 'inline-block' : 'none';
+      $('asistan-durum').textContent = '';
+      w.classList.add('open');
+      setTimeout(() => $(a ? 'asistan-talimat' : 'asistan-ad').focus(), 50);
+    }
+    function asistanPenceresiniKapat() { $('asistan-pencere').classList.remove('open'); }
+    $('asistan-vazgec').addEventListener('click', asistanPenceresiniKapat);
+    $('asistan-pencere').addEventListener('click', (e) => { if (e.target.id === 'asistan-pencere') asistanPenceresiniKapat(); });
+    $('asistan-kaydet').addEventListener('click', async () => {
+      const id = $('asistan-pencere').dataset.id;
+      const govde = {
+        ad: $('asistan-ad').value, emoji: $('asistan-emoji').value, talimat: $('asistan-talimat').value,
+        oneriler: $('asistan-oneriler').value.split('\\n').map((s) => s.trim()).filter(Boolean),
+      };
+      const durum = $('asistan-durum');
+      durum.textContent = 'Kaydediliyor…';
+      try {
+        const r = await fetch('/v1/asistanlar' + (id ? '/' + id : ''), { method: id ? 'PATCH' : 'POST', headers: basliklar(), body: JSON.stringify(govde) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { durum.textContent = d.hata || ('Kaydedilemedi (HTTP ' + r.status + ')'); return; }
+        await asistanlariGetir(true);
+        asistanPenceresiniKapat();
+        if (!sohbetId) asistanSec(d.kimlik); else log.querySelectorAll('.asistan-seridi').forEach(asistanSeridiniDoldur);
+      } catch (e) { durum.textContent = 'Bağlantı hatası: ' + e.message; }
+    });
+    $('asistan-sil').addEventListener('click', async () => {
+      const id = $('asistan-pencere').dataset.id;
+      if (!id || !confirm('Bu asistan silinsin mi? Onunla yaptığın sohbetler silinmez.')) return;
+      const r = await fetch('/v1/asistanlar/' + id, { method: 'DELETE', headers: basliklar() }).catch(() => null);
+      if (!r || !r.ok) { $('asistan-durum').textContent = 'Silinemedi.'; return; }
+      await asistanlariGetir(true);
+      asistanPenceresiniKapat();
+      if (yeniAsistan === 'o:' + id) asistanSec(null); else log.querySelectorAll('.asistan-seridi').forEach(asistanSeridiniDoldur);
+    });
+    $('asistanlar-ac').addEventListener('click', () => {
+      menu.classList.remove('acik');
+      if (sohbetId || log.querySelector('.msg.user')) yeniSohbet();
+      const s = log.querySelector('.asistan-seridi');
+      if (s) s.scrollIntoView({ block: 'center' });
+    });
+    asistanlariGetir();  // sohbet listesindeki emojiler ve açık sohbetin etiketi için
   </script>
 </body>
 </html>

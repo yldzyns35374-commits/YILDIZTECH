@@ -17,6 +17,7 @@ from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from server.ai.core import arka_plan, ayarlar, baglanti, belge, cloud, config, kisisel_hafiza, yedek
+from server.ai.core import asistan as asistan_mod
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, Reply, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
@@ -298,6 +299,8 @@ def _sohbet_coz(data: dict, k: Kimlik, ilk_metin: str) -> int | None:
         proje = data.get("proje")
         if isinstance(proje, int) and not isinstance(proje, bool):
             sd.projeye_tasi(sid, k.cihaz_id, proje)  # proje bu cihazın değilse yok sayılır
+        if isinstance(data.get("asistan"), str):
+            sd.sohbete_asistan(sid, k.cihaz_id, data["asistan"])  # bilinmeyen asistan yok sayılır
         return sid
     if (
         isinstance(istenen, int)
@@ -483,7 +486,14 @@ def _gecmisi_yukle(
         return
     brain.history = sd.gecmis(sohbet_id, oncesi=oncesi)
     brain.sohbet_ozeti = sd.ozet(sohbet_id)[0]
-    brain.proje_talimati = _proje_metni(sd.sohbet_projesi(sohbet_id))
+    brain.proje_talimati = "\n\n".join(
+        m
+        for m in (
+            _proje_metni(sd.sohbet_projesi(sohbet_id)),
+            asistan_mod.talimat_metni(sd.sohbet_asistani(sohbet_id)),
+        )
+        if m
+    )
 
 
 def _proje_metni(proje: dict | None) -> str:
@@ -632,6 +642,55 @@ def yedek_uc():
     return jsonify(sonuc)
 
 
+@app.route("/v1/asistanlar", methods=["GET", "POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def asistanlar_uc():
+    """🤖 GET: hazır ve özel asistanlar. POST {"ad", "emoji", "talimat", "oneriler"}: yeni."""
+    sd, k = SohbetDeposu(), kimlik()
+    if request.method == "GET":
+        return jsonify(
+            {
+                "hazir": [
+                    {**asistan_mod.ozet(a), "aciklama": a["aciklama"]} for a in asistan_mod.HAZIR
+                ],
+                "ozel": sd.asistanlar(k.cihaz_id),
+            }
+        )
+    data = _json()
+    try:
+        a = sd.asistan_olustur(
+            k.cihaz_id, data.get("ad"), data.get("emoji"), data.get("talimat"), data.get("oneriler")
+        )
+    except ValueError as e:
+        return jsonify({"hata": str(e)}), 400
+    return jsonify(a), 201
+
+
+@app.route("/v1/asistanlar/<int:asistan_id>", methods=["PATCH", "DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def asistan_uc(asistan_id: int):
+    sd, k = SohbetDeposu(), kimlik()
+    if request.method == "DELETE":
+        if not sd.asistan_sil(k.cihaz_id, asistan_id):
+            return jsonify({"hata": "Asistan bulunamadı."}), 404
+        return jsonify({"tamam": True})
+    data = _json()
+    try:
+        a = sd.asistan_guncelle(
+            k.cihaz_id,
+            asistan_id,
+            data.get("ad"),
+            data.get("emoji"),
+            data.get("talimat"),
+            data.get("oneriler"),
+        )
+    except ValueError as e:
+        return jsonify({"hata": str(e)}), 400
+    if a is None:
+        return jsonify({"hata": "Asistan bulunamadı."}), 404
+    return jsonify(a)
+
+
 @app.route("/v1/projeler", methods=["GET", "POST"])
 @kapsam_gerekli(kapsam.SOHBET)
 def projeler_uc():
@@ -704,6 +763,10 @@ def sohbet(sohbet_id: int):
         return jsonify({"tamam": True})
     if request.method == "PATCH":
         data = _json()
+        if "asistan" in data:  # 🤖 sohbetin asistanı (yalnızca yeni sohbette istemci gönderir)
+            if not sd.sohbete_asistan(sohbet_id, kimlik().cihaz_id, data["asistan"]):
+                return jsonify({"hata": "Asistan bulunamadı."}), 404
+            return jsonify({"asistan": data["asistan"]})
         if "proje" in data:  # 📁 projeye taşı (null: projeden çıkar)
             p = data["proje"]
             if p is not None and (not isinstance(p, int) or isinstance(p, bool)):
@@ -727,6 +790,7 @@ def sohbet(sohbet_id: int):
             "mesajlar": sd.mesajlar(sohbet_id),
             "belgeler": sd.belge_listesi(sohbet_id),
             "proje": sd.sohbet_projesi(sohbet_id),
+            "asistan": asistan_mod.ozet(sd.sohbet_asistani(sohbet_id)),
         }
     )
 

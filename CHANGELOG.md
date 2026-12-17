@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Asistanlar (Android sürüm 28)
+- **🤖 Asistanlar:** yeni sohbette karşılamanın altındaki şeritten bir asistan seçilir; sohbet baştan sona onun talimatıyla sürer. Hazır asistanlar: 🧑‍🏫 İngilizce öğretmeni, 👨‍💻 Kod yardımcısı, 👨‍🍳 Şef, ✍️ Yazım düzeltici, 🎯 Sınav koçu, 🧳 Gezi planlayıcı; her birinin kendi başlangıç önerileri var. **＋ Asistan oluştur** ile ad, emoji, talimat ve en çok 4 öneriyle kendi asistanını yaparsın (en çok 20; düzenle/sil, sohbetler silinmez). Başlıkta ve sohbet listesinde asistanın emojisi görünür; projelerle birlikte kullanılabilir; yedekte taşınır. ⋮ → 🤖 Asistanlar. Yeni `core/asistan.py`, `GET/POST /v1/asistanlar`, `PATCH/DELETE /v1/asistanlar/<id>`, `/ask` gövdesinde `asistan`
+- 6 yeni test (781 → 787)
+
 ## Yayınlanmamış — Kod önizleme, Excel ve CSV tabloları (Android sürüm 27)
 - **▶️ Kod önizleme:** cevaplardaki HTML, SVG ve JavaScript kod bloklarında "▶ Önizle / ▶ Çalıştır"; kod telefonda yalıtılmış bir çerçevede çalışır (sandbox: yalnızca betik; CSP: internet, form ve BÖRÜ'nün verilerine erişim yok). console.log çıktısı ve hatalar altında görünür, çerçeve içeriğe göre boyunu ayarlar
 - **📊 Excel (.xlsx) ve CSV/TSV okuma:** 📎 → Belge ekle ve Paylaş → BÖRÜ ile; tüm çalışma sayfaları, tarih hücreleri (01.02.2024), Türkçe sayılar. Tablonun başına telefonda hesaplanan bir **özet** eklenir (satır sayısı, sayısal sütunların toplam/ortalama/en az/en çok, kategori sayımları) ve her soruda modele gider; böylece büyük tablolarda da "toplam ne?" doğru cevaplanır. Başlık satırı her 25 satırda tekrarlanır

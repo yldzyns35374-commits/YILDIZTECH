@@ -9,6 +9,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from server.ai.core import asistan as asistan_mod
 from server.ai.core import config
 
 BASLIK_UZUNLUGU = 48
@@ -66,10 +67,20 @@ class SohbetDeposu:
                 ("baslik_elle", "INTEGER NOT NULL DEFAULT 0"),
                 ("sabit", "INTEGER NOT NULL DEFAULT 0"),
                 ("proje_id", "INTEGER"),
+                ("asistan", "TEXT NOT NULL DEFAULT ''"),  # 🤖 "h:kod" ya da "o:<id>"
             ):
                 if ad not in sutunlar:
                     c.execute(f"ALTER TABLE sohbet ADD COLUMN {ad} {tanim}")
             c.executescript("""
+                CREATE TABLE IF NOT EXISTS asistan (
+                    id INTEGER PRIMARY KEY,
+                    cihaz_id INTEGER,
+                    ad TEXT NOT NULL,
+                    emoji TEXT NOT NULL DEFAULT '🤖',
+                    talimat TEXT NOT NULL DEFAULT '',
+                    oneriler TEXT NOT NULL DEFAULT '[]',
+                    olusturma TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
                 CREATE TABLE IF NOT EXISTS proje (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     cihaz_id INTEGER,
@@ -300,13 +311,123 @@ class SohbetDeposu:
         filtre, ek = ("AND s.proje_id = ? ", (proje_id,)) if proje_id is not None else ("", ())
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, s.proje_id, COUNT(m.id) AS adet "
+                "SELECT s.id, s.baslik, s.guncelleme, s.sabit, s.proje_id, s.asistan, "
+                "COUNT(m.id) AS adet "
                 "FROM sohbet s LEFT JOIN mesaj m ON m.sohbet_id = s.id WHERE s.cihaz_id IS ? "
                 + filtre
                 + "GROUP BY s.id ORDER BY s.sabit DESC, s.guncelleme DESC, s.id DESC LIMIT ?",
                 (cihaz_id, *ek, max(1, son)),
             ).fetchall()
         return [dict(r) for r in rows]
+
+    # --- 🤖 Asistanlar: kullanıcının oluşturduğu özel asistanlar (hazırlar core/asistan.py) ---
+    def _asistan_satiri(self, r) -> dict:
+        return {
+            "kimlik": f"o:{r['id']}",
+            "id": r["id"],
+            "ad": r["ad"],
+            "emoji": r["emoji"],
+            "talimat": r["talimat"],
+            "oneriler": _surumler(r["oneriler"]),
+        }
+
+    def asistanlar(self, cihaz_id: int | None) -> list[dict]:
+        with closing(self._baglan()) as c:
+            rows = c.execute(
+                "SELECT * FROM asistan WHERE cihaz_id IS ? ORDER BY id", (cihaz_id,)
+            ).fetchall()
+        return [self._asistan_satiri(r) for r in rows]
+
+    def asistan_bul(self, cihaz_id: int | None, kimlik: str) -> dict | None:
+        """ "h:…" hazır ya da "o:<id>" bu cihazın asistanı; yoksa None."""
+        if not isinstance(kimlik, str):
+            return None
+        if kimlik.startswith("h:"):
+            return asistan_mod.hazir(kimlik)
+        if kimlik.startswith("o:") and kimlik[2:].isdigit():
+            with closing(self._baglan()) as c:
+                r = c.execute(
+                    "SELECT * FROM asistan WHERE id = ? AND cihaz_id IS ?",
+                    (int(kimlik[2:]), cihaz_id),
+                ).fetchone()
+            return self._asistan_satiri(r) if r else None
+        return None
+
+    def asistan_olustur(self, cihaz_id: int | None, ad, emoji, talimat, oneriler) -> dict:
+        ad, emoji, talimat, oneriler = asistan_mod.alanlar(ad, emoji, talimat, oneriler)
+        with closing(self._baglan()) as c, c:
+            adet = c.execute(
+                "SELECT COUNT(*) FROM asistan WHERE cihaz_id IS ?", (cihaz_id,)
+            ).fetchone()[0]
+            if adet >= asistan_mod.AZAMI_OZEL:
+                raise ValueError(f"En çok {asistan_mod.AZAMI_OZEL} asistan oluşturabilirsin.")
+            if c.execute(
+                "SELECT 1 FROM asistan WHERE cihaz_id IS ? AND trkucuk(ad) = trkucuk(?)",
+                (cihaz_id, ad),
+            ).fetchone():
+                raise ValueError("Bu adla bir asistan zaten var.")
+            aid = c.execute(
+                "INSERT INTO asistan (cihaz_id, ad, emoji, talimat, oneriler) VALUES (?, ?, ?, ?, ?)",
+                (cihaz_id, ad, emoji, talimat, json.dumps(oneriler, ensure_ascii=False)),
+            ).lastrowid
+        return self.asistan_bul(cihaz_id, f"o:{aid}")
+
+    def asistan_guncelle(
+        self, cihaz_id: int | None, asistan_id: int, ad, emoji, talimat, oneriler
+    ) -> dict | None:
+        ad, emoji, talimat, oneriler = asistan_mod.alanlar(ad, emoji, talimat, oneriler)
+        with closing(self._baglan()) as c, c:
+            if c.execute(
+                "SELECT 1 FROM asistan WHERE cihaz_id IS ? AND trkucuk(ad) = trkucuk(?) AND id != ?",
+                (cihaz_id, ad, asistan_id),
+            ).fetchone():
+                raise ValueError("Bu adla bir asistan zaten var.")
+            cur = c.execute(
+                "UPDATE asistan SET ad = ?, emoji = ?, talimat = ?, oneriler = ? "
+                "WHERE id = ? AND cihaz_id IS ?",
+                (
+                    ad,
+                    emoji,
+                    talimat,
+                    json.dumps(oneriler, ensure_ascii=False),
+                    asistan_id,
+                    cihaz_id,
+                ),
+            )
+            if cur.rowcount != 1:
+                return None
+        return self.asistan_bul(cihaz_id, f"o:{asistan_id}")
+
+    def asistan_sil(self, cihaz_id: int | None, asistan_id: int) -> bool:
+        """Asistanı siler; sohbetleri silinmez, genel BÖRÜ ile devam eder."""
+        with closing(self._baglan()) as c, c:
+            cur = c.execute(
+                "DELETE FROM asistan WHERE id = ? AND cihaz_id IS ?", (asistan_id, cihaz_id)
+            )
+            if cur.rowcount != 1:
+                return False
+            c.execute(
+                "UPDATE sohbet SET asistan = '' WHERE asistan = ? AND cihaz_id IS ?",
+                (f"o:{asistan_id}", cihaz_id),
+            )
+        return True
+
+    def sohbete_asistan(self, sohbet_id: int, cihaz_id: int | None, kimlik: str) -> bool:
+        if self.asistan_bul(cihaz_id, kimlik) is None:
+            return False
+        with closing(self._baglan()) as c, c:
+            c.execute(
+                "UPDATE sohbet SET asistan = ? WHERE id = ? AND cihaz_id IS ?",
+                (kimlik, sohbet_id, cihaz_id),
+            )
+        return True
+
+    def sohbet_asistani(self, sohbet_id: int) -> dict | None:
+        with closing(self._baglan()) as c:
+            r = c.execute(
+                "SELECT cihaz_id, asistan FROM sohbet WHERE id = ?", (sohbet_id,)
+            ).fetchone()
+        return self.asistan_bul(r["cihaz_id"], r["asistan"]) if r and r["asistan"] else None
 
     # --- 📁 Projeler: sohbet grupları, her birinin kendi talimatıyla ---
     AZAMI_PROJE = 30
@@ -450,7 +571,8 @@ class SohbetDeposu:
     def disa_aktar(self, cihaz_id: int | None) -> list[dict]:
         with closing(self._baglan()) as c:
             sohbetler = c.execute(
-                "SELECT s.id, s.baslik, s.olusturma, s.guncelleme, s.sabit, p.ad AS proje "
+                "SELECT s.id, s.baslik, s.olusturma, s.guncelleme, s.sabit, s.asistan, "
+                "p.ad AS proje "
                 "FROM sohbet s LEFT JOIN proje p ON p.id = s.proje_id WHERE s.cihaz_id IS ? "
                 "ORDER BY s.id",
                 (cihaz_id,),
@@ -466,6 +588,10 @@ class SohbetDeposu:
                     "SELECT ad, metin, sayfa FROM belge WHERE sohbet_id = ? ORDER BY id", (s["id"],)
                 ).fetchall()
                 d = {k: s[k] for k in ("baslik", "olusturma", "guncelleme", "sabit", "proje")}
+                if s["asistan"].startswith("h:"):
+                    d["asistan"] = s["asistan"]
+                elif a := self.asistan_bul(cihaz_id, s["asistan"]):
+                    d["asistan"] = "ad:" + a["ad"]  # özel asistan yedekte adıyla eşlenir
                 d["mesajlar"] = []
                 for m in mesajlar:
                     md = dict(m)
@@ -496,9 +622,19 @@ class SohbetDeposu:
                     (cihaz_id, sohbet["proje"]),
                 ).fetchone()
                 proje = row["id"] if row else None
+            asistan = ""
+            istenen = sohbet.get("asistan") or ""
+            if istenen.startswith("h:") and asistan_mod.hazir(istenen):
+                asistan = istenen
+            elif istenen.startswith("ad:"):
+                row = c.execute(
+                    "SELECT id FROM asistan WHERE cihaz_id IS ? AND ad = ?",
+                    (cihaz_id, istenen[3:]),
+                ).fetchone()
+                asistan = f"o:{row['id']}" if row else ""
             sid = c.execute(
                 "INSERT INTO sohbet (cihaz_id, baslik, olusturma, guncelleme, sabit, baslik_elle, "
-                "proje_id) VALUES (?, ?, ?, ?, ?, 1, ?)",
+                "proje_id, asistan) VALUES (?, ?, ?, ?, ?, 1, ?, ?)",
                 (
                     cihaz_id,
                     sohbet["baslik"],
@@ -506,6 +642,7 @@ class SohbetDeposu:
                     sohbet["guncelleme"],
                     sabit,
                     proje,
+                    asistan,
                 ),
             ).lastrowid
             c.executemany(
