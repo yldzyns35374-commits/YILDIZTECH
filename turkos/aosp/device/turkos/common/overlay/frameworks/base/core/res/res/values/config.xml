@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TÜRKOS framework kaynak katmanı. Yalnızca güvenli, görsel/varsayılan değerler. -->
+<resources>
+    <!-- 24 saat biçimi Türkiye'de standarttır -->
+    <bool name="config_use24HourFormat" translatable="false">true</bool>
+</resources>

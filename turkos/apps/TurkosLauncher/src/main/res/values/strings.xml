@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TÜRKOS</string>
+    <string name="boru_ipucu">BÖRÜ\'ye yaz: "kamera aç", "wifi ayarları"…</string>
+    <string name="gonder">Gönder</string>
+    <string name="boru_merhaba">Merhaba, ben BÖRÜ. Ne yapmamı istersin?</string>
+    <string name="izin_baslik">İzin gerekli</string>
+    <string name="izin_ver">İzin ver</string>
+    <string name="izin_verme">Hayır</string>
+    <string name="izin_reddedildi">Tamam, izin vermedin. Hiçbir şey yapmadım.</string>
+    <string name="acilamadi">Açılamadı. Bu cihazda desteklenmiyor olabilir.</string>
+</resources>

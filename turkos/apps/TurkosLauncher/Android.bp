@@ -1,0 +1,22 @@
+// TÜRKOS Launcher — AOSP içinde derleme tanımı.
+// Bu dizin AOSP ağacında packages/apps/TurkosLauncher konumuna bağlanır
+// (bkz. turkos/aosp/scripts/link_turkos.sh). Gradle derlemesiyle aynı kaynakları kullanır.
+// DURUM: AOSP ağacında henüz DERLENMEDİ (doğrulanmadı).
+
+android_app {
+    name: "TurkosLauncher",
+    srcs: ["src/main/java/**/*.kt"],
+    resource_dirs: ["src/main/res"],
+    manifest: "src/main/AndroidManifest.xml",
+    sdk_version: "current",
+    min_sdk_version: "29",
+    certificate: "platform",
+    privileged: false,
+    product_specific: true,
+    // TÜRKOS imajında AOSP'nin varsayılan başlatıcılarının yerini alır.
+    overrides: [
+        "Launcher3",
+        "Launcher3QuickStep",
+    ],
+    kotlincflags: ["-Xjvm-default=all"],
+}

@@ -1,5 +1,8 @@
 # 🐺 YILDIZTECH AI — BÖRÜ
 
+> **TÜRKOS** (BÖRÜ merkezli, AOSP tabanlı işletim sistemi) bu depoda [`turkos/`](turkos/README.md)
+> altında geliştiriliyor. Bu belge Python BÖRÜ araştırma çekirdeğini anlatır.
+
 Türkçe konuşan, kullandıkça öğrenen, **yerel + bulut hibrit** yapay zeka asistanı.
 İnternet yokken kendi sinir ağı ve hafızasıyla çalışır; internet ve API anahtarı varsa Claude'la desteklenir.
 Termux (Android), Linux ve Docker üzerinde çalışır (Python 3.10+).

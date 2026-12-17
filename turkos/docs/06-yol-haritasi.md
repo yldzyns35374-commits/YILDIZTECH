@@ -1,0 +1,73 @@
+# 6. Sürüm Geliştirme Yol Haritası
+
+Her sürümün bir **çıkış ölçütü** vardır; ölçüt karşılanmadan sonraki sürüme geçilmez.
+Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçimine bağlıdır.
+
+## V0 — Temel (bu commit) ✅ büyük ölçüde tamam
+
+- [x] Mimari, klasör yapısı, geliştirme ortamı, BÖRÜ entegrasyonu, test/güvenlik planı belgeleri
+- [x] TÜRKOS Launcher prototipi (Kotlin): uygulama ızgarası, BÖRÜ komut çubuğu, izin kapısı
+- [x] Kotlin birim testleri; Python BÖRÜ testleri onarıldı (120/120)
+- [x] AOSP ürün tanımı (`turkos_cf_x86_64`) ve betikler — **AOSP'de derlenmedi**
+- [ ] Launcher'ın gerçek cihaz/emülatörde elle denenmesi
+
+## V1 — Temel sistem (tahmini 2–3 ay)
+
+- Bir AOSP etiketinde `turkos_cf_x86_64` imajının derlenmesi ve Cuttlefish'te açılması
+- TÜRKOS Launcher varsayılan ana ekran; Launcher3 kaldırılmış
+- Türkçe sistem dili ve saat dilimi varsayılan; Türkçe çeviri eksiklerinin listesi
+- Temel uygulamalar: AOSP'nin Telefon, Mesajlar, Kamera, Galeri, Ayarlar uygulamaları
+  (yeniden yazmak yerine Türkçe ve tema uyumu)
+- Launcher: arama, uygulama çekmecesi, uzun basma menüsü, simge paketleri
+- CI: Gradle + Python + betik kontrolleri; AOSP derlemesi için kendi sunucumuzda gece derlemesi
+- **Çıkış ölçütü:** 5.1'deki V1 kabul testleri Cuttlefish'te geçer.
+
+## V2 — BÖRÜ entegrasyonu (tahmini 3 ay)
+
+- BoruService: ayrı APK, AIDL, `signature` izni, kendi SELinux alanı
+- Asistan yüzeyi (ekran üstü panel; güç tuşuna uzun basma ile)
+- Türkçe konuşma tanıma (düğmeyle dinleme) ve Türkçe sesli yanıt
+- Komut kümesi genişletme: uygulama aç, ayar ekranları, alarm/zamanlayıcı kur, arama yap
+  (onaylı), medya kontrolü
+- Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
+- UI Automator testleri, komut çözümleyici bulanık testi
+- **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
+  penceresi olmadan hiçbir hassas işlem yapılamadığı testle gösterilir.
+
+## V3 — Yapay zekâ sistemi (tahmini 4–6 ay)
+
+- Yerel çıkarım (llama.cpp veya ONNX Runtime) — referans cihazda ölçüme dayalı seçim
+- Niyet modelinin ONNX'e aktarılması (Python BÖRÜ'den)
+- Araç çağırma sözleşmesi ve şema doğrulaması
+- Genel + şifreli özel hafıza (Keystore + biyometri)
+- Kullanıcı onaylı öğrenme; öğrenilenleri görüntüleme/silme ekranı
+- İsteğe bağlı bulut bağlantısı (varsayılan kapalı, gönderim önizlemeli)
+- Görüntü/ses algılama: yalnızca kullanıcı başlattığında, cihaz üstü
+- **Çıkış ölçütü:** internet kapalıyken BÖRÜ temel sorulara cevap verir; özel hafızanın
+  kimlik doğrulamasız okunamadığı testle gösterilir; model yanıt gecikmesi hedefi
+  referans cihazda ölçülüp belgelenir.
+
+## V4 — Sistem zekâsı (tahmini 4 ay)
+
+- BoruService'in ayrıcalıklı sürümü: Wi-Fi/Bluetooth/rahatsız etmeyin doğrudan kontrolü
+- Pil ve performans profilleri; uyarlanabilir öneriler (cihazda, varsayılan kapalı)
+- Kullanıcı tanımlı otomasyonlar ("eve gelince sessize al") — her biri açık onaylı
+- Proaktif bildirimler: günlük sınırlı, kapatılabilir, nedeni gösterilir
+- **Çıkış ölçütü:** pil optimizasyonunun etkisi ölçülür (öncesi/sonrası); hiçbir otomasyon
+  onaysız çalışmaz.
+
+## V5 — Tam sürüm (tahmini 6 ay)
+
+- Özel TÜRKOS SystemUI (durum çubuğu, hızlı ayarlar, bildirim paneli)
+- İmzalı A/B OTA altyapısı (güncelleme sunucusu + istemci), geri alma koruması
+- Kendi AVB anahtarlarımızla doğrulanmış önyükleme; kurtarma modu
+- Üretim imzalı imaj ve referans cihaz için kurulum paketi + kurulum belgesi
+- Aylık AOSP güvenlik yaması süreci
+- **Çıkış ölçütü:** referans cihazda temiz kurulum → OTA → bozuk güncellemede geri dönüş
+  uçtan uca test edilir; CTS alt kümesi geçer.
+
+## Sürekli işler
+
+- Türkçe çeviri kalitesi ve erişilebilirlik (TalkBack, büyük yazı)
+- Güvenlik bültenleri, bağımlılık güncellemeleri
+- `DURUM.md` her sürümde güncellenir: ne çalışıyor, ne doğrulanmadı, ne eksik

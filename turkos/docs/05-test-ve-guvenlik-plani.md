@@ -1,0 +1,64 @@
+# 5. Test ve Güvenlik Planı
+
+## 5.1 Test piramidi
+
+| Düzey | Araç | Kapsam | Ne zaman | Durum |
+|---|---|---|---|---|
+| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı | her commit (CI) | ✅ V1'de var |
+| Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 120 test |
+| Kabuk betikleri | `bash -n`, shellcheck | `turkos/aosp/scripts` | her commit (CI) | ✅ V1'de var |
+| Android lint | `lintDebug` | Manifest, kaynaklar, API düzeyleri | her commit (CI) | ✅ V1'de var |
+| Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi | V2 | ⏳ |
+| Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
+| Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |
+| Bulanık test | Kotlin için Jazzer / Python için Hypothesis | Komut çözümleyiciye rastgele/uzun/bozuk Unicode girdi | V2 | ⏳ |
+| Performans | Macrobenchmark, `dumpsys batterystats` | Açılış süresi, model gecikmesi, pil | V3–V4 | ⏳ |
+
+**Bitti tanımı (her modül):** birim testleri yazılmış ve geçiyor, CI yeşil, lint temiz,
+belge güncel, bilinen kısıtlar `DURUM.md`'de yazılı. Çalışmayan kod "tamamlandı" sayılmaz.
+
+### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
+
+1. İmaj açılır; ilk açılışta sistem dili Türkçe, saat dilimi Europe/Istanbul.
+2. HOME tuşu TÜRKOS Launcher'ı açar; Launcher3 imajda yoktur.
+3. "kamera aç", "wifi ayarları", "saat kaç" beklenen sonucu verir.
+4. "beni dinle", "rehberimi göster" izin penceresi açar; "Hayır" denince hiçbir şey olmaz.
+5. `adb shell dumpsys package tech.yildiz.turkos.launcher` hiçbir tehlikeli izin göstermez.
+
+## 5.2 Tehdit modeli (özet)
+
+| Varlık | Tehdit | Önlem | Sürüm |
+|---|---|---|---|
+| Kişisel veriler, mikrofon, kamera | BÖRÜ'nün izinsiz erişimi | İzin kapısı (varsayılan ret), Android izinleri, denetim kaydı | V1 ✅ / V2 |
+| Özel hafıza | BÖRÜ servisi veya kötü amaçlı uygulama tarafından okunması | Keystore anahtarı + kullanıcı kimlik doğrulaması zorunlu | V3 |
+| BÖRÜ eylemleri | İstem enjeksiyonu (ör. bir web sayfası/mesajın modele komut vermesi) | Model yalnızca izin listesinden eylem seçer; hassas eylemler her seferinde onay; dış içerik "veri" olarak etiketlenir | V3 |
+| BoruService | Başka uygulamaların servise bağlanıp eylem yaptırması | `signature` korumalı izin, SELinux alanı, çağıran UID denetimi | V2 |
+| Bulut | Verinin habersiz gönderilmesi, anahtar sızıntısı | Varsayılan kapalı; gönderim önizlemesi; anahtar Keystore'da; TLS | V3 |
+| Sistem imajı | Kurcalanmış imaj/önyükleme | Android Verified Boot (AVB) kendi anahtarlarımızla, kilitli önyükleyici | V5 |
+| Güncellemeler | Sahte veya eski (downgrade) güncelleme | İmzalı OTA, A/B bölümler, geri alma koruması (rollback index) | V5 |
+| İmza anahtarları | Sızıntı | Çevrimdışı üretim, depoya asla girmez, CI gizli tarama | V1'den itibaren kural |
+| Web arayüzü (`server/ai`) | Yetkisiz erişim, kaba kuvvet | HTTP Basic + gömülü şifre yok, hız sınırı, varsayılan 127.0.0.1 | ✅ (bu commit'te sertleştirildi) |
+
+## 5.3 Güvenlik kontrol listesi (her sürüm öncesi)
+
+- [ ] Yeni izin veya yetki eklendiyse `04-boru-entegrasyon-mimarisi.md` tablosu güncellendi
+- [ ] Manifestte yeni tehlikeli izin yok veya gerekçesi yazıldı
+- [ ] SELinux'ta `permissive` alan yok (V2+)
+- [ ] Depoda gizli bilgi yok (anahtar, şifre, token) — CI gizli tarama yeşil
+- [ ] Bağımlılık güvenlik taraması (pip-audit, Gradle bağımlılık denetimi) temiz
+- [ ] Test anahtarlı imaj dağıtılmıyor
+- [ ] Bulut varsayılanı hâlâ kapalı
+- [ ] Denetim kaydı yeni eylemleri kapsıyor
+
+## 5.4 Bu commit'te bulunan ve düzeltilen güvenlik sorunları
+
+1. **Gömülü varsayılan web şifresi** (`server/ai/interfaces/web.py`: kullanıcı/şifre koda
+   yazılıydı). Kaldırıldı; `BORU_PASS` yoksa her açılışta rastgele geçici şifre üretilir.
+   Bunu doğrulayan bir test eklendi.
+2. **API hata gövdesinin kullanıcıya sızması** (bulut hatasında sunucu yanıtının ilk 200
+   karakteri gösteriliyordu). Artık yalnızca durum kodu gösteriliyor.
+3. **Tarayıcı taklidi yapan User-Agent** (bulut isteği kendini Chrome olarak tanıtıyordu).
+   Dürüst bir istemci adıyla değiştirildi.
+
+> Not: Eski web şifresi Git geçmişinde durmaktadır. Bu şifre başka bir yerde de
+> kullanıldıysa değiştirilmelidir.
