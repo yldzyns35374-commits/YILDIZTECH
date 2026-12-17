@@ -7,6 +7,7 @@ import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
 
 class ProtokolTest {
@@ -19,6 +20,7 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.ZamanlayiciKur(300), "zamanlayıcı"),
         Yanit.Yurut(Eylem.NumaraCevir("112"), "arama"),
         Yanit.Yurut(Eylem.SesliDinlemeBaslat, "dinle"),
+        Yanit.Yurut(Eylem.MedyaKontrol(MedyaIslem.SES_AZALT), "medya"),
     )
 
     @Test
@@ -40,6 +42,7 @@ class ProtokolTest {
         assertNull(bozuk({ this["ayar"] = "GIZLI" }, ornekler[3]))
         assertNull(bozuk({ this["saat"] = "24" }, ornekler[4]))
         assertNull(bozuk({ this["saniye"] = "0" }, ornekler[5]))
+        assertNull(bozuk({ this["islem"] = "KAPAT" }, ornekler[8]))
         assertNull(Protokol.coz(emptyMap()))
     }
 

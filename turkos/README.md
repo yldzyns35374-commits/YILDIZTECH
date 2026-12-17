@@ -28,6 +28,7 @@ AOSP tabanlı, Türkçe öncelikli, BÖRÜ AI merkezli bir işletim sistemi. Pro
 | `akşam 8'e alarm kur`, `beni 6 buçukta uyandır` | Saat uygulamasında alarmı kurar |
 | `5 dakikalık zamanlayıcı`, `1 saat 30 dakika geri sayım` | Zamanlayıcı kurar |
 | `112'yi ara`, `0555 123 45 67'yi ara` | Çeviriciyi numarayla açar; aramayı **sen** başlatırsın |
+| `müziği durdur`, `sonraki şarkı`, `sesi kıs`, `sessize al` | Medya ve ses düzeyini kontrol eder |
 | `saat kaç`, `bugün ayın kaçı` | Söyler (sesli sorduysan sesli) |
 | 🎤 düğmesi | Bas-konuş. İlk seferde BÖRÜ ve Android izin ister |
 | `rehberimi göster` | **İzin ister**; özellik V3'te |

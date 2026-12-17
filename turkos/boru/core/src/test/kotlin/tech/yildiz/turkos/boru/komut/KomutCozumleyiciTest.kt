@@ -103,6 +103,29 @@ class KomutCozumleyiciTest {
     }
 
     @Test
+    fun medya() {
+        assertEquals(Komut.Medya(MedyaIslem.DURAKLAT), coz("müziği durdur"))
+        assertEquals(Komut.Medya(MedyaIslem.DURAKLAT), coz("şarkıyı duraklat"))
+        assertEquals(Komut.Medya(MedyaIslem.DURAKLAT), coz("duraklat"))
+        assertEquals(Komut.Medya(MedyaIslem.OYNAT), coz("müziği aç"))
+        assertEquals(Komut.Medya(MedyaIslem.OYNAT), coz("şarkıyı çal"))
+        assertEquals(Komut.Medya(MedyaIslem.OYNAT), coz("devam et"))
+        assertEquals(Komut.Medya(MedyaIslem.SONRAKI), coz("sonraki şarkı"))
+        assertEquals(Komut.Medya(MedyaIslem.SONRAKI), coz("bu parçayı geç"))
+        assertEquals(Komut.Medya(MedyaIslem.ONCEKI), coz("önceki şarkıya dön"))
+        assertEquals(Komut.Medya(MedyaIslem.SES_ARTIR), coz("sesi aç"))
+        assertEquals(Komut.Medya(MedyaIslem.SES_ARTIR), coz("sesi biraz artır"))
+        assertEquals(Komut.Medya(MedyaIslem.SES_AZALT), coz("sesi kıs"))
+        assertEquals(Komut.Medya(MedyaIslem.SESSIZ), coz("sessize al"))
+        assertEquals(Komut.Medya(MedyaIslem.SESSIZ), coz("sesi kapat"))
+        // Ses AYARLARI ekranı ve sesli komut ile karışmaz
+        assertEquals(Komut.AyarAc(Ayar.SES), coz("ses ayarlarını aç"))
+        assertEquals(Komut.SesliDinleme, coz("sesli komut"))
+        // Medya olmayan "durdur" hâlâ uygulama kapatma
+        assertTrue(coz("whatsapp'ı durdur") is Komut.Desteklenmiyor)
+    }
+
+    @Test
     fun kapatmaDurustceDesteklenmiyor() {
         assertTrue(coz("whatsapp'ı kapat") is Komut.Desteklenmiyor)
     }

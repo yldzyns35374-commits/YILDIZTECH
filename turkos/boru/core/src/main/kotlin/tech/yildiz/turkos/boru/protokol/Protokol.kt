@@ -4,6 +4,7 @@ import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
 
 /**
@@ -41,6 +42,7 @@ object Protokol {
                     }
                     is Eylem.ZamanlayiciKur -> { m["eylem"] = "zamanlayici"; m["saniye"] = e.saniye.toString() }
                     is Eylem.NumaraCevir -> { m["eylem"] = "arama"; m["numara"] = e.numara }
+                    is Eylem.MedyaKontrol -> { m["eylem"] = "medya"; m["islem"] = e.islem.name }
                     Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
                 }
             }
@@ -74,6 +76,8 @@ object Protokol {
         }
         "zamanlayici" -> m["saniye"]?.toIntOrNull()?.takeIf { it in 1..86_400 }?.let { Eylem.ZamanlayiciKur(it) }
         "arama" -> m["numara"]?.takeIf { NUMARA.matches(it) }?.let { Eylem.NumaraCevir(it) }
+        "medya" -> m["islem"]?.let { ad -> MedyaIslem.entries.firstOrNull { it.name == ad } }
+            ?.let { Eylem.MedyaKontrol(it) }
         "dinle" -> Eylem.SesliDinlemeBaslat
         else -> null
     }

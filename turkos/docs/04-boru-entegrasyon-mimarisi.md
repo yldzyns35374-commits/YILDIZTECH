@@ -107,6 +107,7 @@ Diğer savunmalar:
 | `UYGULAMA_ACMA` | hayır | açık | "kamerayı aç" |
 | `AYAR_ACMA` | hayır | açık | "wifi ayarları" |
 | `ALARM_KURMA` | hayır | açık | "7'de alarm kur", "5 dakikalık zamanlayıcı" (V2) |
+| `MEDYA_KONTROL` | hayır | açık | "müziği durdur", "sesi kıs" (V2) |
 | `ARAMA` | hayır | açık | "112'yi ara": yalnızca çevirici açılır, aramayı kullanıcı başlatır (V2) |
 | `MIKROFON` | **evet** | kapalı | sesli komut (V2) |
 | `KAMERA` | **evet** | kapalı | görüntü algılama (V3) |

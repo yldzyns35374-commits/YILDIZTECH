@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
@@ -25,6 +26,7 @@ import android.widget.TextView
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
 import tech.yildiz.turkos.launcher.R
 import tech.yildiz.turkos.launcher.boru.BoruAdresi
@@ -186,6 +188,10 @@ class AnaEkranActivity : Activity() {
             sesliKomutBaslat()
             return
         }
+        if (eylem is Eylem.MedyaKontrol) {
+            medya(eylem.islem)
+            return
+        }
         val niyet: Intent? = when (eylem) {
             is Eylem.UygulamaBaslat -> packageManager.getLaunchIntentForPackage(eylem.uygulama.paket)
             is Eylem.AyarEkraniAc -> Intent(ayarEylemi(eylem.ayar))
@@ -201,13 +207,37 @@ class AnaEkranActivity : Activity() {
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
             // ACTION_DIAL: yalnızca numara yazılır, aramayı kullanıcı başlatır. CALL_PHONE izni yok.
             is Eylem.NumaraCevir -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", eylem.numara, null))
-            Eylem.SesliDinlemeBaslat -> null
+            Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol -> null
         }
         try {
             if (niyet == null) throw ActivityNotFoundException()
             startActivity(niyet.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
             yanitAlani.setText(R.string.acilamadi)
+        }
+    }
+
+    /** Medya tuşu olayı ve ses düzeyi: izin gerektirmez, sistem ses arayüzünü gösterir. */
+    private fun medya(islem: MedyaIslem) {
+        val ses = getSystemService(AudioManager::class.java) ?: return
+        fun tus(kod: Int) {
+            ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, kod))
+            ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, kod))
+        }
+        fun duzey(yon: Int) = try {
+            ses.adjustStreamVolume(AudioManager.STREAM_MUSIC, yon, AudioManager.FLAG_SHOW_UI)
+        } catch (e: SecurityException) {
+            // Rahatsız Etmeyin açıkken bazı cihazlar sessize almayı reddeder
+            yanitAlani.setText(R.string.acilamadi)
+        }
+        when (islem) {
+            MedyaIslem.OYNAT -> tus(KeyEvent.KEYCODE_MEDIA_PLAY)
+            MedyaIslem.DURAKLAT -> tus(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            MedyaIslem.SONRAKI -> tus(KeyEvent.KEYCODE_MEDIA_NEXT)
+            MedyaIslem.ONCEKI -> tus(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            MedyaIslem.SES_ARTIR -> duzey(AudioManager.ADJUST_RAISE)
+            MedyaIslem.SES_AZALT -> duzey(AudioManager.ADJUST_LOWER)
+            MedyaIslem.SESSIZ -> duzey(AudioManager.ADJUST_MUTE)
         }
     }
 

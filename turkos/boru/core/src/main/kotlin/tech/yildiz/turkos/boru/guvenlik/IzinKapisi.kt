@@ -11,6 +11,7 @@ enum class Yetki(val aciklama: String, val hassas: Boolean) {
     UYGULAMA_ACMA("Uygulama başlatma", hassas = false),
     AYAR_ACMA("Ayar ekranlarını açma", hassas = false),
     ALARM_KURMA("Alarm ve zamanlayıcı kurma", hassas = false),
+    MEDYA_KONTROL("Müzik/video oynatma kontrolü ve ses düzeyi", hassas = false),
 
     /** Yalnızca çevirici açılır, numara yazılır; aramayı kullanıcı kendisi başlatır. */
     ARAMA("Çeviricide numara hazırlama", hassas = false),

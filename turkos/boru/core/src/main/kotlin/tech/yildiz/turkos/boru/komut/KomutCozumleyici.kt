@@ -16,6 +16,17 @@ enum class Ayar(val ad: String) {
     GENEL("Ayarlar"),
 }
 
+/** Medya ve ses düzeyi işlemleri. */
+enum class MedyaIslem(val ad: String) {
+    OYNAT("Oynatılıyor"),
+    DURAKLAT("Duraklatıldı"),
+    SONRAKI("Sonraki parça"),
+    ONCEKI("Önceki parça"),
+    SES_ARTIR("Ses açıldı"),
+    SES_AZALT("Ses kısıldı"),
+    SESSIZ("Ses kapatıldı"),
+}
+
 /** Bir Türkçe komutun çözümlenmiş hali. Henüz hiçbir şey ÇALIŞTIRILMAMIŞTIR. */
 sealed class Komut {
     data class UygulamaAc(val uygulama: Uygulama) : Komut()
@@ -30,6 +41,7 @@ sealed class Komut {
     data class ZamanlayiciKur(val saniye: Int) : Komut()
     data object ZamanlayiciSuresiEksik : Komut()
     data class NumaraCevir(val numara: String) : Komut()
+    data class Medya(val islem: MedyaIslem) : Komut()
     data class IsimleArama(val ad: String) : Komut()
     data class Desteklenmiyor(val neden: String) : Komut()
     data object Bos : Komut()
@@ -99,6 +111,7 @@ object KomutCozumleyici {
         if ("saat" in n && (" kac" in " $n" || "soyle" in n)) return Komut.SaatSoyle
         if ("tarih" in n || "ayin kaci" in n || "bugun gunlerden" in n) return Komut.TarihSoyle
         if ("dinle" in n || "sesli komut" in n) return Komut.SesliDinleme
+        medyaCoz(n, kelimeler)?.let { return Komut.Medya(it) }
 
         KISISEL.firstOrNull { (anahtar, _) -> kelimeIceriyor(n, anahtar) }?.let {
             return Komut.KisiselVeri(it.second)
@@ -176,6 +189,30 @@ object KomutCozumleyici {
             }
         }
         return toplam.takeIf { it in 1..86_400 }
+    }
+
+    // "muzi": ünsüz yumuşaması (müzik → müziği)
+    private val MEDYA_ISIMLERI = listOf("muzi", "sarki", "parca", "video", "medya", "calan", "radyo", "podcast")
+
+    /**
+     * "müziği durdur", "şarkıyı çal", "sonraki şarkı", "sesi kıs", "sessize al".
+     * "durdur/kapat" fiilleri uygulama kapatmadan ÖNCE burada yakalanır.
+     */
+    private fun medyaCoz(n: String, kelimeler: List<String>): MedyaIslem? {
+        fun var_(vararg k: String) = k.any { a -> kelimeler.any { it.startsWith(a) } }
+        // "ses ayarları" ses düzeyi değil, ayar ekranıdır
+        val sesKelimesi = kelimeler.any { it == "ses" || it == "sesi" || it == "sesini" } &&
+            kelimeler.none { it.startsWith("ayar") }
+        if (n == "sessize al" || (sesKelimesi && var_("kapat"))) return MedyaIslem.SESSIZ
+        if (sesKelimesi && var_("artir", "yukselt", "ac", "fazla", "yukari")) return MedyaIslem.SES_ARTIR
+        if (sesKelimesi && var_("kis", "azalt", "dusur", "asagi")) return MedyaIslem.SES_AZALT
+
+        val medya = kelimeler.any { k -> MEDYA_ISIMLERI.any { k.startsWith(it) } }
+        if (n == "duraklat" || (medya && var_("durdur", "duraklat", "kapat", "dur"))) return MedyaIslem.DURAKLAT
+        if (medya && var_("sonraki", "ileri", "gec", "atla")) return MedyaIslem.SONRAKI
+        if (medya && var_("onceki", "geri")) return MedyaIslem.ONCEKI
+        if (n == "devam et" || (medya && var_("cal", "oynat", "baslat", "devam", "ac"))) return MedyaIslem.OYNAT
+        return null
     }
 
     /** "112 yi ara", "0555 123 45 67 ara" → numara; "annemi ara" → isimle arama. */

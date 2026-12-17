@@ -5,6 +5,7 @@ import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.komut.Ayar
 import tech.yildiz.turkos.boru.komut.Komut
 import tech.yildiz.turkos.boru.komut.KomutCozumleyici
+import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -19,6 +20,8 @@ sealed class Eylem {
 
     /** Çeviriciyi numarayla açar (ACTION_DIAL). Aramayı kullanıcı başlatır. */
     data class NumaraCevir(val numara: String) : Eylem()
+
+    data class MedyaKontrol(val islem: MedyaIslem) : Eylem()
 
     /** Sesli komut ekranını açar. Mikrofon izni o ekranda ayrıca denetlenir. */
     data object SesliDinlemeBaslat : Eylem()
@@ -66,6 +69,9 @@ class BoruAsistan(
             }
             is Komut.NumaraCevir -> yetkiyle(Yetki.ARAMA, "$cagiran: çevirici") {
                 Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas.")
+            }
+            is Komut.Medya -> yetkiyle(Yetki.MEDYA_KONTROL, "$cagiran: medya ${k.islem.name}") {
+                Yanit.Yurut(Eylem.MedyaKontrol(k.islem), "${k.islem.ad}.")
             }
             is Komut.KisiselVeri -> yetkiyle(Yetki.KISISEL_VERI, "$cagiran: kişisel veri ${k.ne}") {
                 Yanit.Bilgi("İznin kayıtlı. ${k.ne.replaceFirstChar { it.titlecase(tr) }} okuma özelliği henüz geliştirilmedi (V3).")

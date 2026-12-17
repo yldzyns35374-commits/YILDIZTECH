@@ -31,9 +31,9 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] İzinleri görme/geri alma ekranı ve denetim kaydı
 - [ ] Cihazda/emülatörde elle kabul testleri (bkz. 05, "V2 elle kabul testleri")
 - [ ] Asistan yüzeyi (güç tuşuna uzun basma ile açılan panel — `VoiceInteractionService`)
-- [ ] Medya kontrolü (oynat/duraklat)
+- [x] Medya kontrolü (oynat/duraklat/sonraki/önceki, ses aç/kıs/sessiz)
 - [ ] BoruService SELinux alanının etkinleştirilmesi (AOSP derlemesi gerekli)
-- [ ] Denetim kaydının kalıcı saklanması (şu an süreç belleğinde, en fazla 200 satır)
+- [x] Denetim kaydının kalıcı saklanması (özel dizinde dosya, son 500 kayıt)
 - [ ] UI Automator testleri, komut çözümleyici bulanık testi
 - [ ] Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
