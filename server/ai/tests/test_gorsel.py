@@ -153,7 +153,7 @@ def beyin(tmp_path):
 def test_beyin_gorsel_analiz(sahte, beyin):
     sahte.cevaplar = {gorsel.VARSAYILAN_MODELLER[0]: ("Masada bir çay bardağı var.", "")}
     r = beyin.gorsel_analiz([JPEG], "ne görüyorsun", "foto")
-    assert r.text == "Masada bir çay bardağı var." and "kaydedilmedi" in r.hint
+    assert r.text == "Masada bir çay bardağı var." and "kaydedilmez" in r.hint
     assert beyin.history[-2] == ("Sen", "[📷 Fotoğraf] ne görüyorsun")
     assert beyin.history[-1][0] == "BÖRÜ" and beyin.memory.entries() == []
 

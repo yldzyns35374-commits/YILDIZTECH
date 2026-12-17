@@ -118,12 +118,17 @@ class GroqModeli:
     yerel = False  # mesajlar Groq sunucularına gider
 
     def __init__(
-        self, model: str | None = None, max_tokens: int | None = None, sicaklik: float = 0.7
+        self,
+        model: str | None = None,
+        max_tokens: int | None = None,
+        sicaklik: float = 0.7,
+        ekstra: dict | None = None,
     ):
         self._model = model
         # Uzun açıklama ve kod için yeterli; BORU_MAX_TOKENS ile değiştirilir
         self.max_tokens = max_tokens or _azami_token()
         self.sicaklik = sicaklik
+        self.ekstra = dict(ekstra or {})  # ör. {"reasoning_effort": "high"}
 
     @property
     def model(self) -> str:
@@ -137,10 +142,21 @@ class GroqModeli:
     def tamamla(self, mesajlar: list[dict], zaman_asimi: float = 30.0) -> ModelCevabi:
         model = self.model
         cevap = self._tamamla(mesajlar, zaman_asimi, model)
+        if self._ekstrasiz_dene(cevap):
+            cevap = self._tamamla(mesajlar, zaman_asimi, model)
         if not cevap.metin and model != DEFAULT_MODEL and _model_yok_mu(cevap.hata):
             # Seçilen model Groq'tan kalkmış olabilir: varsayılanla bir kez daha dene
             cevap = self._tamamla(mesajlar, zaman_asimi, DEFAULT_MODEL)
         return cevap
+
+    def _ekstrasiz_dene(self, cevap: ModelCevabi) -> bool:
+        """Model ek parametreyi (ör. reasoning_effort) kabul etmediyse onsuz bir kez daha."""
+        if cevap.metin or not self.ekstra or not cevap.hata.startswith("HTTP 400"):
+            return False
+        if not any(k in cevap.hata for k in self.ekstra):
+            return False
+        self.ekstra = {}
+        return True
 
     def _tamamla(self, mesajlar: list[dict], zaman_asimi: float, model: str) -> ModelCevabi:
         key = api_anahtari()
@@ -151,6 +167,7 @@ class GroqModeli:
             "messages": mesajlar,
             "max_tokens": self.max_tokens,
             "temperature": self.sicaklik,
+            **self.ekstra,
         }
         req = _istek(API_URL, key, govde)
         try:
@@ -176,6 +193,8 @@ class GroqModeli:
         """
         model = self.model
         cevap = self._akis(mesajlar, parca, iptal, zaman_asimi, model)
+        if self._ekstrasiz_dene(cevap):
+            cevap = self._akis(mesajlar, parca, iptal, zaman_asimi, model)
         if not cevap.metin and model != DEFAULT_MODEL and _model_yok_mu(cevap.hata):
             cevap = self._akis(mesajlar, parca, iptal, zaman_asimi, DEFAULT_MODEL)
         return cevap
@@ -190,6 +209,7 @@ class GroqModeli:
             "max_tokens": self.max_tokens,
             "temperature": self.sicaklik,
             "stream": True,
+            **self.ekstra,
         }
         req = _istek(API_URL, key, govde, akis=True)
         parcalar: list[str] = []

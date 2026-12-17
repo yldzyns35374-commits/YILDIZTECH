@@ -261,7 +261,9 @@ def test_gorsel_sohbete_kaydedilir(ortam, monkeypatch):
     c, _, _ = ortam
     from server.ai.vision import gorsel
 
-    monkeypatch.setattr(gorsel, "analiz", lambda r, s, t: gorsel.GorselSonucu("Bir kedi.", "", "m"))
+    monkeypatch.setattr(
+        gorsel, "analiz", lambda r, s, t, **k: gorsel.GorselSonucu("Bir kedi.", "", "m")
+    )
     jpeg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8x").decode()
     h = {"Authorization": BASIC}
     r = c.post("/v1/gorsel", json={"tur": "foto", "resimler": [jpeg], "sohbet": None}, headers=h)

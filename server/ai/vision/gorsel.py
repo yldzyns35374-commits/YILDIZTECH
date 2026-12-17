@@ -88,10 +88,15 @@ def dogrula(resimler, tur: str) -> list[str]:
     return temiz
 
 
-def mesajlar(resimler: list[str], soru: str, tur: str) -> list[dict]:
+def mesajlar(
+    resimler: list[str], soru: str, tur: str, gecmis: list[tuple[str, str]] | None = None
+) -> list[dict]:
     metin = (soru or "").strip() or VARSAYILAN_SORU[tur]
     if tur == "video":
         metin = f"{VIDEO_EKI.format(n=len(resimler))}\n\nSoru: {metin}"
+    if gecmis:  # aynı görsel hakkında takip sorusu
+        onceki = "\n".join(f"{rol}: {m[:600]}" for rol, m in gecmis[-6:])
+        metin = f"Bu görsel hakkında önceki konuşma:\n{onceki}\n\nYeni soru: {metin}"
     icerik: list[dict] = [{"type": "text", "text": metin}]
     icerik += [{"type": "image_url", "image_url": {"url": r}} for r in resimler]
     return [{"role": "system", "content": SISTEM}, {"role": "user", "content": icerik}]
@@ -104,11 +109,17 @@ def _model_yok(hata: str) -> bool:
     )
 
 
-def analiz(resimler: list[str], soru: str, tur: str, zaman_asimi: float = 60.0) -> GorselSonucu:
+def analiz(
+    resimler: list[str],
+    soru: str,
+    tur: str,
+    zaman_asimi: float = 60.0,
+    gecmis: list[tuple[str, str]] | None = None,
+) -> GorselSonucu:
     """Görselleri modele gönderir. Model artık yoksa sıradaki aday denenir."""
     if not api_anahtari():
         return GorselSonucu(None, "GROQ_API_KEY yok")
-    msj = mesajlar(resimler, soru, tur)
+    msj = mesajlar(resimler, soru, tur, gecmis)
     son_hata = ""
     for ad in model_adaylari():
         cevap = GroqModeli(model=ad, max_tokens=700, sicaklik=0.4).tamamla(msj, zaman_asimi)

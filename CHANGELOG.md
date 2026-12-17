@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Derin düşün, fotoğrafa takip soruları, cevap paylaşma (Android sürüm 19)
+- **🧠 Derin düşün** (📎 menüsü): zor sorular (matematik, kod, plan, karşılaştırma) akıl yürüten modelle, uzun düşünme süresiyle cevaplanır. Açıkken yazma kutusunun üstünde mor şerit; ✕ ile kapanır. Komutlar etkilenmez, yerel modda buluta çıkmaz. Model `reasoning_effort` parametresini kabul etmezse onsuz bir kez daha denenir (`GroqModeli(ekstra=...)`). `/ask` gövdesinde `derin: true`
+- **📷 Fotoğrafa takip soruları:** fotoğraf/video cevabından sonra yeşil şerit çıkar ("Fotoğrafa soru sor..."); sonraki sorular aynı görsele ve önceki konuşmaya bakılarak cevaplanır. Görsel diske yazılmaz, en fazla 30 dakika yalnızca bellekte tutulur. `/ask` gövdesinde `gorsel: true`; süre dolarsa `gorsel_yok`
+- **📤 Cevabı paylaş:** her cevabın altında paylaş düğmesi (soru + cevap; Android paylaş menüsü, tarayıcıda Web Share ya da kopyalama)
+- Düzenleme ve mod şeritleri artık arka plan katmanının altında kalmıyor
+- 15 yeni test (687 → 702)
+
 ## Yayınlanmamış — Hatırlatıcılar, cevap tarzı, otomatik başlık, uzun sohbet özeti (Android sürüm 18)
 - **⏰ Hatırlatıcılar:** "10 dakika sonra çayı hatırlat", "yarın 9'da toplantıyı hatırlat", "akşam 8'de annemi aramayı hatırlat", "pazartesi 14:30'da …", "alarm: 07:00 kalk". Zaman Türkçe ifadeden kurallarla çözülür (internet gerekmez). Telefonda bildirim olarak gelir (AlarmManager; telefon yeniden açılınca alarmlar geri kurulur, ilk hatırlatıcıda bildirim izni istenir); tarayıcıda sayfa açıkken bildirim. `hatırlatıcılarım`, `hatırlatıcıyı sil: 3`; ⚙️ ayarlarında liste ve silme. Yeni `core/hatirlatici.py`, `Hatirlatici.java`, `GET /v1/hatirlaticilar`, `DELETE /v1/hatirlaticilar/<id>`
 - **✍️ Cevap tarzı (özel talimat):** ⚙️ ayarlarına "Kısa ve maddeler halinde yaz" gibi bir istek yazılır, tüm cevaplara uygulanır (güvenlik kurallarını değiştirmez). Cihaz başına; `GET/PUT /v1/talimat`

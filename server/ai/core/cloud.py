@@ -30,6 +30,8 @@ def is_online(timeout: float = 1.5) -> bool:
         return False
 
 
+DERIN_MODEL = "openai/gpt-oss-120b"  # akıl yürüten model; düşünme süresi ayarlanabiliyor
+DERIN_TOKEN = 8192  # düşünme tokenları da bu sınıra dahil
 GECMIS_LIMITI = 24  # modele gönderilen son mesaj sayısı (sohbet bağlamı)
 
 
@@ -53,8 +55,12 @@ def ask_cloud(
     timeout: float = 30.0,
     parca=None,
     iptal=None,
+    derin: bool = False,
 ) -> tuple[str | None, str]:
-    """Bulut cevabı. parca verilirse ve model destekliyorsa cevap akarak gelir."""
+    """Bulut cevabı. parca verilirse ve model destekliyorsa cevap akarak gelir.
+
+    derin: zor sorular için akıl yürüten model uzun düşünür (daha yavaş, daha dikkatli).
+    """
     key = get_api_key()
     if not key:
         return None, "GROQ_API_KEY yok"
@@ -67,6 +73,11 @@ def ask_cloud(
     messages.extend(build_messages(history))
 
     model = dil.sec()
+    if derin and isinstance(model, groq.GroqModeli):
+        model = groq.GroqModeli(
+            model=DERIN_MODEL, max_tokens=DERIN_TOKEN, ekstra={"reasoning_effort": "high"}
+        )
+        timeout = max(timeout, 180)
     if parca is not None and hasattr(model, "akis"):
         cevap = model.akis(messages, parca, iptal or (lambda: False), zaman_asimi=max(timeout, 60))
     else:

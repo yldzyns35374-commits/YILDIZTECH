@@ -18,7 +18,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from server.ai.core import arka_plan, ayarlar, belge, config, kisisel_hafiza
 from server.ai.core import icerik_bildirimi as ib
-from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
+from server.ai.core.boru_brain import BoruBrain, Reply, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.core.sohbet_deposu import SohbetDeposu
 from server.ai.dil import groq
@@ -240,6 +240,8 @@ class _Soru:
     kimlik: Kimlik
     sohbet_id: int | None  # None: sohbet kaydı tutulmuyor (eski istemci)
     yeni: bool = False  # sohbet bu istekle açıldı (otomatik başlık için)
+    derin: bool = False  # 🧠 Derin düşün
+    gorsel: bool = False  # son gönderilen fotoğrafa takip sorusu
 
 
 def _soru_al() -> _Soru:
@@ -262,7 +264,14 @@ def _soru_al() -> _Soru:
             _answer(f"Bu cihazın hafızayı değiştirme yetkisi ({kapsam.HAFIZA_YAZ}) yok.", 403)
         )
     yeni = "sohbet" in data and data.get("sohbet") is None
-    return _Soru(text, k, _sohbet_coz(data, k, text), yeni)
+    return _Soru(
+        text,
+        k,
+        _sohbet_coz(data, k, text),
+        yeni,
+        derin=data.get("derin") is True,
+        gorsel=data.get("gorsel") is True,
+    )
 
 
 def _sohbet_coz(data: dict, k: Kimlik, ilk_metin: str) -> int | None:
@@ -305,7 +314,9 @@ def _sor(s: _Soru, **akis):
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
         _gecmisi_yukle(sd, s.sohbet_id)
-        if belgeler and not _komut_mu(s.metin):
+        if s.gorsel and sd is not None and not _komut_mu(s.metin):
+            reply = _gorsel_takip(s)
+        elif belgeler and not _komut_mu(s.metin):
             reply = brain.belge_sor(
                 s.metin,
                 belge.baglam_kur(belgeler, s.metin),
@@ -313,6 +324,8 @@ def _sor(s: _Soru, **akis):
                 **akis,
             )
         else:
+            if s.derin:
+                akis["derin"] = True
             reply = brain.handle(
                 s.metin, kapsamlar=s.kimlik.kapsamlar, cihaz_id=s.kimlik.cihaz_id, **akis
             )
@@ -324,6 +337,33 @@ def _sor(s: _Soru, **akis):
     if sd is not None:
         _arka_plan_isleri(sd, s.sohbet_id, s.metin if s.yeni else None, reply.text)
     return reply
+
+
+# Son gönderilen görsel, takip soruları için kısa süre yalnızca bellekte tutulur (diske yazılmaz)
+GORSEL_SURESI = 30 * 60  # sn
+_gorsel_bellek: dict[tuple, tuple[float, list[str], str]] = {}
+
+
+def _gorseli_hatirla(cihaz_id, sohbet_id: int, resimler: list[str], tur: str) -> None:
+    simdi = time.monotonic()
+    for k in [k for k, v in _gorsel_bellek.items() if simdi - v[0] > GORSEL_SURESI]:
+        del _gorsel_bellek[k]
+    while len(_gorsel_bellek) >= 20:
+        del _gorsel_bellek[min(_gorsel_bellek, key=lambda k: _gorsel_bellek[k][0])]
+    _gorsel_bellek[(cihaz_id, sohbet_id)] = (simdi, resimler, tur)
+
+
+def _gorsel_takip(s: _Soru) -> Reply:
+    kayit = _gorsel_bellek.get((s.kimlik.cihaz_id, s.sohbet_id))
+    if kayit is None or time.monotonic() - kayit[0] > GORSEL_SURESI:
+        _gorsel_bellek.pop((s.kimlik.cihaz_id, s.sohbet_id), None)
+        return Reply(
+            "Fotoğrafı artık göremiyorum (gizlilik için kısa süre tutuyorum). "
+            "Sormak için yeniden gönderebilirsin.",
+            ek={"gorsel_yok": True},
+        )
+    _gorsel_bellek[(s.kimlik.cihaz_id, s.sohbet_id)] = (time.monotonic(), kayit[1], kayit[2])
+    return brain.gorsel_analiz(kayit[1], s.metin, kayit[2], takip=True)
 
 
 def _gecmisi_yukle(sd: SohbetDeposu | None, sohbet_id: int | None) -> None:
@@ -732,11 +772,13 @@ def gorsel_analizi():
         _gecmisi_yukle(sd, sohbet_id)
         reply = brain.gorsel_analiz(resimler, soru, tur)
         if sd is not None:
+            _gorseli_hatirla(k.cihaz_id, sohbet_id, resimler, tur)
             sd.ekle(sohbet_id, "Sen", f"[{etiket}]")
             sd.ekle(sohbet_id, "BÖRÜ", reply.full)
     govde = {"reply": reply.full, "answer": reply.full}
     if sohbet_id is not None:
         govde["sohbet"] = sohbet_id
+        govde["takip"] = brain.mode != "yerel"  # aynı görsele sonraki sorular sorulabilir
     return jsonify(govde)
 
 

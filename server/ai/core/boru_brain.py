@@ -274,6 +274,7 @@ class BoruBrain:
         self.son_onarim = None
         self._kisisel: kisisel_hafiza.KisiselHafiza | None = None
         self._hatirlaticilar: hatirlatici.HatirlaticiDeposu | None = None
+        self._derin = False
         self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
 
     # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
@@ -610,8 +611,11 @@ class BoruBrain:
         cihaz_id: int | None = None,
         on_parca: Callable[[str], None] | None = None,
         iptal: Callable[[], bool] | None = None,
+        derin: bool = False,
     ) -> Reply:
         """kapsamlar: isteği yapan cihazın yetkileri (None = sahip, ör. terminal).
+
+        derin: "🧠 Derin düşün" açık; komut değilse soru doğrudan akıl yürüten modele gider.
 
         on_parca: bulut cevabı akarken her parça için çağrılır (arayüzde kelime kelime
         yazmak için); iptal() True olursa akış durur.
@@ -621,6 +625,7 @@ class BoruBrain:
         """
         try:
             self._akis_istegi = (on_parca, iptal)
+            self._derin = derin
             return self._handle(text, on_status, kapsamlar, cihaz_id)
         except Exception as e:
             logging.getLogger(__name__).exception("Mesaj işlenirken hata")
@@ -628,6 +633,7 @@ class BoruBrain:
             return Reply(HATA_CEVABI)
         finally:
             self._akis_istegi = (None, None)
+            self._derin = False
 
     def _handle(
         self,
@@ -653,6 +659,11 @@ class BoruBrain:
         if reply is not None:
             if not self._feedback_turn:
                 self.son_karar, self._son_secim = None, None
+        elif self._derin and self.mode != "yerel" and get_api_key() is not None:
+            self.son_karar, self._son_secim = None, None
+            reply = self._bulut_cevabi()
+            if reply is None:
+                reply = Reply(f"Buluta ulaşamadım ({self._bulut_hatasi or 'bağlantı yok'}).")
         elif config.karar_modu() == "eski":
             reply = self._eski_sira(text, low)
         else:
@@ -786,17 +797,23 @@ class BoruBrain:
     def _bulut_cevabi_uret(self, soru: str) -> Reply | None:
         # Güncel bilgi: önce internette ara; olmazsa normal bulut cevabına düş
         guncel = ayarlar.web_arama() == "otomatik" and web_arama.gerekli_mi(soru)
-        if guncel and (web := self._web_ile(self.history)) is not None:
+        if guncel and not self._derin and (web := self._web_ile(self.history)) is not None:
             return web
-        self._status("Buluttan düşünüyorum... ☁️")
         reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
         akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
+        if self._derin:
+            self._status("Derin düşünüyorum... 🧠 (biraz sürebilir)")
+            akis["derin"] = True
+        else:
+            self._status("Buluttan düşünüyorum... ☁️")
         cevap, err = ask_cloud(self.history, reliable, system=self._sistem(), **akis)
         if not cevap:
             self._bulut_hatasi = err or ""
             return None
         self.last_cloud = (self.history[-1][1], cevap)
         self._turn_source = "bulut"
+        if self._derin:
+            return Reply(cevap, hint="(🧠 Derin düşünülerek cevaplandı)")
         return Reply(cevap, hint="(Hafızama almamı istersen: kaydet)")
 
     def _m_bilinmeyen(self, algi: Algi) -> Aday:
@@ -895,11 +912,15 @@ class BoruBrain:
         return cevap
 
     # --- Fotoğraf ve video analizi ---
-    def gorsel_analiz(self, resimler: list[str], soru: str, tur: str) -> Reply:
-        """Doğrulanmış görselleri (foto ya da video kareleri) görsel modele sorar."""
+    def gorsel_analiz(self, resimler: list[str], soru: str, tur: str, takip: bool = False) -> Reply:
+        """Doğrulanmış görselleri (foto ya da video kareleri) görsel modele sorar.
+
+        takip: aynı görsele sonraki soru; sohbetin son mesajları da modele verilir.
+        """
         self.son_karar, self._son_secim = None, None
         etiket = "📷 Fotoğraf" if tur == "foto" else "🎬 Video"
-        self.history.append(("Sen", f"[{etiket}] {soru}".strip()))
+        gecmis = list(self.history) if takip else None
+        self.history.append(("Sen", soru if takip else f"[{etiket}] {soru}".strip()))
         if self.mode == "yerel":
             cevap = Reply(
                 "Yerel moddayım: görsel analizi için buluta çıkmam gerekiyor.",
@@ -912,10 +933,11 @@ class BoruBrain:
             )
         else:
             self._status("Görsele bakıyorum... 👀")
-            sonuc = gorsel.analiz(resimler, soru, tur)
+            sonuc = gorsel.analiz(resimler, soru, tur, gecmis=gecmis)
             if sonuc.metin:
                 cevap = Reply(
-                    sonuc.metin, hint="(Görsel kaydedilmedi; yalnızca bu cevap için kullanıldı)"
+                    sonuc.metin,
+                    hint="(Görsel kaydedilmez; takip soruları için kısa süre yalnızca bellekte tutulur)",
                 )
             else:
                 cevap = Reply(f"Görseli analiz edemedim: {sonuc.hata[:160]}")

@@ -55,7 +55,7 @@ SOHBET_HTML = """
         background-position: 0 0, 0 0, 60% 0;
       }
     }
-    header, #log, .alt { position: relative; z-index: 1; }
+    header, #log, .alt, #mod-seritleri, #duzenleme { position: relative; z-index: 1; }
 
     header {
       display: flex; align-items: center; gap: 0.75rem;
@@ -275,6 +275,10 @@ SOHBET_HTML = """
     .hafiza-notu button { background: none; border: 1px solid rgba(185,240,207,.4); color: #b9f0cf; border-radius: 8px; padding: .05rem .45rem; font-size: .75rem; cursor: pointer; }
     #duzenleme { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 .7rem .35rem; padding: .35rem .7rem; border-radius: 10px; background: rgba(73,150,255,.16); color: #cfe0ff; font-size: .85rem; }
     #duzenleme.acik { display: flex; }
+    .mod-serit { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 .7rem .35rem; padding: .35rem .7rem; border-radius: 10px; background: rgba(140,110,255,.18); color: #ddd3ff; font-size: .82rem; }
+    .mod-serit.acik { display: flex; }
+    #gorsel-serit { background: rgba(60,200,150,.16); color: #c4f5df; }
+    .mod-serit button { background: none; border: none; color: var(--soluk); font-size: 1rem; cursor: pointer; }
     #duzenleme button { background: none; border: none; color: var(--soluk); font-size: 1rem; cursor: pointer; }
     #sohbet-ara { background: #050b1c; color: var(--yazi); border: 1px solid rgba(73,150,255,.4); border-radius: 10px; padding: .55rem .7rem; font-size: .95rem; }
     .sohbet-eslesme { font-size: .75rem; color: #b9cdf2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -386,6 +390,10 @@ SOHBET_HTML = """
 
     <div id="log" aria-live="polite"></div>
 
+    <div id="mod-seritleri">
+      <div id="derin-serit" class="mod-serit"><span>🧠 Derin düşünme açık: zor sorularda daha uzun ve dikkatli düşünür</span><button type="button" id="derin-kapat" title="Kapat" aria-label="Derin düşünmeyi kapat">✕</button></div>
+      <div id="gorsel-serit" class="mod-serit"><span>📷 Fotoğraf hakkında soruyorsun</span><button type="button" id="gorsel-kapat" title="Kapat" aria-label="Fotoğraf sorularını bitir">✕</button></div>
+    </div>
     <div id="duzenleme"><span>✏️ Mesajı düzenliyorsun</span><button id="duzenleme-iptal" type="button" title="Düzenlemeyi bırak" aria-label="Düzenlemeyi bırak">✕</button></div>
     <div class="alt">
       <div id="emojiler"></div>
@@ -395,6 +403,7 @@ SOHBET_HTML = """
         <button id="belge-ekle">📄 Belge ekle (PDF, Word)</button>
         <button id="resim-ciz">🎨 Resim çiz</button>
         <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
+        <button id="derin-dugme">🧠 Derin düşün</button>
       </div>
       <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain" hidden>
       <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
@@ -682,6 +691,11 @@ SOHBET_HTML = """
         kb.setAttribute('aria-label', 'Cevabı kopyala');
         kb.addEventListener('click', () => kopyalaMetin(m.textContent, null));
         bilgi.insertBefore(kb, bilgi.querySelector('.bildir').nextSibling);
+        const pb = document.createElement('button');
+        pb.className = 'bildir paylas'; pb.type = 'button'; pb.textContent = '📤';
+        pb.title = 'Cevabı paylaş'; pb.setAttribute('aria-label', 'Cevabı paylaş');
+        pb.addEventListener('click', () => metniPaylas('BÖRÜ’nün cevabı', (soru ? 'Soru: ' + soru + '\\n\\n' : '') + (ayir > 0 ? tam.slice(0, ayir) : tam)));
+        bilgi.insertBefore(pb, kb.nextSibling);
         sesDugmesi(balon, ayir > 0 ? tam.slice(0, ayir) : tam);
       }
       scrollBottom();
@@ -771,6 +785,7 @@ SOHBET_HTML = """
     // Sohbet: geçerli sohbet numarası (yenilenince kaldığı yerden devam eder)
     const SOHBET_KEY = TOKEN_MODU ? 'boru_sohbet_c' : 'boru_sohbet';
     let sohbetId = parseInt(localStorage.getItem(SOHBET_KEY) || '', 10) || null;
+    let gorselTakip = false;  // son fotoğrafa takip soruları (sunucu görseli kısa süre tutar)
     function sohbetiAyarla(id) {
       sohbetId = id || null;
       if (sohbetId) localStorage.setItem(SOHBET_KEY, String(sohbetId)); else localStorage.removeItem(SOHBET_KEY);
@@ -786,6 +801,7 @@ SOHBET_HTML = """
       sohbetiAyarla(null);
       sesDurdur();
       duzenlemeyiBirak();
+      gorselTakip = false; $('gorsel-serit').classList.remove('acik');
       belgeModu(false);
       log.textContent = '';
       karsilama();
@@ -799,6 +815,7 @@ SOHBET_HTML = """
         log.textContent = '';
         sohbetiAyarla(id);
         duzenlemeyiBirak();
+        gorselTakip = false; $('gorsel-serit').classList.remove('acik');
         let sonSoru = '', sonBenim = null, sonId = null;
         for (const m of data.mesajlar) {
           if (m.rol === 'Sen') {
@@ -874,7 +891,7 @@ SOHBET_HTML = """
       try {
         const res = await fetch('/ask/akis', {
           method: 'POST', headers: basliklar(), signal: aktifAkis.signal,
-          body: JSON.stringify({ text, sohbet: sohbetId })
+          body: JSON.stringify({ text, sohbet: sohbetId, derin: derinAcik, gorsel: gorselTakip && !!sohbetId })
         });
         if (TOKEN_MODU && res.status === 401) {
           localStorage.removeItem(TOKEN_KEY);
@@ -913,6 +930,7 @@ SOHBET_HTML = """
         if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
         if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
         hatirlaticiOlaylari(son);
+        if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
       } catch (e) {
@@ -1118,6 +1136,7 @@ SOHBET_HTML = """
         if (data.sohbet) sohbetiAyarla(data.sohbet);
         balonuDoldur(balon, data.reply || data.hata, etiket);
         benim.querySelector('.tik').classList.add('okundu');
+        if (res.ok && data.takip) gorselModu(true);
         durumYaz('Çevrimiçi');
       } catch (err) {
         balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
@@ -1451,7 +1470,10 @@ SOHBET_HTML = """
     // Belge (PDF, Word, metin): sohbete eklenir, sonraki sorular da belgeye göre cevaplanır
     const BELGE_AZAMI = 10 * 1024 * 1024;
     let belgeVar = false;
-    function belgeModu(var_) { belgeVar = var_; input.placeholder = var_ ? 'Belgeye soru sor...' : 'Mesaj yaz...'; }
+    function belgeModu(var_) { belgeVar = var_; yerTutucu(); }
+    function yerTutucu() {
+      input.placeholder = gorselTakip ? 'Fotoğrafa soru sor...' : (belgeVar ? 'Belgeye soru sor...' : 'Mesaj yaz...');
+    }
     function dosyaOku(dosya) {
       return new Promise((tamam, hata) => {
         const r = new FileReader();
@@ -1497,6 +1519,7 @@ SOHBET_HTML = """
       const soru = input.value.trim();
       input.value = '';
       dugmeyiGuncelle();
+      gorselModu(false);
       const etiket = dosyalar.map((d) => '📄 ' + d.name).join('\\n') + (soru ? '\\n' + soru : '');
       const benim = addBubble(etiket, 'user');
       const balon = yaziyorBalonu();
@@ -1792,6 +1815,22 @@ SOHBET_HTML = """
         }
       } catch (e) { kutu.textContent = 'Yüklenemedi: ' + e.message; }
     }
+
+    // 🧠 Derin düşün ve 📷 fotoğrafa takip soruları
+    let derinAcik = false;
+    function derinModu(acik) {
+      derinAcik = acik;
+      $('derin-serit').classList.toggle('acik', acik);
+      $('derin-dugme').textContent = acik ? '🧠 Derin düşün ✓' : '🧠 Derin düşün';
+    }
+    $('derin-dugme').addEventListener('click', () => { ekleMenu.classList.remove('acik'); derinModu(!derinAcik); input.focus(); });
+    $('derin-kapat').addEventListener('click', () => derinModu(false));
+    function gorselModu(acik) {
+      gorselTakip = acik;
+      $('gorsel-serit').classList.toggle('acik', acik);
+      yerTutucu();
+    }
+    $('gorsel-kapat').addEventListener('click', () => gorselModu(false));
 
     $('duzenleme-iptal').addEventListener('click', () => { duzenlemeyiBirak(); input.value = ''; dugmeyiGuncelle(); });
 
