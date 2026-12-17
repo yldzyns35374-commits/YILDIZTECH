@@ -27,6 +27,19 @@ class BelgeHatasi(ValueError):
     """Kullanıcıya gösterilebilir okuma hatası."""
 
 
+class YazisizBelge(BelgeHatasi):
+    """PDF'te yazı katmanı yok (taranmış ya da resim olarak üretilmiş).
+
+    resimler: PDF içinden doğrudan alınabilen sayfa resimleri (JPEG data URL), varsa.
+    Bunlar ya da telefonun çizdiği sayfa resimleri görsel modelle okunabilir (OCR).
+    """
+
+    def __init__(self, mesaj: str, sayfa: int = 0, resimler: list[str] | None = None):
+        super().__init__(mesaj)
+        self.sayfa = sayfa
+        self.resimler = resimler or []
+
+
 @dataclass(frozen=True)
 class Belge:
     ad: str
@@ -64,10 +77,13 @@ def coz(ad: str, veri_b64: str) -> Belge:
     metin = re.sub(r"[ \t]+", " ", metin)
     metin = re.sub(r"\n{3,}", "\n\n", metin).strip()
     if len(metin) < 20:
-        raise BelgeHatasi(
-            "Belgede okunabilir yazı bulamadım. Taranmış (resim) PDF ise sayfanın "
-            "fotoğrafını 📎 → Fotoğraf ile gönderebilirsin."
-        )
+        if uzanti == ".pdf":
+            raise YazisizBelge(
+                "Bu PDF'in sayfaları resim olarak kaydedilmiş, içinde yazı katmanı yok.",
+                sayfa,
+                _pdf_resimleri(bayt),
+            )
+        raise BelgeHatasi("Belgede okunabilir yazı bulamadım.")
     return Belge(ad, metin[:AZAMI_METIN], sayfa)
 
 
@@ -99,6 +115,60 @@ def _pdf(bayt: bytes) -> tuple[str, int]:
         raise
     except Exception as e:
         raise BelgeHatasi(f"PDF okunamadı ({type(e).__name__}).") from None
+
+
+AZAMI_OCR_SAYFA = 10
+_RESIM_BAYT = 3_500_000
+
+
+def _pdf_resimleri(bayt: bytes) -> list[str]:
+    """Her sayfanın en büyük JPEG resmini (DCTDecode, çözmeden) data URL olarak alır.
+
+    Saf Python: JPEG akışı PDF'te olduğu gibi durur, açmak için Pillow gerekmez.
+    """
+    try:
+        from pypdf import PdfReader
+
+        sayfalar = PdfReader(io.BytesIO(bayt)).pages
+    except Exception:
+        return []
+    sonuc = []
+    for sayfa in list(sayfalar)[:AZAMI_OCR_SAYFA]:
+        try:
+            xobj = sayfa["/Resources"].get_object().get("/XObject")
+            nesneler = xobj.get_object() if xobj is not None else {}
+            en_iyi = b""
+            for ad in nesneler:
+                o = nesneler[ad].get_object()
+                filtre = o.get("/Filter")
+                filtreler = list(filtre) if isinstance(filtre, list) else [filtre]
+                if o.get("/Subtype") != "/Image" or filtreler != ["/DCTDecode"]:
+                    continue
+                if int(o.get("/Width", 0)) < 300:
+                    continue
+                veri = o.get_data()
+                if veri.startswith(b"\xff\xd8") and len(en_iyi) < len(veri) <= _RESIM_BAYT:
+                    en_iyi = veri
+            if en_iyi:
+                sonuc.append("data:image/jpeg;base64," + base64.b64encode(en_iyi).decode())
+        except Exception:
+            continue
+    return sonuc
+
+
+_SAYFA_RESMI = re.compile(r"^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$")
+
+
+def sayfalari_dogrula(sayfalar) -> list[str]:
+    """Telefonun çizdiği sayfa resimlerini denetler (en fazla 10, her biri 3,5 MB)."""
+    if not isinstance(sayfalar, list) or not sayfalar:
+        raise BelgeHatasi("Sayfa resmi gelmedi.")
+    if len(sayfalar) > AZAMI_OCR_SAYFA:
+        sayfalar = sayfalar[:AZAMI_OCR_SAYFA]
+    for s in sayfalar:
+        if not isinstance(s, str) or not _SAYFA_RESMI.match(s) or len(s) > _RESIM_BAYT * 4 // 3:
+            raise BelgeHatasi("Sayfa resmi geçersiz.")
+    return sayfalar
 
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"

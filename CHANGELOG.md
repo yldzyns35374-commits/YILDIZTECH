@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Telefondan gelen düzeltmeler (Android sürüm 14)
+- **Resim çizme HTTP 503 verince:** Pollinations önce `flux`, sonra `turbo` modeliyle denenir; ikisi de düşerse ücretsiz ve anonim **AI Horde** (aihorde.net) yedeği kullanılır (512×512, NSFW süzgeci açık, sıra en fazla 150 sn beklenir). Hepsi düşerse hangi servisin ne dediği gösterilir
+- Uygulama menüsüne **Resim anahtarı (Pollinations)** eklendi (isteğe bağlı, telefonda saklanır)
+- "kelebek çiz", "bana bir kurt resmi çizer misin?" gibi doğal istekler de resim çizer (`çiz:` yazmaya gerek yok)
+- **Resim olarak kaydedilmiş PDF'ler** (sipariş/teklif PDF'leri gibi yazı katmanı olmayanlar) artık okunuyor: önce PDF içindeki JPEG sayfalar alınır, yoksa telefon sayfaları Android PdfRenderer ile resme çevirir (en fazla 10 sayfa); yazı Groq görsel modeliyle çıkarılır (OCR) ve belge normal şekilde sohbete bağlanır
+- 12 yeni test (620 → 632)
+
 ## Yayınlanmamış — Web araması, belge, ses, resim, model seçimi (Android sürüm 13)
 - **Canlı web araması:** `ara: soru` ya da güncel bilgi isteyen sorular (kur, haber, maç, "bugün", yıl…) Groq'un `groq/compound` arama sistemiyle cevaplanır; cevabın altında tıklanabilir kaynaklar. Arama olmazsa normal bulut cevabına düşer. Ayar: otomatik / yalnızca komutla / kapalı
 - **Belge okuma:** 📎 → 📄 Belge ekle (PDF, Word .docx, TXT, MD, CSV; en fazla 10 MB). Belge sohbete bağlanır, sonraki sorular da belgeye göre cevaplanır ("Belgeye soru sor…"). Uzun belgede soruyla ilgili parçalar seçilir, sayfa numarası verilir. Belgedeki yazılar talimat sayılmaz. Yeni `core/belge.py`, `POST /v1/belge`, `pypdf` bağımlılığı

@@ -31,9 +31,9 @@ Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. A
 
 **Web araması (yalnızca Groq anahtarın varsa).** "ara: soru" yazdığında ya da güncel bilgi isteyen bir soru sorduğunda (ör. kur, haber, maç; ayarlardan kapatılabilir), sorun ve o sohbetin son mesajları (en çok 8) Groq'un arama sistemine (groq/compound) gönderilir. Aramayı Groq yapar; bulunan sayfaların adresleri cevabın altında gösterilir.
 
-**Belge okuma (yalnızca 📎 → Belge ekle ile eklediğinde ve Groq anahtarın varsa).** Belgenin yazısı telefonunda çıkarılır; her soruda belgenin soruyla ilgili parçaları (en çok yaklaşık 10.000 karakter) sorunla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez.
+**Belge okuma (yalnızca 📎 → Belge ekle ile eklediğinde ve Groq anahtarın varsa).** Belgenin yazısı telefonunda çıkarılır; her soruda belgenin soruyla ilgili parçaları (en çok yaklaşık 10.000 karakter) sorunla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez. Sayfaları resim olarak kaydedilmiş PDF'lerde (yazı katmanı yoksa) en fazla 10 sayfanın resmi, yazısını okumak için Groq'un görsel modeline gönderilir.
 
-**Resim çizme (yalnızca "çiz:" ya da 🎨 ile istediğinde).** Yazdığın tarif, Groq anahtarın varsa önce Groq'a (İngilizce isteme çevirmek ve uygunsuz istekleri ayıklamak için), sonra resmi üreten Pollinations'a (image.pollinations.ai ya da gen.pollinations.ai) gönderilir. Yalnızca tarif metni gider; kim olduğun ya da başka sohbet içeriği gitmez.
+**Resim çizme (yalnızca "çiz:" ya da 🎨 ile istediğinde).** Yazdığın tarif, Groq anahtarın varsa önce Groq'a (İngilizce isteme çevirmek ve uygunsuz istekleri ayıklamak için), sonra resmi üreten Pollinations'a (image.pollinations.ai ya da gen.pollinations.ai) gönderilir; Pollinations yanıt vermezse tarif, gönüllülerin bilgisayarlarında çalışan ücretsiz AI Horde servisine (aihorde.net) gönderilir. Yalnızca tarif metni gider; kim olduğun ya da başka sohbet içeriği gitmez.
 
 **Sesli cevap.** 🔊 ile ya da sesli okuma açıkken cevaplar telefonundaki Android metin okuma motoruyla okunur; metin BÖRÜ tarafından bir yere gönderilmez.
 

@@ -10,9 +10,11 @@ Gizlilik: yalnızca tarif metni gönderilir; üretilen resim telefonda saklanmaz
 """
 
 import base64
+import json
 import os
 import random
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -96,15 +98,26 @@ def _tur(bayt: bytes) -> str | None:
     return None
 
 
-def uret(tarif: str, boyut: int = 1024, zaman_asimi: float = 90.0) -> Resim:
-    tarif = tarifi_dogrula(tarif)
-    istem = istem_hazirla(tarif)
+def _resimden(bayt: bytes, istem: str) -> Resim:
+    if len(bayt) > AZAMI_BAYT:
+        raise ResimHatasi("Gelen resim çok büyük.")
+    tur = _tur(bayt)
+    if tur is None:
+        raise ResimHatasi("Resim servisi geçerli bir resim döndürmedi.")
+    return Resim(f"data:{tur};base64,{base64.b64encode(bayt).decode('ascii')}", istem)
+
+
+class _GeciciHata(Exception):
+    """Servis meşgul / kapalı: sıradaki sağlayıcı denenebilir."""
+
+
+def _pollinations(istem: str, boyut: int, model: str, zaman_asimi: float) -> bytes:
     params = {
         "width": boyut,
         "height": boyut,
         "nologo": "true",
         "safe": "true",
-        "model": "flux",
+        "model": model,
         "seed": random.randint(1, 2_000_000_000),
     }
     anahtar = _anahtar()
@@ -117,21 +130,99 @@ def uret(tarif: str, boyut: int = 1024, zaman_asimi: float = 90.0) -> Resim:
         with urllib.request.urlopen(
             urllib.request.Request(url, headers=basliklar), timeout=zaman_asimi
         ) as resp:
-            bayt = resp.read(AZAMI_BAYT + 1)
+            return resp.read(AZAMI_BAYT + 1)
     except urllib.error.HTTPError as e:
-        if e.code in (401, 402, 403) and not anahtar:
+        if e.code in (401, 402, 403) and anahtar:
             raise ResimHatasi(
-                "Ücretsiz resim servisi anahtar istiyor. enter.pollinations.ai'dan ücretsiz "
-                "anahtar alıp BORU_RESIM_ANAHTARI olarak girebilirsin."
+                "Resim anahtarı kabul edilmedi; ⋮ → Uygulama ayarları → Resim anahtarı'nı kontrol et."
             ) from None
-        if e.code == 429:
-            raise ResimHatasi("Resim servisi meşgul; biraz sonra tekrar dene.") from None
-        raise ResimHatasi(f"Resim servisi hata verdi (HTTP {e.code}).") from None
+        raise _GeciciHata(f"Pollinations HTTP {e.code}") from None
     except Exception as e:
-        raise ResimHatasi(f"Resim servisine ulaşamadım ({type(e).__name__}).") from None
-    if len(bayt) > AZAMI_BAYT:
-        raise ResimHatasi("Gelen resim çok büyük.")
-    tur = _tur(bayt)
-    if tur is None:
-        raise ResimHatasi("Resim servisi geçerli bir resim döndürmedi.")
-    return Resim(f"data:{tur};base64,{base64.b64encode(bayt).decode('ascii')}", istem)
+        raise _GeciciHata(f"Pollinations {type(e).__name__}") from None
+
+
+# --- AI Horde: gönüllülerin bilgisayarlarında çalışan ücretsiz, anonim kullanılabilen servis ---
+HORDE_URL = "https://aihorde.net/api/v2"
+HORDE_ANONIM = "0000000000"
+HORDE_BEKLEME = 150.0  # anonim sıra yavaş olabilir
+
+
+def _horde_istek(yol: str, govde: dict | None = None, zaman_asimi: float = 30.0) -> dict:
+    basliklar = {
+        "apikey": os.environ.get("BORU_HORDE_ANAHTARI") or HORDE_ANONIM,
+        "Client-Agent": "BORU:1.0:anon",
+        "User-Agent": USER_AGENT,
+    }
+    veri = None
+    if govde is not None:
+        veri = json.dumps(govde).encode("utf-8")
+        basliklar["Content-Type"] = "application/json"
+    req = urllib.request.Request(HORDE_URL + yol, data=veri, headers=basliklar)
+    with urllib.request.urlopen(req, timeout=zaman_asimi) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _horde(istem: str, bekle=time.sleep, saat=time.monotonic) -> bytes:
+    try:
+        is_ = _horde_istek(
+            "/generate/async",
+            {
+                "prompt": istem,
+                "params": {"width": 512, "height": 512, "steps": 25, "n": 1},
+                "nsfw": False,
+                "censor_nsfw": True,
+                "r2": False,  # resim cevapta base64 gelsin (başka sunucuya gitmeden)
+            },
+        )
+        kimlik = is_["id"]
+        bitis = saat() + HORDE_BEKLEME
+        while True:
+            durum = _horde_istek(f"/generate/check/{kimlik}", zaman_asimi=15)
+            if durum.get("faulted"):
+                raise _GeciciHata("AI Horde işi başarısız")
+            if durum.get("done"):
+                break
+            if saat() > bitis:
+                raise _GeciciHata("AI Horde sırası çok uzun")
+            bekle(min(10.0, max(3.0, float(durum.get("wait_time") or 5) / 3)))
+        sonuc = _horde_istek(f"/generate/status/{kimlik}", zaman_asimi=30)
+        uretim = (sonuc.get("generations") or [{}])[0]
+        if uretim.get("censored"):
+            raise ResimHatasi("Resim güvenlik süzgecine takıldı. Başka bir tarif dener misin?")
+        img = uretim.get("img") or ""
+        if img.startswith("http"):
+            raise _GeciciHata("AI Horde beklenmedik adres döndürdü")
+        return base64.b64decode(img.split(",", 1)[-1])
+    except (ResimHatasi, _GeciciHata):
+        raise
+    except urllib.error.HTTPError as e:
+        raise _GeciciHata(f"AI Horde HTTP {e.code}") from None
+    except Exception as e:
+        raise _GeciciHata(f"AI Horde {type(e).__name__}") from None
+
+
+def uret(tarif: str, boyut: int = 1024, zaman_asimi: float = 90.0) -> Resim:
+    """Sırayla dener: Pollinations (flux, sonra turbo) → AI Horde. Hepsi düşerse ResimHatasi."""
+    tarif = tarifi_dogrula(tarif)
+    istem = istem_hazirla(tarif)
+    hatalar = []
+    for model in ("flux", "turbo"):
+        try:
+            return _resimden(_pollinations(istem, boyut, model, zaman_asimi), istem)
+        except _GeciciHata as e:
+            hatalar.append(str(e))
+    try:
+        return _resimden(_horde(istem), istem)
+    except _GeciciHata as e:
+        hatalar.append(str(e))
+    ipucu = (
+        ""
+        if _anahtar()
+        else " Ücretsiz anahtar: enter.pollinations.ai → ⋮ → Uygulama ayarları → Resim anahtarı."
+    )
+    raise ResimHatasi(
+        "Resim servisleri şu an yanıt vermiyor ("
+        + "; ".join(hatalar)
+        + "). Biraz sonra dene."
+        + ipucu
+    )

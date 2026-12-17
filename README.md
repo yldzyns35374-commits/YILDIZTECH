@@ -67,7 +67,8 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `GROQ_API_KEY` | — | Boşsa bulut kapalı |
 | `BORU_CLOUD_MODEL` | `openai/gpt-oss-120b` | Bulut modeli |
 | `BORU_MAX_TOKENS` | `2048` | Bulut cevabının en uzun hâli (token) |
-| `BORU_RESIM_ANAHTARI` | — | Pollinations anahtarı (enter.pollinations.ai, ücretsiz). Boşsa anahtarsız uç nokta denenir |
+| `BORU_RESIM_ANAHTARI` | — | Pollinations anahtarı (enter.pollinations.ai, ücretsiz). Boşsa anahtarsız uç nokta denenir, o da düşerse AI Horde |
+| `BORU_HORDE_ANAHTARI` | anonim | AI Horde anahtarı (isteğe bağlı; anonim sıra yavaştır) |
 | `BORU_USER` / `BORU_PASS` | `yunus` / — | Web girişi. **`BORU_PASS` zorunlu**: yoksa `boru-web` açılmaz (en az 8 karakter önerilir) |
 | `BORU_DATA_DIR` | `database/` | Veri klasörü (hafıza, profil, model) |
 | `BORU_HOST` | `127.0.0.1` | Web adresi. `0.0.0.0` ağa açar |

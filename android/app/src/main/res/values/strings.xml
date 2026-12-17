@@ -13,6 +13,10 @@
     <string name="key_cleared">Bulut kapatıldı, BÖRÜ yerel çalışıyor</string>
     <string name="no_picker">Bu cihazda dosya seçici bulunamadı.</string>
     <string name="kopyalandi">Kopyalandı</string>
+    <string name="menu_resim_key">Resim anahtarı (Pollinations)</string>
+    <string name="resim_key_title">Resim çizme anahtarı</string>
+    <string name="resim_key_message">İsteğe bağlı. Ücretsiz anahtar: enter.pollinations.ai. Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan BÖRÜ anahtarsız ücretsiz servisleri dener (daha yavaş, bazen meşgul).</string>
+    <string name="resim_key_cleared">Resim anahtarı kaldırıldı</string>
     <string name="no_tts">Sesli okuma motoru bulunamadı (Ayarlar → Erişilebilirlik → Metin okuma).</string>
     <string name="no_tts_tr">Türkçe ses paketi yüklü değil; Ayarlar → Metin okuma\'dan Türkçe sesi indir.</string>
     <string name="resim_kaydedildi">Resim galeriye kaydedildi (Resimler/BORU)</string>

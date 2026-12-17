@@ -75,6 +75,7 @@ final class BoruCekirdek {
         port = kopru().callAttr("start", base.getAbsolutePath(), k[0], k[1],
                 prefs(app).getString("groq_key", ""), BuildConfig.DAGITIM,
                 BuildConfig.BILDIRIM_FORMU).toInt();
+        kopru().callAttr("set_resim_anahtari", prefs(app).getString("resim_key", ""));
         return port;
     }
 

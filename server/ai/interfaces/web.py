@@ -415,8 +415,17 @@ def belge_yukle():
     soru = str(data.get("soru") or "").strip()
     if len(soru) > config.max_message_length():
         return _answer("Sorun çok uzun, biraz kısalt.", 413)
+    ad = str(data.get("ad") or "")
     try:
-        b = belge.coz(str(data.get("ad") or ""), str(data.get("veri") or ""))
+        if "sayfalar" in data:  # telefonun resme çevirdiği PDF sayfaları
+            b = _ocr_belgesi(belge._ad_temizle(ad), belge.sayfalari_dogrula(data["sayfalar"]))
+        else:
+            try:
+                b = belge.coz(ad, str(data.get("veri") or ""))
+            except belge.YazisizBelge as e:
+                if not e.resimler:
+                    return jsonify({"hata": str(e), "taranmis": True, "reply": str(e)}), 422
+                b = _ocr_belgesi(belge._ad_temizle(ad), e.resimler, e.sayfa)
     except belge.BelgeHatasi as e:
         return _answer(str(e), 400)
     k = kimlik()
@@ -439,6 +448,21 @@ def belge_yukle():
     return jsonify(
         {"reply": reply.full, "answer": reply.full, "sohbet": sohbet_id, "etiket": etiket}
     )
+
+
+def _ocr_belgesi(ad: str, sayfalar: list[str], toplam_sayfa: int = 0) -> belge.Belge:
+    """Resim sayfalarını görsel modelle okuyup belgeye çevirir."""
+    if brain.mode == "yerel":
+        raise belge.BelgeHatasi(
+            "Yerel moddayım: resim sayfaları okumak için buluta çıkmam gerekiyor."
+        )
+    if groq.api_anahtari() is None:
+        raise belge.BelgeHatasi("Resim sayfaları okumak için bulut anahtarı (Groq) gerekiyor.")
+    sonuc = gorsel.yazi_cikar(sayfalar)
+    metin = (sonuc.metin or "").strip()
+    if len(metin) < 20:
+        raise belge.BelgeHatasi(f"Sayfaların yazısını okuyamadım ({(sonuc.hata or 'boş')[:120]}).")
+    return belge.Belge(ad, metin[: belge.AZAMI_METIN], toplam_sayfa or len(sayfalar))
 
 
 @app.route("/v1/resim", methods=["POST"])

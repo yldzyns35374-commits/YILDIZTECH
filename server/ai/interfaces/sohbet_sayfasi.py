@@ -682,6 +682,13 @@ SOHBET_HTML = """
       const text = (metinIstegi || input.value).trim();
       if (!text || aktifAkis) return;
       const cizIstegi = text.match(/^(?:resim\\s+)?[çc]iz\\s*:\\s*([\\s\\S]+)$/i);
+      const cizDogal = !cizIstegi && text.match(/^(?:bana\\s+)?(.{2,300}?)\\s+(?:resmini\\s+|resmi\\s+)?(?:çiz|ciz|çizer misin|çizebilir misin|çizsene|çiz bakalım)[.!?]*$/i);
+      if (cizDogal && !/^(nasıl|neden|niye)\\b/i.test(cizDogal[1])) {
+        if (!metinIstegi) { input.value = ''; dugmeyiGuncelle(); }
+        belgeModu(belgeVar);
+        resimCiz(cizDogal[1]);
+        return;
+      }
       if (cizIstegi) {
         if (!metinIstegi) { input.value = ''; dugmeyiGuncelle(); }
         belgeModu(belgeVar);
@@ -1173,8 +1180,23 @@ SOHBET_HTML = """
       const balon = yaziyorBalonu();
       try {
         const veri = await dosyaOku(dosya);
-        const res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, veri, soru, sohbet: sohbetId }) });
-        const data = await res.json().catch(() => ({ reply: 'Belge gönderilemedi (HTTP ' + res.status + ').' }));
+        let res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, veri, soru, sohbet: sohbetId }) });
+        let data = await res.json().catch(() => ({ reply: 'Belge gönderilemedi (HTTP ' + res.status + ').' }));
+        if (res.status === 422 && data.taranmis) {
+          // Sayfalar resim: telefonda resme çevir, görsel modelle okut (OCR)
+          let sayfalar = [];
+          if (window.BoruAndroid && window.BoruAndroid.pdfSayfalari) {
+            durumYaz('sayfalar resimden okunuyor…', 'yaziyor');
+            await new Promise((r) => setTimeout(r, 30));  // durum yazısı görünsün
+            try { sayfalar = JSON.parse(window.BoruAndroid.pdfSayfalari(veri) || '[]'); } catch (e) { sayfalar = []; }
+          }
+          if (sayfalar.length) {
+            res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, sayfalar, soru, sohbet: sohbetId }) });
+            data = await res.json().catch(() => ({ reply: 'Sayfalar gönderilemedi (HTTP ' + res.status + ').' }));
+          } else {
+            data = { reply: data.hata + ' Bu PDF’i okuyabilmem için sayfaların ekran görüntüsünü 📎 → Fotoğraf ile gönderebilirsin.' };
+          }
+        }
         if (data.sohbet) { sohbetiAyarla(data.sohbet); belgeModu(true); }
         balonuDoldur(balon, data.reply || data.hata, etiket);
         if (res.ok) benim.querySelector('.tik').classList.add('okundu');

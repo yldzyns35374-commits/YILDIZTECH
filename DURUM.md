@@ -1,6 +1,6 @@
 # YILDIZTECH AI — Proje Durumu
 
-**Sürüm:** 0.10.0 · **Testler:** 620 geçiyor · **Kapsam:** %97 · **Altın set:** 38/38 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
+**Sürüm:** 0.10.0 · **Testler:** 632 geçiyor · **Kapsam:** %97 · **Altın set:** 38/38 · **CI:** yeşil (Python 3.10/3.12/3.13) · **Lint:** temiz
 
 ## Tamamlananlar
 - BÖRÜ V1–V4: kurallar, SQLite hafıza, akıllı eşleştirme, sıfırdan sinir ağı, öğrenme, hibrit (yerel + Claude), karakter

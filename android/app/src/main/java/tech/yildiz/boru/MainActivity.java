@@ -9,12 +9,15 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.pdf.PdfRenderer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -47,8 +50,12 @@ import android.window.OnBackInvokedDispatcher;
 
 import com.chaquo.python.Python;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
@@ -339,6 +346,46 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> { if (tts != null) tts.stop(); ttsBekleyen = null; });
         }
 
+        /**
+         * Resim olarak kaydedilmiş PDF'in ilk 10 sayfasını JPEG'e çevirir (Android PdfRenderer).
+         * Dönüş: JSON dizi, her biri data:image/jpeg;base64 adresi. Sayfalar sonra görsel
+         * modelle okunur (OCR). Geçici dosya hemen silinir.
+         */
+        @JavascriptInterface
+        public String pdfSayfalari(String b64) {
+            JSONArray sonuc = new JSONArray();
+            File gecici = null;
+            try {
+                byte[] bayt = Base64.decode(b64, Base64.DEFAULT);
+                gecici = File.createTempFile("boru-pdf", ".pdf", getCacheDir());
+                try (FileOutputStream out = new FileOutputStream(gecici)) { out.write(bayt); }
+                try (ParcelFileDescriptor fd = ParcelFileDescriptor.open(gecici, ParcelFileDescriptor.MODE_READ_ONLY);
+                     PdfRenderer pdf = new PdfRenderer(fd)) {
+                    int adet = Math.min(10, pdf.getPageCount());
+                    for (int i = 0; i < adet; i++) {
+                        try (PdfRenderer.Page sayfa = pdf.openPage(i)) {
+                            float olcek = 1400f / Math.max(sayfa.getWidth(), sayfa.getHeight());
+                            int g = Math.max(1, Math.round(sayfa.getWidth() * olcek));
+                            int y = Math.max(1, Math.round(sayfa.getHeight() * olcek));
+                            Bitmap bmp = Bitmap.createBitmap(g, y, Bitmap.Config.ARGB_8888);
+                            bmp.eraseColor(Color.WHITE);
+                            sayfa.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                            ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+                            bmp.compress(Bitmap.CompressFormat.JPEG, 82, jpeg);
+                            bmp.recycle();
+                            sonuc.put("data:image/jpeg;base64," + Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP));
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.w("BORU", "PDF sayfaları çizilemedi", e);
+            } finally {
+                if (gecici != null) //noinspection ResultOfMethodCallIgnored
+                    gecici.delete();
+            }
+            return sonuc.toString();
+        }
+
         @JavascriptInterface
         public void resimKaydet(String veriUrl) {
             if (veriUrl == null || veriUrl.length() > 16 * 1024 * 1024) return;
@@ -453,6 +500,10 @@ public class MainActivity extends Activity {
         } else if (id == R.id.menu_key) {
             askGroqKey();
             return true;
+        } else if (id == R.id.menu_resim_key) {
+            anahtarSor("resim_key", R.string.resim_key_title, R.string.resim_key_message,
+                    "sk_… / pk_…", "set_resim_anahtari");
+            return true;
         } else if (id == R.id.menu_privacy) {
             if (baseUrl != null) web.loadUrl(baseUrl + "gizlilik");
             return true;
@@ -483,25 +534,32 @@ public class MainActivity extends Activity {
     }
 
     private void askGroqKey() {
+        anahtarSor("groq_key", R.string.key_title, R.string.key_message, "gsk_…", "set_groq_key");
+    }
+
+    /** Anahtar sorar, telefonda saklar ve çalışan çekirdeğe iletir (boş: kaldırır). */
+    private void anahtarSor(String tercih, int baslik, int mesaj, String ipucu, String pyFonksiyon) {
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setHint("gsk_…");
-        input.setText(prefs.getString("groq_key", ""));
+        input.setHint(ipucu);
+        input.setText(prefs.getString(tercih, ""));
         FrameLayout box = new FrameLayout(this);
         box.setPadding(56, 16, 56, 0);
         box.addView(input);
         new AlertDialog.Builder(this)
-                .setTitle(R.string.key_title)
-                .setMessage(R.string.key_message)
+                .setTitle(baslik)
+                .setMessage(mesaj)
                 .setView(box)
                 .setPositiveButton(R.string.save, (d, w) -> {
                     String key = input.getText().toString().trim();
-                    prefs.edit().putString("groq_key", key).apply();
+                    prefs.edit().putString(tercih, key).apply();
                     if (Python.isStarted()) {
-                        Python.getInstance().getModule("boru_android").callAttr("set_groq_key", key);
+                        Python.getInstance().getModule("boru_android").callAttr(pyFonksiyon, key);
                     }
-                    Toast.makeText(this, key.isEmpty() ? R.string.key_cleared : R.string.key_saved,
-                            Toast.LENGTH_SHORT).show();
+                    int bilgi = key.isEmpty()
+                            ? ("groq_key".equals(tercih) ? R.string.key_cleared : R.string.resim_key_cleared)
+                            : R.string.key_saved;
+                    Toast.makeText(this, bilgi, Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();

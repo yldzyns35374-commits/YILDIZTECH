@@ -499,13 +499,12 @@ def test_resim_uret_anahtarsiz_ve_anahtarli(monkeypatch):
 @pytest.mark.parametrize(
     ("hata", "anahtar", "parca"),
     [
-        (_http_hatasi(402), False, "anahtar istiyor"),
-        (_http_hatasi(402), True, "HTTP 402"),
-        (_http_hatasi(429), False, "meşgul"),
-        (OSError("ağ"), False, "ulaşamadım"),
+        (_http_hatasi(402), False, "Pollinations HTTP 402; Pollinations HTTP 402; AI Horde yok"),
+        (_http_hatasi(503), True, "HTTP 503"),
+        (OSError("ağ"), False, "Pollinations OSError"),
     ],
 )
-def test_resim_uret_hatalar(monkeypatch, hata, anahtar, parca):
+def test_resim_uret_yedekler_de_duserse(monkeypatch, hata, anahtar, parca):
     from server.ai.dil.temel import YokModel
 
     monkeypatch.setattr(resim_uret.dil, "sec", lambda: YokModel())
@@ -517,9 +516,122 @@ def test_resim_uret_hatalar(monkeypatch, hata, anahtar, parca):
     def patla(req, timeout=0):
         raise hata
 
+    def horde_yok(istem):
+        raise resim_uret._GeciciHata("AI Horde yok")
+
     monkeypatch.setattr(resim_uret.urllib.request, "urlopen", patla)
-    with pytest.raises(resim_uret.ResimHatasi, match=parca):
+    monkeypatch.setattr(resim_uret, "_horde", horde_yok)
+    with pytest.raises(resim_uret.ResimHatasi, match=parca) as e:
         resim_uret.uret("kurt resmi")
+    assert ("enter.pollinations.ai" in str(e.value)) is (not anahtar)
+
+
+def test_resim_anahtari_reddedilirse(monkeypatch):
+    from server.ai.dil.temel import YokModel
+
+    monkeypatch.setattr(resim_uret.dil, "sec", lambda: YokModel())
+    monkeypatch.setenv("BORU_RESIM_ANAHTARI", "k")
+
+    def yetkisiz(req, timeout=0):
+        raise _http_hatasi(401)
+
+    monkeypatch.setattr(resim_uret.urllib.request, "urlopen", yetkisiz)
+    with pytest.raises(resim_uret.ResimHatasi, match="kabul edilmedi"):
+        resim_uret.uret("kurt resmi")
+
+
+def test_pollinations_503_sonra_turbo(monkeypatch):
+    from server.ai.dil.temel import YokModel
+
+    monkeypatch.setattr(resim_uret.dil, "sec", lambda: YokModel())
+    monkeypatch.delenv("BORU_RESIM_ANAHTARI", raising=False)
+    modeller = []
+
+    def sahte(req, timeout=0):
+        modeller.append("turbo" if "model=turbo" in req.full_url else "flux")
+        if modeller[-1] == "flux":
+            raise _http_hatasi(503)
+        return Yanit(JPEG)
+
+    monkeypatch.setattr(resim_uret.urllib.request, "urlopen", sahte)
+    assert resim_uret.uret("kurt resmi").veri_url.startswith("data:image/jpeg")
+    assert modeller == ["flux", "turbo"]
+
+
+def test_pollinations_duserse_ai_horde(monkeypatch):
+    from server.ai.dil.temel import YokModel
+
+    monkeypatch.setattr(resim_uret.dil, "sec", lambda: YokModel())
+    monkeypatch.delenv("BORU_RESIM_ANAHTARI", raising=False)
+    istekler = []
+    kontrol = iter([{"done": False, "wait_time": 6}, {"done": True}])
+
+    def sahte(req, timeout=0):
+        url = req.full_url
+        istekler.append(url)
+        if "pollinations" in url:
+            raise _http_hatasi(503)
+        if url.endswith("/generate/async"):
+            govde = json.loads(req.data)
+            assert govde["nsfw"] is False and govde["censor_nsfw"] and not govde["r2"]
+            assert req.get_header("Apikey") == resim_uret.HORDE_ANONIM
+            return _json_yanit({"id": "is1"})
+        if "/generate/check/" in url:
+            return _json_yanit(next(kontrol))
+        return _json_yanit({"generations": [{"img": base64.b64encode(JPEG).decode()}]})
+
+    monkeypatch.setattr(resim_uret.urllib.request, "urlopen", sahte)
+    monkeypatch.setattr(resim_uret, "_horde", lambda istem: _HORDE(istem, bekle=lambda s: None))
+    r = resim_uret.uret("kurt resmi")
+    assert r.veri_url.startswith("data:image/jpeg") and istekler[-1].endswith(
+        "/generate/status/is1"
+    )
+
+
+_HORDE = resim_uret._horde
+
+
+def _horde_ortami(monkeypatch, cevaplar):
+    akis = iter(cevaplar)
+
+    def sahte(req, timeout=0):
+        c = next(akis)
+        if isinstance(c, Exception):
+            raise c
+        return _json_yanit(c)
+
+    monkeypatch.setattr(resim_uret.urllib.request, "urlopen", sahte)
+
+
+@pytest.mark.parametrize(
+    ("cevaplar", "parca", "tur"),
+    [
+        ([{"id": "x"}, {"faulted": True}], "başarısız", resim_uret._GeciciHata),
+        (
+            [{"id": "x"}, {"done": True}, {"generations": [{"censored": True, "img": ""}]}],
+            "süzgecine",
+            resim_uret.ResimHatasi,
+        ),
+        (
+            [{"id": "x"}, {"done": True}, {"generations": [{"img": "https://r2/x.webp"}]}],
+            "adres",
+            resim_uret._GeciciHata,
+        ),
+        ([_http_hatasi(429)], "HTTP 429", resim_uret._GeciciHata),
+        ([{"bozuk": 1}], "KeyError", resim_uret._GeciciHata),
+    ],
+)
+def test_ai_horde_hatalari(monkeypatch, cevaplar, parca, tur):
+    _horde_ortami(monkeypatch, cevaplar)
+    with pytest.raises(tur, match=parca):
+        _HORDE("wolf", bekle=lambda s: None)
+
+
+def test_ai_horde_sira_cok_uzun(monkeypatch):
+    _horde_ortami(monkeypatch, [{"id": "x"}, {"done": False}])
+    zaman = iter([0.0, 1000.0])
+    with pytest.raises(resim_uret._GeciciHata, match="uzun"):
+        _HORDE("wolf", bekle=lambda s: None, saat=lambda: next(zaman))
 
 
 def test_resim_uret_gecersiz_yanit(monkeypatch):
@@ -663,3 +775,141 @@ def test_ayarlar_uc_noktasi(ortam, monkeypatch):
     a = c.get("/v1/ayarlar", headers=cihaz).get_json()
     assert not a["yonetici"] and a["modeller"][0]["mevcut"] is None
     assert c.post("/v1/ayarlar", json={"web_arama": "kapali"}, headers=cihaz).status_code == 403
+
+
+# --- resim olarak kaydedilmiş PDF: OCR ---
+def _resimli_pdf(sayfa_sayisi: int = 2, jpeg: bytes = b"\xff\xd8\xff\xe0" + b"J" * 50) -> bytes:
+    """Yazısız, her sayfasında bir JPEG resmi olan PDF."""
+    nesneler = ["<< /Type /Catalog /Pages 2 0 R >>"]
+    sayfa_no = [3 + 3 * i for i in range(sayfa_sayisi)]
+    kids = " ".join(f"{n} 0 R" for n in sayfa_no)
+    nesneler.append(f"<< /Type /Pages /Kids [{kids}] /Count {sayfa_sayisi} >>")
+    govdeler: list[bytes] = []
+    for n in sayfa_no:
+        nesneler.append(
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] "
+            f"/Resources << /XObject << /Im1 {n + 2} 0 R /Kucuk {n + 2} 0 R >> >> /Contents {n + 1} 0 R >>"
+        )
+        akis = "q 600 0 0 800 0 0 cm /Im1 Do Q"
+        nesneler.append(f"<< /Length {len(akis)} >>\nstream\n{akis}\nendstream")
+        nesneler.append(None)  # resim: ikili veri
+        govdeler.append(jpeg)
+    cikti = b"%PDF-1.4\n"
+    konumlar = []
+    resim_sira = iter(govdeler)
+    for i, n in enumerate(nesneler, 1):
+        konumlar.append(len(cikti))
+        if n is None:
+            veri = next(resim_sira)
+            bas = (
+                f"{i} 0 obj\n<< /Type /XObject /Subtype /Image /Width 600 /Height 800 "
+                f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {len(veri)} >>\nstream\n"
+            ).encode()
+            cikti += bas + veri + b"\nendstream\nendobj\n"
+        else:
+            cikti += f"{i} 0 obj\n{n}\nendobj\n".encode("latin-1")
+    xref = len(cikti)
+    cikti += f"xref\n0 {len(nesneler) + 1}\n0000000000 65535 f \n".encode()
+    for k in konumlar:
+        cikti += f"{k:010d} 00000 n \n".encode()
+    cikti += (
+        f"trailer\n<< /Size {len(nesneler) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    )
+    return cikti
+
+
+def test_yazisiz_pdf_resimleri_cikar():
+    with pytest.raises(belge.YazisizBelge) as e:
+        belge.coz("teklif.pdf", _b64(_resimli_pdf(3)))
+    assert e.value.sayfa == 3 and len(e.value.resimler) == 3
+    assert all(r.startswith("data:image/jpeg;base64,/9j/") for r in e.value.resimler)
+    # Resimsiz ya da bozuk PDF: resim listesi boş
+    with pytest.raises(belge.YazisizBelge) as e:
+        belge.coz("bos.pdf", _b64(_pdf(["", ""])))
+    assert e.value.resimler == []
+    assert belge._pdf_resimleri(b"%PDF bozuk") == []
+
+
+def test_sayfalari_dogrula():
+    iyi = "data:image/jpeg;base64,/9j/AAAA"
+    assert belge.sayfalari_dogrula([iyi] * 12) == [iyi] * 10
+    for kotu in ([], "x", ["data:text/html;base64,AA"], [iyi, 5]):
+        with pytest.raises(belge.BelgeHatasi):
+            belge.sayfalari_dogrula(kotu)
+
+
+def test_gorsel_yazi_cikar(monkeypatch):
+    from server.ai.vision import gorsel
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    assert gorsel.yazi_cikar(["x"]).hata == "GROQ_API_KEY yok"
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_x")
+    gidenler = []
+
+    def sahte_tamamla(self, mesajlar, zaman_asimi=30.0):
+        icerik = mesajlar[0]["content"]
+        gidenler.append((self.model, len(icerik) - 1, icerik[0]["text"]))
+        if self.model == gorsel.VARSAYILAN_MODELLER[0]:
+            return ModelCevabi(None, "HTTP 404: model not found", "groq")
+        if len(gidenler) > 3:
+            return ModelCevabi("son sayfa yazısı", "", "groq")
+        return ModelCevabi("[Sayfa 1]\nEkran kartı | RTX 5060", "", "groq")
+
+    monkeypatch.setattr(gorsel.GroqModeli, "tamamla", sahte_tamamla)
+    sonuc = gorsel.yazi_cikar(["r"] * 4)
+    assert "RTX 5060" in sonuc.metin and "[Sayfa 4]\nson sayfa yazısı" in sonuc.metin
+    assert [g[1] for g in gidenler if g[0] != gorsel.VARSAYILAN_MODELLER[0]] == [3, 1]
+    assert "ilk sayfa N=4" in gidenler[-1][2]
+
+    def hep_hata(self, mesajlar, zaman_asimi=30.0):
+        return ModelCevabi(None, "HTTP 429: limit", "groq")
+
+    monkeypatch.setattr(gorsel.GroqModeli, "tamamla", hep_hata)
+    assert gorsel.yazi_cikar(["r"]).hata == "HTTP 429: limit"
+
+    sira = iter([ModelCevabi("ilk grup", "", "g"), ModelCevabi(None, "HTTP 429", "g")])
+    monkeypatch.setattr(gorsel.GroqModeli, "tamamla", lambda self, m, zaman_asimi=30.0: next(sira))
+    assert gorsel.yazi_cikar(["r"] * 6).metin == "[Sayfa 1]\nilk grup"
+
+
+def test_belge_ocr_akisi(ortam, monkeypatch):
+    from server.ai.vision import gorsel
+
+    c, b, m, _ = ortam
+    m.cevap = "Teklifte RTX 5060 var."
+    okunan = []
+
+    def sahte_ocr(sayfalar):
+        okunan.append(len(sayfalar))
+        return gorsel.GorselSonucu("[Sayfa 1]\nEkran kartı: RTX 5060 Ti 16 GB", "", "ocr")
+
+    monkeypatch.setattr(gorsel, "yazi_cikar", sahte_ocr)
+    # PDF içindeki JPEG'ler sunucuda okunur
+    pdf = _b64(_resimli_pdf(2))
+    r = c.post(
+        "/v1/belge", json={"ad": "teklif.pdf", "veri": pdf, "soru": "ekran kartı?"}, headers=H
+    )
+    assert r.status_code == 200 and okunan == [2] and "2 sayfa" in r.get_json()["etiket"]
+    assert any("RTX 5060 Ti" in x["content"] for x in m.mesajlar)
+
+    # Resim çıkmayan PDF: telefon sayfaları çizip gönderir
+    bos = _b64(_pdf(["", ""]))
+    r = c.post("/v1/belge", json={"ad": "x.pdf", "veri": bos}, headers=H)
+    assert r.status_code == 422 and r.get_json()["taranmis"] is True
+    sayfa = "data:image/jpeg;base64,/9j/AAAA"
+    r = c.post(
+        "/v1/belge", json={"ad": "x.pdf", "sayfalar": [sayfa] * 3, "sohbet": None}, headers=H
+    )
+    assert r.status_code == 200 and okunan[-1] == 3 and "3 sayfa" in r.get_json()["etiket"]
+
+    monkeypatch.setattr(gorsel, "yazi_cikar", lambda s: gorsel.GorselSonucu(None, "HTTP 429"))
+    r = c.post("/v1/belge", json={"ad": "x.pdf", "sayfalar": [sayfa]}, headers=H)
+    assert r.status_code == 400 and "HTTP 429" in r.get_json()["reply"]
+    assert c.post("/v1/belge", json={"ad": "x.pdf", "sayfalar": []}, headers=H).status_code == 400
+    b.mode = "yerel"
+    r = c.post("/v1/belge", json={"ad": "x.pdf", "sayfalar": [sayfa]}, headers=H)
+    assert "Yerel moddayım" in r.get_json()["reply"]
+    b.mode = "otomatik"
+    monkeypatch.delenv("GROQ_API_KEY")
+    r = c.post("/v1/belge", json={"ad": "x.pdf", "sayfalar": [sayfa]}, headers=H)
+    assert "bulut anahtarı" in r.get_json()["reply"]
