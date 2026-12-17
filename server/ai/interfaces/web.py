@@ -16,7 +16,17 @@ from flask import Flask, Response, jsonify, render_template_string, request, sen
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from server.ai.core import arka_plan, ayarlar, baglanti, belge, cloud, config, kisisel_hafiza, yedek
+from server.ai.core import (
+    arka_plan,
+    ayarlar,
+    baglanti,
+    belge,
+    cloud,
+    config,
+    gecmis_hatirla,
+    kisisel_hafiza,
+    yedek,
+)
 from server.ai.core import asistan as asistan_mod
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, Reply, hafizaya_yazar_mi
@@ -337,6 +347,7 @@ def _sor(s: _Soru, **akis):
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
         _gecmisi_yukle(sd, s.sohbet_id, s.yeniden[0] if s.yeniden else None)
+        hatirlanan = _gecmise_bak(s, sd)
         brain._turn_source = "diger"
         if hatalar and not okunan:
             brain.history.append(("Sen", s.metin))
@@ -368,6 +379,10 @@ def _sor(s: _Soru, **akis):
                 sd.ekle(s.sohbet_id, "Sen", s.metin),
                 sd.ekle(s.sohbet_id, "BÖRÜ", reply.full),
             )
+        if hatirlanan and brain._turn_source == "bulut":
+            reply.ek["gecmis"] = [
+                {"sohbet": p["sohbet"], "baslik": p["baslik"]} for p in hatirlanan
+            ]
         if okunan or hatalar:
             reply.ek["baglanti"] = okunan
             if hatalar:
@@ -379,6 +394,28 @@ def _sor(s: _Soru, **akis):
     if sd is not None:
         _arka_plan_isleri(sd, s.sohbet_id, s.metin if s.yeni else None, reply.text)
     return reply
+
+
+def _gecmise_bak(s: _Soru, sd) -> list[dict]:
+    """🧠 Mesaj önceki bir konuşmaya atıf yapıyorsa diğer sohbetlerden ilgili parçaları
+    beynin istemine ekler (brain_lock içinde, _gecmisi_yukle'den sonra çağrılır)."""
+    if (
+        sd is None
+        or ayarlar.gecmis_sohbet() != "acik"
+        or brain.mode == "yerel"
+        or _komut_mu(s.metin)
+        or not gecmis_hatirla.tetik_mi(s.metin)
+    ):
+        return []
+    try:
+        parcalar = gecmis_hatirla.bul(sd, s.kimlik.cihaz_id, s.sohbet_id, s.metin)
+    except Exception:  # arama bozulursa cevap yine verilir
+        log.exception("Önceki sohbetlere bakılamadı")
+        return []
+    if parcalar:
+        ek = gecmis_hatirla.baglam(parcalar)
+        brain.proje_talimati = f"{brain.proje_talimati}\n\n{ek}" if brain.proje_talimati else ek
+    return parcalar
 
 
 def _baglanti_sorusu(metin: str) -> str:
@@ -613,7 +650,14 @@ def sohbetler():
     if aranan:
         return jsonify({"sohbetler": sd.ara(kimlik().cihaz_id, aranan), "ara": aranan})
     proje = request.args.get("proje", type=int)
-    return jsonify({"sohbetler": sd.liste(kimlik().cihaz_id, proje_id=proje)})
+    arsiv = request.args.get("arsiv") == "1"
+    k = kimlik()
+    return jsonify(
+        {
+            "sohbetler": sd.liste(k.cihaz_id, proje_id=proje, arsiv=arsiv),
+            "arsiv_adedi": sd.arsiv_adedi(k.cihaz_id),
+        }
+    )
 
 
 @app.route("/v1/yedek", methods=["GET", "POST"])
@@ -763,6 +807,11 @@ def sohbet(sohbet_id: int):
         return jsonify({"tamam": True})
     if request.method == "PATCH":
         data = _json()
+        if "arsiv" in data:  # 🗄️ arşive taşı / arşivden çıkar
+            if not isinstance(data["arsiv"], bool):
+                return jsonify({"hata": "arsiv true ya da false olmalı."}), 400
+            sd.arsivle(sohbet_id, data["arsiv"])
+            return jsonify({"arsiv": data["arsiv"]})
         if "asistan" in data:  # 🤖 sohbetin asistanı (yalnızca yeni sohbette istemci gönderir)
             if not sd.sohbete_asistan(sohbet_id, kimlik().cihaz_id, data["asistan"]):
                 return jsonify({"hata": "Asistan bulunamadı."}), 404
@@ -992,6 +1041,7 @@ def _ayar_ozeti() -> dict:
         "kisisel_hafiza": kisisel_hafiza.mod(),
         "kisisel_hafiza_modlari": list(kisisel_hafiza.MODLAR),
         "oneriler": ayarlar.oneriler(),
+        "gecmis_sohbet": ayarlar.gecmis_sohbet(),
     }
 
 
@@ -1033,6 +1083,10 @@ def ayarlari_degistir():
         if data.get("oneriler") not in ayarlar.ONERI_MODLARI:
             return jsonify({"hata": "Geçersiz öneri ayarı."}), 400
         degisen["oneriler"] = data["oneriler"]
+    if "gecmis_sohbet" in data:
+        if data.get("gecmis_sohbet") not in ayarlar.ONERI_MODLARI:
+            return jsonify({"hata": "Geçersiz geçmiş sohbet ayarı."}), 400
+        degisen["gecmis_sohbet"] = data["gecmis_sohbet"]
     if not degisen:
         return jsonify({"hata": "Değişecek ayar yok."}), 400
     ayarlar.yaz(**degisen)

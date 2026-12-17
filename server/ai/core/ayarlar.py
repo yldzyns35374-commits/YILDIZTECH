@@ -96,3 +96,9 @@ def oneriler() -> str:
     """💡 Cevabın altında devam soruları önerilsin mi."""
     m = oku().get("oneriler", "acik")
     return m if m in ONERI_MODLARI else "acik"
+
+
+def gecmis_sohbet() -> str:
+    """🧠 "Geçen sefer…" gibi atıflarda önceki sohbetlere bakılsın mı."""
+    m = oku().get("gecmis_sohbet", "acik")
+    return m if m in ONERI_MODLARI else "acik"

@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Önceki sohbetleri hatırlama, sohbet arşivi (Android sürüm 29)
+
+- 🧠 "Geçen sefer…", "daha önce konuşmuştuk…" gibi mesajlarda BÖRÜ diğer sohbetlerinde ilgili soru-cevapları bulup (en çok 3) cevaba bağlam olarak ekler; cevabın altında o sohbeti açan 🗂️ çipi çıkar. Ayarlar → 🧠 Önceki sohbetler ile kapatılabilir; yerel modda çalışmaz.
+- 🗄️ Sohbet arşivi: sohbet listesinde 🗄️ Arşivle ile sohbet silinmeden gizlenir; "🗄️ Arşiv (n)" çipinden görülür, ↩️ ile geri çıkarılır. Arşivdeki sohbete yazınca kendiliğinden arşivden çıkar. Yedeğe dahildir.
+- 14 yeni test (787 → 801).
+
 ## Yayınlanmamış — Asistanlar (Android sürüm 28)
 - **🤖 Asistanlar:** yeni sohbette karşılamanın altındaki şeritten bir asistan seçilir; sohbet baştan sona onun talimatıyla sürer. Hazır asistanlar: 🧑‍🏫 İngilizce öğretmeni, 👨‍💻 Kod yardımcısı, 👨‍🍳 Şef, ✍️ Yazım düzeltici, 🎯 Sınav koçu, 🧳 Gezi planlayıcı; her birinin kendi başlangıç önerileri var. **＋ Asistan oluştur** ile ad, emoji, talimat ve en çok 4 öneriyle kendi asistanını yaparsın (en çok 20; düzenle/sil, sohbetler silinmez). Başlıkta ve sohbet listesinde asistanın emojisi görünür; projelerle birlikte kullanılabilir; yedekte taşınır. ⋮ → 🤖 Asistanlar. Yeni `core/asistan.py`, `GET/POST /v1/asistanlar`, `PATCH/DELETE /v1/asistanlar/<id>`, `/ask` gövdesinde `asistan`
 - 6 yeni test (781 → 787)

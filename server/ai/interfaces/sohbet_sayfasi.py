@@ -250,6 +250,9 @@ SOHBET_HTML = """
     .grafik-ipucu div { display: flex; align-items: center; gap: .3rem; }
     .baglanti-notu { margin-top: .45rem; display: flex; flex-wrap: wrap; gap: .3rem; font-size: .78rem; }
     .baglanti-notu a, .baglanti-notu span { border: 1px solid rgba(73,150,255,.45); border-radius: 10px; padding: .08rem .5rem; color: #9cc4ff; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .baglanti-notu button { background: none; border: 1px solid rgba(140,110,255,.5); border-radius: 10px; padding: .08rem .5rem; color: #d3c8ff; font-size: .78rem; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .gecmis-etiket { color: var(--soluk); align-self: center; }
+    html.acik .baglanti-notu button { color: #5a3fd0; border-color: rgba(90,63,208,.4); }
     .baglanti-notu .hata { border-color: rgba(255,170,90,.5); color: #ffc58f; }
     .metin.md hr { border: none; border-top: 1px solid rgba(120,170,255,.25); margin: .7em 0; }
     .metin.md code { background: rgba(120,170,255,.14); border-radius: 6px; padding: .05em .35em; font-size: .92em; }
@@ -1286,6 +1289,7 @@ SOHBET_HTML = """
         if (son && son.surumler) surumGezgini(balon, son.cevap_id, son.surumler, son.surum);
         if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
         baglantiCipi(balon, son);
+        gecmisCipi(balon, son);
         hatirlaticiOlaylari(son);
         if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
@@ -1545,12 +1549,13 @@ SOHBET_HTML = """
       const liste = $('sohbet-listesi');
       liste.textContent = 'Yükleniyor…';
       try {
-        const res = await fetch('/v1/sohbetler' + (aranan ? '?ara=' + encodeURIComponent(aranan) : (aktifProje ? '?proje=' + aktifProje : '')), { headers: basliklar() });
+        const res = await fetch('/v1/sohbetler' + (aranan ? '?ara=' + encodeURIComponent(aranan) : (arsivModu ? '?arsiv=1' : (aktifProje ? '?proje=' + aktifProje : ''))), { headers: basliklar() });
         const data = await res.json();
         if (($('sohbet-ara').value.trim()) !== aranan) return;  // bu arada yeni arama yazıldı
         liste.textContent = '';
+        if (!aranan) arsivCipiniGuncelle(data.arsiv_adedi);
         if (!data.sohbetler || !data.sohbetler.length) {
-          liste.textContent = aranan ? '"' + aranan + '" geçen sohbet yok.' : (aktifProje ? 'Bu projede henüz sohbet yok. ＋ ile başlat.' : 'Henüz kayıtlı sohbet yok.');
+          liste.textContent = aranan ? '"' + aranan + '" geçen sohbet yok.' : (arsivModu ? 'Arşivde sohbet yok.' : (aktifProje ? 'Bu projede henüz sohbet yok. ＋ ile başlat.' : 'Henüz kayıtlı sohbet yok.'));
           return;
         }
         for (const s of data.sohbetler) {
@@ -1583,7 +1588,12 @@ SOHBET_HTML = """
             listeyiDoldur($('sohbet-ara').value.trim());
           });
           const tasi = sohbetIslemi('📁', 'Projeye taşı', () => projeyeTasi(s));
-          satir.append(ac, sabitle, tasi, adlandir, paylas, sil);
+          const arsivle = sohbetIslemi(s.arsiv ? '↩️' : '🗄️', s.arsiv ? 'Arşivden çıkar' : 'Arşivle', async () => {
+            const r = await fetch('/v1/sohbetler/' + s.id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ arsiv: !s.arsiv }) }).catch(() => null);
+            if (r && r.ok) listeyiDoldur($('sohbet-ara').value.trim());
+          });
+          arsivle.classList.add(s.arsiv ? 'arsivden-cikar' : 'arsivle');
+          satir.append(ac, sabitle, tasi, adlandir, paylas, arsivle, sil);
           liste.appendChild(satir);
         }
       } catch (e) { liste.textContent = 'Sohbetler yüklenemedi: ' + e.message; }
@@ -1759,6 +1769,13 @@ SOHBET_HTML = """
         ok.addEventListener('change', () => ayarKaydet({ oneriler: ok.checked ? 'acik' : 'kapali' }));
         const oy = document.createElement('span'); oy.textContent = 'Cevabın altında sorabileceğin 3 kısa soru öner';
         oe.append(ok, oy); govde.appendChild(oe);
+        const b4 = document.createElement('h3'); b4.textContent = '🧠 Önceki sohbetler'; govde.appendChild(b4);
+        const ge = document.createElement('label'); ge.className = 'model-satiri';
+        const gk = document.createElement('input'); gk.type = 'checkbox'; gk.id = 'gecmis-ayar';
+        gk.checked = a.gecmis_sohbet !== 'kapali'; gk.disabled = !a.yonetici;
+        gk.addEventListener('change', () => ayarKaydet({ gecmis_sohbet: gk.checked ? 'acik' : 'kapali' }));
+        const gy = document.createElement('span'); gy.textContent = '“Geçen sefer…”, “daha önce sormuştum” dediğimde önceki sohbetlerime bakıp hatırlasın';
+        ge.append(gk, gy); govde.appendChild(ge);
         hafizaBolumu(a);
         talimatBolumu();
         hatirlaticiBolumu();
@@ -2496,9 +2513,9 @@ SOHBET_HTML = """
         b.textContent = yazi; b.addEventListener('click', isle);
         serit.appendChild(b);
       };
-      cip('Tümü', aktifProje === null, () => { aktifProje = null; projeSeridiniDoldur(); listeyiDoldur(''); });
+      cip('Tümü', aktifProje === null && !arsivModu, () => { aktifProje = null; arsivModu = false; projeSeridiniDoldur(); listeyiDoldur(''); });
       for (const p of projeListesi) {
-        cip('📁 ' + p.ad + ' (' + p.adet + ')', aktifProje === p.id, () => { aktifProje = p.id; projeSeridiniDoldur(); listeyiDoldur(''); });
+        cip('📁 ' + p.ad + ' (' + p.adet + ')', aktifProje === p.id, () => { aktifProje = p.id; arsivModu = false; projeSeridiniDoldur(); listeyiDoldur(''); });
       }
       if (aktifProje) cip('✏️ Düzenle', false, () => projeDuzenle(projeListesi.find((p) => p.id === aktifProje)), 'islem');
       cip('＋ Proje', false, () => projeDuzenle(null), 'islem');
@@ -3084,6 +3101,36 @@ SOHBET_HTML = """
       if (s) s.scrollIntoView({ block: 'center' });
     });
     asistanlariGetir();  // sohbet listesindeki emojiler ve açık sohbetin etiketi için
+    // 🧠 Cevap önceki sohbetlerden yararlandıysa hangi sohbetler olduğu çip olarak gösterilir.
+    function gecmisCipi(balon, son) {
+      if (!son || !son.gecmis || !son.gecmis.length) return;
+      const kutu = document.createElement('div'); kutu.className = 'baglanti-notu gecmis-notu';
+      const e = document.createElement('span'); e.className = 'gecmis-etiket'; e.textContent = '🧠 Hatırladığım sohbet:';
+      kutu.appendChild(e);
+      for (const g of son.gecmis) {
+        const b = document.createElement('button'); b.type = 'button';
+        b.textContent = '🗂️ ' + g.baslik; b.title = 'Bu sohbeti aç';
+        b.addEventListener('click', () => { if (!aktifAkis) sohbetiYukle(g.sohbet); });
+        kutu.appendChild(b);
+      }
+      balon.appendChild(kutu);
+    }
+    // 🗄️ Arşiv: sohbet panelinde ayrı bir filtre
+    var arsivModu = arsivModu || false;
+    function arsivCipiniGuncelle(adet) {
+      const serit = $('proje-seridi');
+      serit.querySelectorAll('.arsiv-cip').forEach((e) => e.remove());
+      if (!adet && !arsivModu) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'proje-cip arsiv-cip' + (arsivModu ? ' secili' : '');
+      b.textContent = '🗄️ Arşiv (' + (adet || 0) + ')';
+      b.addEventListener('click', () => {
+        arsivModu = !arsivModu; aktifProje = null;
+        projeSeridiniDoldur(); listeyiDoldur('');
+      });
+      const once = serit.querySelector('.proje-cip.islem');
+      serit.insertBefore(b, once);
+    }
   </script>
 </body>
 </html>

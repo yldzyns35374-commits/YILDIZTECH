@@ -98,6 +98,7 @@ def _sohbet(s) -> dict:
         "olusturma": _zaman(s.get("olusturma")),
         "guncelleme": _zaman(s.get("guncelleme")),
         "sabit": s.get("sabit") in (1, True),
+        "arsiv": s.get("arsiv") in (1, True),
         "proje": s["proje"][:40] if isinstance(s.get("proje"), str) else None,
         "asistan": s["asistan"][:60] if isinstance(s.get("asistan"), str) else "",
         "mesajlar": mesajlar,
