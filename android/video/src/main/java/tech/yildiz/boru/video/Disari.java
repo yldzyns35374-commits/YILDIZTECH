@@ -1,0 +1,123 @@
+package tech.yildiz.boru.video;
+
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
+
+import androidx.media3.common.C;
+import androidx.media3.common.Effect;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.SpeedParameters;
+import androidx.media3.common.audio.SpeedProvider;
+import androidx.media3.effect.Brightness;
+import androidx.media3.effect.Contrast;
+import androidx.media3.effect.HslAdjustment;
+import androidx.media3.effect.OverlayEffect;
+import androidx.media3.effect.Presentation;
+import androidx.media3.effect.RgbFilter;
+import androidx.media3.effect.ScaleAndRotateTransformation;
+import androidx.media3.effect.StaticOverlaySettings;
+import androidx.media3.effect.TextOverlay;
+import androidx.media3.effect.TextureOverlay;
+import androidx.media3.transformer.Composition;
+import androidx.media3.transformer.EditedMediaItem;
+import androidx.media3.transformer.EditedMediaItemSequence;
+import androidx.media3.transformer.Effects;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Projeyi Media3 Transformer'ın anlayacağı Composition'a çevirir. */
+final class Disari {
+    private Disari() {}
+
+    static Composition olustur(Proje p) {
+        int[] boyut = p.ciktiBoyutu();
+        List<EditedMediaItem> ogeler = new ArrayList<>();
+        for (Klip k : p.klipler) ogeler.add(oge(k, boyut[0], boyut[1], p.orijinalSes));
+        List<EditedMediaItemSequence> diziler = new ArrayList<>();
+        diziler.add(new EditedMediaItemSequence.Builder(ogeler)
+                .experimentalSetForceAudioTrack(true)
+                .build());
+        if (p.muzik != null) {
+            EditedMediaItem muzik = new EditedMediaItem.Builder(MediaItem.fromUri(p.muzik))
+                    .setRemoveVideo(true)
+                    .build();
+            diziler.add(new EditedMediaItemSequence.Builder(
+                    Collections.singleton(C.TRACK_TYPE_AUDIO))
+                    .addItem(muzik)
+                    .setIsLooping(true)
+                    .build());
+        }
+        return new Composition.Builder(diziler).build();
+    }
+
+    private static EditedMediaItem oge(Klip k, int en, int boy, boolean orijinalSes) {
+        MediaItem mi = new MediaItem.Builder()
+                .setUri(k.uri)
+                .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(k.basMs)
+                        .setEndPositionMs(k.sonMs)
+                        .build())
+                .build();
+        List<Effect> video = new ArrayList<>();
+        if (k.dondur != 0) {
+            // Media3'te pozitif açı saat yönünün tersidir
+            video.add(new ScaleAndRotateTransformation.Builder()
+                    .setRotationDegrees(360 - k.dondur)
+                    .build());
+        }
+        Effect filtre = filtre(k.filtre);
+        if (filtre != null) video.add(filtre);
+        video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
+        if (k.yazi != null && !k.yazi.trim().isEmpty()) video.add(yazi(k, boy));
+        EditedMediaItem.Builder b = new EditedMediaItem.Builder(mi)
+                .setRemoveAudio(k.sessiz || !orijinalSes)
+                .setEffects(new Effects(Collections.emptyList(), video));
+        if (k.hiz != 1f) b.setSpeed(new SpeedParameters(sabitHiz(k.hiz), true));
+        return b.build();
+    }
+
+    static Effect filtre(String ad) {
+        switch (ad) {
+            case "siyah_beyaz": return RgbFilter.createGrayscaleFilter();
+            case "negatif": return RgbFilter.createInvertedFilter();
+            case "canli": return new HslAdjustment.Builder().adjustSaturation(35).build();
+            case "soluk": return new HslAdjustment.Builder().adjustSaturation(-45).adjustLightness(5).build();
+            case "parlak": return new Brightness(0.15f);
+            case "kontrast": return new Contrast(0.35f);
+            default: return null;
+        }
+    }
+
+    private static Effect yazi(Klip k, int boy) {
+        SpannableString s = new SpannableString(" " + k.yazi.trim() + " ");
+        int f = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        s.setSpan(new ForegroundColorSpan(Color.WHITE), 0, s.length(), f);
+        s.setSpan(new BackgroundColorSpan(0x99000000), 0, s.length(), f);
+        s.setSpan(new AbsoluteSizeSpan(Math.max(18, boy / 16)), 0, s.length(), f);
+        s.setSpan(new StyleSpan(Typeface.BOLD), 0, s.length(), f);
+        float y = "ust".equals(k.yaziKonum) ? 0.85f : "orta".equals(k.yaziKonum) ? 0f : -0.85f;
+        float cipa = y > 0 ? 1f : y < 0 ? -1f : 0f;
+        StaticOverlaySettings ayar = new StaticOverlaySettings.Builder()
+                .setBackgroundFrameAnchor(0f, y)
+                .setOverlayFrameAnchor(0f, cipa)
+                .build();
+        List<TextureOverlay> liste = new ArrayList<>();
+        liste.add(TextOverlay.createStaticTextOverlay(s, ayar));
+        return new OverlayEffect(liste);
+    }
+
+    private static SpeedProvider sabitHiz(float hiz) {
+        return new SpeedProvider() {
+            @Override public float getSpeed(long zamanUs) { return hiz; }
+            @Override public long getNextSpeedChangeTimeUs(long zamanUs) { return C.TIME_UNSET; }
+        };
+    }
+}

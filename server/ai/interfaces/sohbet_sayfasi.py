@@ -621,6 +621,7 @@ SOHBET_HTML = """
         <button id="kamera-ekle">📸 Fotoğraf çek</button>
         <button id="foto-ekle">🖼️ Fotoğraf ekle</button>
         <button id="video-ekle">🎬 Video ekle</button>
+        <button id="video-duzenle">✂️ Video düzenle (BÖRÜ Video)</button>
         <button id="belge-ekle">📄 Belge ekle (PDF, Word)</button>
         <button id="resim-ciz">🎨 Resim çiz</button>
         <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
@@ -1384,6 +1385,7 @@ SOHBET_HTML = """
         gecmisCipi(balon, son);
         hatirlaticiOlaylari(son);
         gorevOlaylari(son);
+        videoOlaylari(son);
         if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
@@ -3611,6 +3613,22 @@ SOHBET_HTML = """
     $('kontrol-paneli').addEventListener('click', (e) => { if (e.target.id === 'kontrol-paneli') e.target.classList.remove('open'); });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && $('kontrol-paneli').classList.contains('open')) telefonKontrol();
+    });
+    // 🎬 BÖRÜ Video: ayrı uygulama; BÖRÜ sözle verilen ayarları ona aktarır
+    function videoUygulamasiniAc(ayar) {
+      if (window.BoruAndroid && window.BoruAndroid.videoDuzenle) {
+        window.BoruAndroid.videoDuzenle(JSON.stringify(ayar || {}));
+        return true;
+      }
+      addBubble('🎬 BÖRÜ Video yalnızca Android telefonda çalışır: BÖRÜ Video uygulamasını kurup BÖRÜ uygulamasından tekrar dene.', 'ai');
+      return false;
+    }
+    function videoOlaylari(son) {
+      if (son && son.video_duzen) videoUygulamasiniAc(son.video_duzen);
+    }
+    $('video-duzenle').addEventListener('click', () => {
+      ekleMenu.classList.remove('acik');
+      videoUygulamasiniAc({});
     });
   </script>
 </body>

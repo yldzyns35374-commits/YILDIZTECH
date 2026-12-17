@@ -75,6 +75,8 @@ public class MainActivity extends Activity {
     private static final String TAILSCALE_PAKETI = "com.tailscale.ipn";
     /** Google Play sürümü: sunucu modu ve cihaz eşleştirme menüleri yok. */
     static final boolean PLAY = "play".equals(BuildConfig.DAGITIM);
+    static final String VIDEO_PAKETI = "tech.yildiz.boru.video";
+    static final String VIDEO_EYLEMI = "tech.yildiz.boru.video.DUZENLE";
     private static final String KARSILAMA = "karsilama_v1";
 
     private SharedPreferences prefs;
@@ -662,6 +664,25 @@ public class MainActivity extends Activity {
             String j = paylasilan;
             paylasilan = null;
             return j == null ? "" : j;
+        }
+
+        /** 🎬 BÖRÜ Video'yu (ayrı uygulama) sözle verilen ayarlarla açar. */
+        @JavascriptInterface
+        public void videoDuzenle(String ayarJson) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(VIDEO_EYLEMI).setPackage(VIDEO_PAKETI);
+                i.putExtra("ayar", ayarJson == null ? "{}" : ayarJson);
+                try {
+                    startActivity(i);
+                } catch (ActivityNotFoundException e) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("BÖRÜ Video kurulu değil")
+                            .setMessage("Video düzenlemek için BÖRÜ Video uygulamasını kur "
+                                    + "(BORU-Video APK dosyası), sonra tekrar dene.")
+                            .setPositiveButton("Tamam", null)
+                            .show();
+                }
+            });
         }
 
         /** 🩺 Sistem kontrolü: telefon tarafı durum (JSON). Kişisel veri içermez. */

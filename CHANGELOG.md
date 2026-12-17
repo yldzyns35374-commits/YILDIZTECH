@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🎬 BÖRÜ Video (Android sürüm 35, BÖRÜ Video 0.1.0)
+
+- 🎬 Yeni uygulama BÖRÜ Video (`android/video`, ayrı kurulur): üstte önizleme, ortada klip şeridi, altta araçlar. Birden çok video birleştirme, kırpma, bölme, hız (0,25x–4x), ses kapatma, döndürme, 6 filtre, yazı, oran (9:16, 16:9, 1:1), arka plan müziği, çoğaltma, sıralama; kalite seçerek Galeri'ye dışa aktarma ve paylaşma. İnternet izni yok, video telefonda işlenir. Ayrıntı: docs/BORU_VIDEO.md.
+- BÖRÜ'de sözle video düzenleme: "videonun ilk 5 saniyesini kes, sesini kapat" gibi istekler ayarlara çevrilir ve BÖRÜ Video bu ayarlarla açılır; 📎 → ✂️ Video düzenle. Soru cümleleri düzenleme sayılmaz.
+- 36 yeni test (905 → 941).
+
 ## Yayınlanmamış — Sistem kontrolü, görev yedeği (Android sürüm 34)
 
 - 🩺 Sistem kontrolü (⋮ → 🩺 Sistem kontrolü): sohbet (Groq), web araması, fotoğraf anlama ve resim çizme gerçek servislerle kısa sabit isteklerle tek tek denenir; her biri ✅/❌, süre ve anlaşılır neden (anahtar yok, yerel mod, HTTP hatası…) gösterir. Telefonda bildirim izni (❌ ise "İzin ver") ve pil tasarrufu (⚠️ ise "Ayarla") da kontrol edilir; ayardan dönünce durum yenilenir. "📋 Sonucu kopyala" sürüm bilgisiyle birlikte paylaşılabilir bir rapor verir (anahtar içermez).

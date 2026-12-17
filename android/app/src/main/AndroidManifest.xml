@@ -23,6 +23,8 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- 🎬 BÖRÜ Video: ayrı kurulan video düzenleyici -->
+        <package android:name="tech.yildiz.boru.video" />
     </queries>
 
     <application

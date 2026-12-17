@@ -29,6 +29,7 @@ from server.ai.core import (
     derin_arastirma,
     hatirlatici,
     kisisel_hafiza,
+    video_duzen,
     web_arama,
     zamanli_gorev,
 )
@@ -366,6 +367,22 @@ class BoruBrain:
         if self._gorevler is None:
             self._gorevler = zamanli_gorev.GorevDeposu()
         return self._gorevler
+
+    def _video_komutu(self, text: str) -> Reply | None:
+        """🎬 Sözle video düzenleme: ayarları BÖRÜ Video uygulamasına aktarır."""
+        ayar = video_duzen.coz(text)
+        if ayar is None:
+            return None
+        satirlar = video_duzen.ozet(ayar)
+        metin = "🎬 BÖRÜ Video'yu açıyorum."
+        if satirlar:
+            metin += " Şu ayarları hazırladım:\n" + "\n".join(f"- {x}" for x in satirlar)
+        return Reply(
+            metin,
+            hint="(Videonu seç, ayarları önizlemede kontrol et ve ⬆️ Dışa aktar'a bas. "
+            "Video telefonundan çıkmaz.)",
+            ek={"video_duzen": ayar},
+        )
 
     def _gorev_komutlari(self, text: str, low: str) -> Reply | None:
         """🔁 Zamanlanmış görevler: kur, listele, sil."""
@@ -1165,6 +1182,8 @@ class BoruBrain:
             return reply
 
         if reply := self._gorev_komutlari(text, low):
+            return reply
+        if reply := self._video_komutu(text):
             return reply
         if reply := self._hatirlatici_komutlari(text, low):
             return reply
