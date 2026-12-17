@@ -169,7 +169,11 @@ public class MainActivity extends Activity {
                 if (dosyaGeriCagrisi != null) dosyaGeriCagrisi.onReceiveValue(null);
                 dosyaGeriCagrisi = geri;
                 try {
-                    startActivityForResult(params.createIntent(), REQ_DOSYA);
+                    Intent secici = params.createIntent();
+                    if (params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) {
+                        secici.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    }
+                    startActivityForResult(secici, REQ_DOSYA);
                 } catch (ActivityNotFoundException e) {
                     dosyaGeriCagrisi = null;
                     Toast.makeText(MainActivity.this, R.string.no_picker, Toast.LENGTH_LONG).show();
@@ -386,6 +390,22 @@ public class MainActivity extends Activity {
             return sonuc.toString();
         }
 
+        /** Sohbeti (Markdown metin) telefonun paylaş menüsüyle gönderir. */
+        @JavascriptInterface
+        public void paylas(String baslik, String metin) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_SUBJECT, baslik == null ? "BÖRÜ sohbeti" : baslik);
+                i.putExtra(Intent.EXTRA_TEXT, metin == null ? "" : metin);
+                try {
+                    startActivity(Intent.createChooser(i, getString(R.string.paylas_baslik)));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, R.string.paylas_yok, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         /** Sohbetteki rehberden: resim anahtarı penceresini açar. */
         @JavascriptInterface
         public void resimAnahtari() {
@@ -445,8 +465,15 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQ_DOSYA) {
             if (dosyaGeriCagrisi != null) {
-                dosyaGeriCagrisi.onReceiveValue(
-                        WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+                Uri[] secilen = null;
+                ClipData coklu = data == null ? null : data.getClipData();
+                if (resultCode == RESULT_OK && coklu != null && coklu.getItemCount() > 0) {
+                    secilen = new Uri[coklu.getItemCount()];
+                    for (int i = 0; i < secilen.length; i++) secilen[i] = coklu.getItemAt(i).getUri();
+                } else {
+                    secilen = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                }
+                dosyaGeriCagrisi.onReceiveValue(secilen);
                 dosyaGeriCagrisi = null;
             }
             return;
@@ -456,6 +483,9 @@ public class MainActivity extends Activity {
                 : data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
         if (resultCode == RESULT_OK && res != null && !res.isEmpty()) {
             web.evaluateJavascript("window.__boruVoiceResult(" + JSONObject.quote(res.get(0)) + ")", null);
+        } else {
+            // Vazgeçildi ya da duyulmadı: sesli sohbet modu kapanabilsin
+            web.evaluateJavascript("window.__boruVoiceError&&window.__boruVoiceError('iptal')", null);
         }
     }
 
@@ -514,7 +544,7 @@ public class MainActivity extends Activity {
             return true;
         } else if (id == R.id.menu_resim_key) {
             anahtarSor("resim_key", R.string.resim_key_title, R.string.resim_key_message,
-                    "sk_… / pk_…", "set_resim_anahtari");
+                    "sk_…", "set_resim_anahtari");
             return true;
         } else if (id == R.id.menu_privacy) {
             if (baseUrl != null) web.loadUrl(baseUrl + "gizlilik");
@@ -564,6 +594,10 @@ public class MainActivity extends Activity {
                 .setView(box)
                 .setPositiveButton(R.string.save, (d, w) -> {
                     String key = input.getText().toString().trim();
+                    if (key.contains("…") || key.endsWith("...")) {
+                        Toast.makeText(this, R.string.key_kesik, Toast.LENGTH_LONG).show();
+                        return;
+                    }
                     prefs.edit().putString(tercih, key).apply();
                     if (Python.isStarted()) {
                         Python.getInstance().getModule("boru_android").callAttr(pyFonksiyon, key);

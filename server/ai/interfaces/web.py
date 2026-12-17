@@ -16,7 +16,7 @@ from flask import Flask, Response, jsonify, render_template_string, request, sen
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from server.ai.core import ayarlar, belge, config
+from server.ai.core import ayarlar, belge, config, kisisel_hafiza
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
@@ -305,15 +305,34 @@ def _sor(s: _Soru, **akis):
         if sd is not None:
             brain.history = sd.gecmis(s.sohbet_id)
         if belgeler and not _komut_mu(s.metin):
-            reply = brain.belge_sor(s.metin, belge.baglam_kur(belgeler, s.metin), **akis)
+            reply = brain.belge_sor(
+                s.metin,
+                belge.baglam_kur(belgeler, s.metin),
+                cihaz_id=s.kimlik.cihaz_id,
+                **akis,
+            )
         else:
             reply = brain.handle(
                 s.metin, kapsamlar=s.kimlik.kapsamlar, cihaz_id=s.kimlik.cihaz_id, **akis
             )
         if sd is not None:
-            sd.ekle(s.sohbet_id, "Sen", s.metin)
-            sd.ekle(s.sohbet_id, "BÖRÜ", reply.full)
+            reply.ids = (
+                sd.ekle(s.sohbet_id, "Sen", s.metin),
+                sd.ekle(s.sohbet_id, "BÖRÜ", reply.full),
+            )
     return reply
+
+
+def _cevap_govdesi(s: _Soru, reply) -> dict:
+    """Cevapla birlikte gönderilen ek bilgiler: sohbet, mesaj kimlikleri, yeni hatırlananlar."""
+    govde: dict = {}
+    if s.sohbet_id is not None:
+        govde["sohbet"] = s.sohbet_id
+    if ids := getattr(reply, "ids", None):
+        govde["soru_id"], govde["cevap_id"] = ids
+    if reply.hafiza:
+        govde["hafiza"] = [{"id": b["id"], "metin": b["metin"]} for b in reply.hafiza]
+    return govde
 
 
 @app.route("/ask", methods=["POST"])
@@ -324,10 +343,7 @@ def ask():
     except _IstekHatasi as e:
         return e.cevap
     reply = _sor(s)
-    govde = {"reply": reply.full, "answer": reply.full}
-    if s.sohbet_id is not None:
-        govde["sohbet"] = s.sohbet_id
-    return jsonify(govde)
+    return jsonify({"reply": reply.full, "answer": reply.full, **_cevap_govdesi(s, reply)})
 
 
 @app.route("/ask/akis", methods=["POST"])
@@ -355,12 +371,12 @@ def ask_akis():
                 on_parca=lambda p: olaylar.put({"tur": "parca", "metin": p}),
                 iptal=iptal.is_set,
             )
-            son = {"tur": "son", "reply": reply.full}
+            son = {"tur": "son", "reply": reply.full, **_cevap_govdesi(s, reply)}
         except Exception:  # beyin hatayı zaten yakalar; bu son savunma hattı
             log.exception("Akan cevap üretilemedi")
             son = {"tur": "son", "reply": "Bir sorun oldu, tekrar dener misin?"}
-        if s.sohbet_id is not None:
-            son["sohbet"] = s.sohbet_id
+            if s.sohbet_id is not None:
+                son["sohbet"] = s.sohbet_id
         olaylar.put(son)
         olaylar.put(None)
 
@@ -383,10 +399,14 @@ def ask_akis():
 @app.route("/v1/sohbetler", methods=["GET"])
 @kapsam_gerekli(kapsam.SOHBET)
 def sohbetler():
-    return jsonify({"sohbetler": SohbetDeposu().liste(kimlik().cihaz_id)})
+    aranan = (request.args.get("ara") or "").strip()[:100]
+    sd = SohbetDeposu()
+    if aranan:
+        return jsonify({"sohbetler": sd.ara(kimlik().cihaz_id, aranan), "ara": aranan})
+    return jsonify({"sohbetler": sd.liste(kimlik().cihaz_id)})
 
 
-@app.route("/v1/sohbetler/<int:sohbet_id>", methods=["GET", "DELETE"])
+@app.route("/v1/sohbetler/<int:sohbet_id>", methods=["GET", "DELETE", "PATCH"])
 @kapsam_gerekli(kapsam.SOHBET)
 def sohbet(sohbet_id: int):
     sd = SohbetDeposu()
@@ -395,6 +415,11 @@ def sohbet(sohbet_id: int):
     if request.method == "DELETE":
         sd.sil(sohbet_id)
         return jsonify({"tamam": True})
+    if request.method == "PATCH":
+        baslik = str(_json().get("baslik") or "").strip()
+        if not baslik:
+            return jsonify({"hata": "Başlık boş olamaz."}), 400
+        return jsonify({"baslik": sd.yeniden_adlandir(sohbet_id, baslik)})
     return jsonify(
         {
             "id": sohbet_id,
@@ -402,6 +427,57 @@ def sohbet(sohbet_id: int):
             "belgeler": sd.belge_listesi(sohbet_id),
         }
     )
+
+
+@app.route("/v1/sohbetler/<int:sohbet_id>/kes", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def sohbeti_kes(sohbet_id: int):
+    """Düzenle / yeniden üret: {"mesaj": id} kullanıcı mesajını ve sonrasını siler."""
+    sd = SohbetDeposu()
+    if not sd.sahibi_mi(sohbet_id, kimlik().cihaz_id):
+        return jsonify({"hata": "Sohbet bulunamadı."}), 404
+    mesaj = _json().get("mesaj")
+    if not isinstance(mesaj, int) or isinstance(mesaj, bool):
+        return jsonify({"hata": "Mesaj kimliği gerekli."}), 400
+    metin = sd.kes(sohbet_id, mesaj)
+    if metin is None:
+        return jsonify({"hata": "Bu mesaj düzenlenemez."}), 404
+    return jsonify({"metin": metin})
+
+
+# --- Kişisel hafıza: her cihaz yalnızca kendi bilgilerini görür ve yönetir ---
+@app.route("/v1/hafiza", methods=["GET", "POST", "DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kisisel_hafiza_uc():
+    k = kimlik()
+    hafiza = brain.kisisel
+    if request.method == "POST":
+        try:
+            b = hafiza.ekle(k.cihaz_id, str(_json().get("metin") or ""), "elle")
+        except kisisel_hafiza.HafizaHatasi as e:
+            return jsonify({"hata": str(e)}), 400
+        if b is None:
+            return jsonify({"hata": "Bu bilgi zaten var."}), 409
+        return jsonify(b), 201
+    if request.method == "DELETE":
+        return jsonify({"silinen": hafiza.hepsini_sil(k.cihaz_id)})
+    return jsonify({"bilgiler": hafiza.liste(k.cihaz_id), "mod": kisisel_hafiza.mod()})
+
+
+@app.route("/v1/hafiza/<int:bilgi_id>", methods=["PATCH", "DELETE"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kisisel_bilgi(bilgi_id: int):
+    k = kimlik()
+    if request.method == "DELETE":
+        bulundu = brain.kisisel.sil(k.cihaz_id, bilgi_id)
+    else:
+        try:
+            bulundu = brain.kisisel.guncelle(k.cihaz_id, bilgi_id, str(_json().get("metin") or ""))
+        except kisisel_hafiza.HafizaHatasi as e:
+            return jsonify({"hata": str(e)}), 400
+    if not bulundu:
+        return jsonify({"hata": "Bilgi bulunamadı."}), 404
+    return jsonify({"tamam": True})
 
 
 @app.route("/v1/belge", methods=["POST"])
@@ -439,10 +515,19 @@ def belge_yukle():
     sd.belge_ekle(sohbet_id, b.ad, b.metin, b.sayfa)
     bilgi = f"{b.sayfa} sayfa, " if b.sayfa else ""
     etiket = f"[📄 {b.ad} — {bilgi}{len(b.metin):,} karakter]".replace(",", ".")
-    ilk_soru = soru or "Bu belgeyi kısaca özetle: ne anlatıyor, önemli noktaları neler?"
+    if data.get("sessiz"):  # birden çok dosya: sonuncusu dışındakiler yalnızca eklenir
+        sd.ekle(sohbet_id, "Sen", etiket)
+        return jsonify({"reply": "", "sohbet": sohbet_id, "etiket": etiket})
+    ilk_soru = soru or (
+        "Bu belgeyi kısaca özetle: ne anlatıyor, önemli noktaları neler?"
+        if len(sd.belge_listesi(sohbet_id)) < 2
+        else "Yüklediğim belgeleri kısaca özetle: her biri ne anlatıyor, önemli noktaları neler?"
+    )
     with brain_lock:
         brain.history = sd.gecmis(sohbet_id)
-        reply = brain.belge_sor(ilk_soru, belge.baglam_kur(sd.belgeler(sohbet_id), ilk_soru))
+        reply = brain.belge_sor(
+            ilk_soru, belge.baglam_kur(sd.belgeler(sohbet_id), ilk_soru), cihaz_id=k.cihaz_id
+        )
         sd.ekle(sohbet_id, "Sen", f"{etiket} {soru}".strip())
         sd.ekle(sohbet_id, "BÖRÜ", reply.full)
     return jsonify(
@@ -507,6 +592,8 @@ def _ayar_ozeti() -> dict:
         "web_arama_modlari": list(ayarlar.WEB_ARAMA_MODLARI),
         "bulut_hazir": groq.api_anahtari() is not None,
         "resim_anahtarli": resim_uret._anahtar() is not None,
+        "kisisel_hafiza": kisisel_hafiza.mod(),
+        "kisisel_hafiza_modlari": list(kisisel_hafiza.MODLAR),
     }
 
 
@@ -540,6 +627,10 @@ def ayarlari_degistir():
         if data.get("web_arama") not in ayarlar.WEB_ARAMA_MODLARI:
             return jsonify({"hata": "Geçersiz web araması ayarı."}), 400
         degisen["web_arama"] = data["web_arama"]
+    if "kisisel_hafiza" in data:
+        if data.get("kisisel_hafiza") not in kisisel_hafiza.MODLAR:
+            return jsonify({"hata": "Geçersiz kişisel hafıza ayarı."}), 400
+        degisen["kisisel_hafiza"] = data["kisisel_hafiza"]
     if not degisen:
         return jsonify({"hata": "Değişecek ayar yok."}), 400
     ayarlar.yaz(**degisen)

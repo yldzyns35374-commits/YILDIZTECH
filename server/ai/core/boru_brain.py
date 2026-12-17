@@ -13,14 +13,14 @@ import logging
 import re
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from server.ai import anayasa
 from server.ai.ajan import Ajan, AjanDeposu, varsayilan_kayit
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
-from server.ai.core import ayarlar, cihaz, config, web_arama
+from server.ai.core import ayarlar, cihaz, config, kisisel_hafiza, web_arama
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
 from server.ai.core.cloud import ask_cloud, belge_cevabi, get_api_key, is_online, web_cevabi
@@ -52,6 +52,22 @@ NEGATIVE = {"👎", "begenmedim", "yanlis cevap", "kotu cevap"}
 RESEARCH_PATTERN = re.compile(r"^ara[sş]t[ıi]r\s*:\s*(.+)$", re.IGNORECASE)
 LEARN_PATTERN = re.compile(r"^(?:öğren|ogren)\s*:\s*(.+)$", re.IGNORECASE)
 CIZ_PATTERN = re.compile(r"^(?:çiz|ciz|resim çiz|resim ciz)\s*:\s*(.+)$", re.IGNORECASE)
+HATIRLA_PATTERN = re.compile(
+    r"^(?:bunu\s+)?(?:hat[ıi]rla|akl[ıi]nda\s+tut|unutma)\s*[:,]\s*(.+)$", re.IGNORECASE
+)
+HAFIZA_LISTESI = {
+    "hakkımda ne biliyorsun",
+    "hakkimda ne biliyorsun",
+    "beni ne kadar tanıyorsun",
+    "beni ne kadar taniyorsun",
+    "neleri hatırlıyorsun",
+    "neleri hatirliyorsun",
+    "hatırladıkların",
+    "hatirladiklarin",
+    "kişisel hafıza",
+    "kisisel hafiza",
+}
+HAFIZA_TEMIZLE = {"hakkımdakileri unut", "hakkimdakileri unut", "beni unut"}
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
@@ -181,6 +197,8 @@ class Reply:
     text: str
     exit: bool = False
     hint: str = ""
+    hafiza: list = field(default_factory=list)  # bu turda kişisel hafızaya eklenenler
+    ids: tuple = ()  # sohbete kaydedilen (soru, cevap) mesaj kimlikleri
 
     @property
     def full(self) -> str:
@@ -241,6 +259,88 @@ class BoruBrain:
         self._iptal: Callable[[], bool] | None = None
         self.gelisim_arka_plan = True  # 'kendini onar' testleri uzun sürer: ayrı iş parçacığında
         self.son_onarim = None
+        self._kisisel: kisisel_hafiza.KisiselHafiza | None = None
+
+    # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
+    @property
+    def kisisel(self) -> kisisel_hafiza.KisiselHafiza:
+        if self._kisisel is None:
+            self._kisisel = kisisel_hafiza.KisiselHafiza()
+        return self._kisisel
+
+    def _sistem(self) -> str:
+        """Kişilik talimatı + (açıksa) bu cihazın kullanıcısı hakkında bilinenler."""
+        temel = self.persona.system_prompt()
+        if kisisel_hafiza.mod() == "kapali":
+            return temel
+        try:
+            ek = self.kisisel.baglam(self._cihaz_id)
+        except Exception:  # hafıza okunamazsa cevap yine verilir
+            logging.getLogger(__name__).exception("Kişisel hafıza okunamadı")
+            ek = ""
+        return f"{temel}\n\n{ek}" if ek else temel
+
+    def _ogrenmeyi_baslat(self, mesaj: str):
+        """Mesajdan kişisel bilgi çıkarmayı cevapla aynı anda başlatır (bekletmez)."""
+        if (
+            not kisisel_hafiza.cikarma_acik()
+            or self.mode == "yerel"
+            or not kisisel_hafiza.ipucu_var_mi(mesaj)
+        ):
+            return None
+        sonuc: list = []
+        hafiza, cihaz_id = self.kisisel, self._cihaz_id
+
+        def calis():
+            try:
+                sonuc.extend(kisisel_hafiza.ogren(hafiza, cihaz_id, mesaj))
+            except Exception:
+                logging.getLogger(__name__).exception("Kişisel bilgi çıkarılamadı")
+
+        t = threading.Thread(target=calis, name="boru-hafiza", daemon=True)
+        t.start()
+        return t, sonuc
+
+    @staticmethod
+    def _ogrenmeyi_bitir(is_, reply: Reply | None, bekle: float = 4.0) -> Reply | None:
+        if is_ is None or reply is None:
+            return reply
+        t, sonuc = is_
+        t.join(bekle)  # geç kalırsa yine kaydedilir, yalnızca bu cevapta gösterilmez
+        reply.hafiza = list(sonuc)
+        return reply
+
+    def _kisisel_komutlar(self, text: str, low: str) -> Reply | None:
+        if m := HATIRLA_PATTERN.match(text):
+            try:
+                b = self.kisisel.ekle(self._cihaz_id, m.group(1), "elle")
+            except kisisel_hafiza.HafizaHatasi as e:
+                return Reply(str(e))
+            if b is None:
+                return Reply("Bunu zaten biliyorum. 🐺")
+            return Reply(
+                f"Tamam, aklımda: {b['metin']} 🧠",
+                hint="(Hatırladıklarımı görmek için: hakkımda ne biliyorsun)",
+                hafiza=[b],
+            )
+        if low.rstrip("?! ").strip() in HAFIZA_LISTESI:
+            bilgiler = self.kisisel.liste(self._cihaz_id)
+            if not bilgiler:
+                return Reply(
+                    "Henüz senin hakkında bir şey bilmiyorum. Kendinden bahset ya da "
+                    "'hatırla: …' yaz.",
+                    hint="(⋮ → ⚙️ Yapay zekâ ayarları → 🧠 Kişisel hafıza)",
+                )
+            satirlar = "\n".join(f"- {b['metin']}" for b in bilgiler)
+            kapali = " (şu an kapalı)" if kisisel_hafiza.mod() == "kapali" else ""
+            return Reply(
+                f"🧠 Senin hakkında hatırladıklarım{kapali}:\n{satirlar}",
+                hint="(Silmek için: unut: kelime — ya da ⋮ → ⚙️ Yapay zekâ ayarları)",
+            )
+        if low.strip("!. ") in HAFIZA_TEMIZLE:
+            n = self.kisisel.hepsini_sil(self._cihaz_id)
+            return Reply(f"Tamam, senin hakkında hatırladığım {n} bilgiyi sildim.")
+        return None
 
     # --- Öğrenme motoru (OLS-2 genişletmesi) ---
     @property
@@ -615,6 +715,10 @@ class BoruBrain:
         if not is_online():
             return None
         soru = self.history[-1][1] if self.history else ""
+        is_ = self._ogrenmeyi_baslat(soru)
+        return self._ogrenmeyi_bitir(is_, self._bulut_cevabi_uret(soru))
+
+    def _bulut_cevabi_uret(self, soru: str) -> Reply | None:
         # Güncel bilgi: önce internette ara; olmazsa normal bulut cevabına düş
         guncel = ayarlar.web_arama() == "otomatik" and web_arama.gerekli_mi(soru)
         if guncel and (web := self._web_ile(self.history)) is not None:
@@ -622,7 +726,7 @@ class BoruBrain:
         self._status("Buluttan düşünüyorum... ☁️")
         reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
         akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
-        cevap, err = ask_cloud(self.history, reliable, system=self.persona.system_prompt(), **akis)
+        cevap, err = ask_cloud(self.history, reliable, system=self._sistem(), **akis)
         if not cevap:
             self._bulut_hatasi = err or ""
             return None
@@ -664,7 +768,7 @@ class BoruBrain:
 
     def _web_ile(self, gecmis: list[tuple[str, str]]) -> Reply | None:
         self._status("İnternette arıyorum... 🌐")
-        metin, kaynaklar, hata = web_cevabi(gecmis, system=self.persona.system_prompt())
+        metin, kaynaklar, hata = web_cevabi(gecmis, system=self._sistem())
         if not metin:
             self._web_hatasi = hata or "cevap yok"
             return None
@@ -686,9 +790,11 @@ class BoruBrain:
         on_status: Callable[[str], None] | None = None,
         on_parca: Callable[[str], None] | None = None,
         iptal: Callable[[], bool] | None = None,
+        cihaz_id: int | None = None,
     ) -> Reply:
         """Sohbete yüklenmiş belgelerin ilgili parçalarıyla cevap verir."""
         self.son_karar, self._son_secim = None, None
+        self._cihaz_id = cihaz_id
         self._status = on_status or (lambda _msg: None)
         self.history.append(("Sen", soru))
         if self.mode == "yerel":
@@ -707,7 +813,7 @@ class BoruBrain:
                 metin, hata = belge_cevabi(
                     self.history,
                     baglam,
-                    system=self.persona.system_prompt(),
+                    system=self._sistem(),
                     parca=on_parca,
                     iptal=iptal,
                 )
@@ -828,6 +934,9 @@ class BoruBrain:
             return Reply(self.persona.goodbye(), exit=True)
 
         if reply := self._ajan_komutlari(text, low):
+            return reply
+
+        if reply := self._kisisel_komutlar(text, low):
             return reply
 
         if reply := self._gelisim_komutlari(text, low):
@@ -977,6 +1086,8 @@ class BoruBrain:
             q = m.group(1).strip()
             if self.memory.delete(q):
                 return Reply(f"'{q}' bilgisini unuttum. (Kayıt günlüğüne işlendi)")
+            if silinen := self.kisisel.unut(self._cihaz_id, q):
+                return Reply("Tamam, unuttum:\n" + "\n".join(f"- {s}" for s in silinen))
             return Reply(f"Hafızamda '{q}' diye bir kayıt bulamadım.")
 
         if m := MEMSEARCH_PATTERN.match(text):
@@ -1199,9 +1310,7 @@ class BoruBrain:
 
         if engine == "bulut":
             self._status("Buluttan düşünüyorum... ☁️")
-            cloud_answer, err = ask_cloud(
-                self.history, reliable, system=self.persona.system_prompt()
-            )
+            cloud_answer, err = ask_cloud(self.history, reliable, system=self._sistem())
             if cloud_answer:
                 self.last_cloud = (text, cloud_answer)
                 self._turn_source = "bulut"

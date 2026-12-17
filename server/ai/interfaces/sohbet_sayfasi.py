@@ -268,6 +268,41 @@ SOHBET_HTML = """
     .ayar-not { color: var(--soluk); font-size: .82rem; margin: .2rem 0; }
     #ayar-paneli .ikincil { background: none; border: none; color: var(--soluk); padding: .6rem; cursor: pointer; }
     .bildir.kopyala:hover, .bildir.kopyala:focus { color: var(--mavi-acik); }
+    .alt-bilgi .bildir { margin-right: 0; }
+    .alt-bilgi .bildir:not(:has(~ .bildir)) { margin-right: auto; }
+    .bildir.duzenle:hover, .bildir.yeniden:hover, .bildir.paylas:hover { color: var(--mavi-acik); }
+    .hafiza-notu { margin-top: .45rem; font-size: .8rem; color: #b9f0cf; display: flex; flex-wrap: wrap; gap: .25rem .5rem; align-items: center; }
+    .hafiza-notu button { background: none; border: 1px solid rgba(185,240,207,.4); color: #b9f0cf; border-radius: 8px; padding: .05rem .45rem; font-size: .75rem; cursor: pointer; }
+    #duzenleme { display: none; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 .7rem .35rem; padding: .35rem .7rem; border-radius: 10px; background: rgba(73,150,255,.16); color: #cfe0ff; font-size: .85rem; }
+    #duzenleme.acik { display: flex; }
+    #duzenleme button { background: none; border: none; color: var(--soluk); font-size: 1rem; cursor: pointer; }
+    #sohbet-ara { background: #050b1c; color: var(--yazi); border: 1px solid rgba(73,150,255,.4); border-radius: 10px; padding: .55rem .7rem; font-size: .95rem; }
+    .sohbet-eslesme { font-size: .75rem; color: #b9cdf2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sohbet-islem { background: none; border: none; cursor: pointer; font-size: .95rem; opacity: .7; padding: .35rem .25rem; }
+    .hafiza-satiri { display: flex; align-items: flex-start; gap: .4rem; padding: .35rem .45rem; border-radius: 10px; background: rgba(73,150,255,.07); font-size: .88rem; }
+    .hafiza-satiri span { flex: 1; }
+    .hafiza-satiri small { color: var(--soluk); font-size: .7rem; display: block; }
+    .hafiza-satiri button { background: none; border: none; color: var(--soluk); cursor: pointer; font-size: .9rem; }
+    .hafiza-ekle { display: flex; gap: .4rem; }
+    .hafiza-durum { color: #ff9aa5; }
+    .hafiza-durum:empty { display: none; }
+    .hafiza-ekle input { flex: 1; min-width: 0; background: #050b1c; color: var(--yazi); border: 1px solid rgba(73,150,255,.4); border-radius: 10px; padding: .5rem; font-size: .9rem; }
+    .hafiza-ekle button, .hafiza-sil-hepsi { background: var(--mavi); color: white; border: none; border-radius: 10px; padding: .45rem .7rem; cursor: pointer; }
+    .hafiza-sil-hepsi { background: none; border: 1px solid rgba(255,120,135,.5); color: #ff9aa5; align-self: flex-start; font-size: .82rem; }
+    #sesli-mod { position: fixed; inset: 0; z-index: 12; background: rgba(3, 8, 22, 0.94); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 1.4rem; padding: 1.5rem; text-align: center; }
+    #sesli-mod.open { display: flex; }
+    #sesli-halka { width: 140px; height: 140px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #7cc4ff, #2a6fdc 70%); box-shadow: 0 0 40px rgba(73,150,255,.6); transition: transform .3s; }
+    #sesli-mod.dinliyor #sesli-halka { animation: nabiz 1.2s ease-in-out infinite; }
+    #sesli-mod.konusuyor #sesli-halka { animation: nabiz .6s ease-in-out infinite; background: radial-gradient(circle at 35% 30%, #9cf0c4, #1f9e66 70%); }
+    #sesli-mod.dusunuyor #sesli-halka { animation: nabiz 2s ease-in-out infinite; opacity: .7; }
+    @keyframes nabiz { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    #sesli-durum { font-size: 1.15rem; color: #cfe0ff; min-height: 1.5em; }
+    #sesli-son { color: var(--soluk); font-size: .9rem; max-width: 30rem; max-height: 30vh; overflow-y: auto; }
+    #sesli-mod .sesli-dugmeler { display: flex; gap: .8rem; }
+    #sesli-mod button { border: none; border-radius: 999px; padding: .75rem 1.3rem; font-size: 1rem; cursor: pointer; }
+    #sesli-bitir { background: #d6334a; color: white; }
+    #sesli-atla { background: rgba(73,150,255,.25); color: #cfe0ff; }
+    #hafiza-liste { display: flex; flex-direction: column; gap: .3rem; color: var(--soluk); font-size: .85rem; }
     #bildir-pencere {
       position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.8);
       display: none; align-items: flex-end; justify-content: center; padding: 1rem;
@@ -349,6 +384,7 @@ SOHBET_HTML = """
 
     <div id="log" aria-live="polite"></div>
 
+    <div id="duzenleme"><span>✏️ Mesajı düzenliyorsun</span><button id="duzenleme-iptal" type="button" title="Düzenlemeyi bırak" aria-label="Düzenlemeyi bırak">✕</button></div>
     <div class="alt">
       <div id="emojiler"></div>
       <div id="ekle-menu" role="menu">
@@ -356,9 +392,10 @@ SOHBET_HTML = """
         <button id="video-ekle">🎬 Video ekle</button>
         <button id="belge-ekle">📄 Belge ekle (PDF, Word)</button>
         <button id="resim-ciz">🎨 Resim çiz</button>
+        <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
       </div>
-      <input type="file" id="belge-dosya" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain" hidden>
-      <input type="file" id="foto-dosya" accept="image/*" hidden>
+      <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain" hidden>
+      <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
       <input type="file" id="video-dosya" accept="video/*" hidden>
       <div class="kutu">
         <button class="ikon-dugme" id="emoji-dugme" title="Emoji" aria-label="Emoji">
@@ -383,6 +420,8 @@ SOHBET_HTML = """
       <div id="ayar-govde"></div>
       <h3>🔊 Sesli cevap</h3>
       <label class="model-satiri"><input type="checkbox" id="sesli-oku"><span><b>Cevapları sesli oku</b><small>Mikrofonla sorduğunda zaten sesli okunur</small></span></label>
+      <h3>🧠 Kişisel hafıza</h3>
+      <div id="hafiza-govde"></div>
       <h3>🎨 Resim çizme</h3>
       <p id="resim-anahtar-durum" class="ayar-not"></p>
       <div id="resim-anahtar-dugmeler" class="rehber-dugmeler"></div>
@@ -395,9 +434,17 @@ SOHBET_HTML = """
     <div class="kart">
       <h2>💬 Sohbetler</h2>
       <button id="panel-yeni" class="birincil">＋ Yeni sohbet</button>
+      <input id="sohbet-ara" type="search" placeholder="🔎 Sohbetlerde ara" autocomplete="off">
       <div id="sohbet-listesi"></div>
       <button id="panel-kapat" class="ikincil">Kapat</button>
     </div>
+  </div>
+
+  <div id="sesli-mod" role="dialog" aria-modal="true" aria-label="Sesli sohbet">
+    <div id="sesli-halka" role="button" aria-label="Konuş / sözünü kes"></div>
+    <div id="sesli-durum"></div>
+    <div id="sesli-son"></div>
+    <div class="sesli-dugmeler"><button id="sesli-bitir" type="button">Bitir</button></div>
   </div>
 
   <div id="bildir-pencere" role="dialog" aria-modal="true" aria-labelledby="bildir-baslik">
@@ -632,6 +679,87 @@ SOHBET_HTML = """
       scrollBottom();
     }
 
+    // Düzenle / yeniden üret: mesaj kimlikleri sunucudan gelir
+    let duzenlenen = null;  // { id, msg }
+    function msgOf(balon) { return balon.closest('.msg'); }
+    function islemDugmesi(balon, sinif, yazi, baslik, isle) {
+      const bilgi = balon.querySelector('.alt-bilgi');
+      if (!bilgi || bilgi.querySelector('.' + sinif)) return null;
+      const b = document.createElement('button');
+      b.className = 'bildir ' + sinif; b.type = 'button'; b.textContent = yazi; b.title = baslik;
+      b.setAttribute('aria-label', baslik);
+      b.addEventListener('click', isle);
+      const onceki = [...bilgi.querySelectorAll('.bildir')].pop();
+      bilgi.insertBefore(b, onceki ? onceki.nextSibling : bilgi.firstChild);
+      return b;
+    }
+    function sonrakileriSil(msg) {
+      while (msg && msg.nextSibling) msg.nextSibling.remove();
+      if (msg) msg.remove();
+    }
+    function duzenlenebilir(metin) {
+      const m = metin || '';
+      return !m.startsWith('[') && !/^(📄|🎨|📷|🎬)/.test(m);
+    }
+    function mesajIslemleri(benim, balon, soruId, soru) {
+      if (!soruId || !duzenlenebilir(soru)) return;
+      const msg = msgOf(benim);
+      msg.dataset.id = soruId;
+      islemDugmesi(benim, 'duzenle', '✏️', 'Mesajı düzenle', () => duzenlemeyeBasla(soruId, soru, msg));
+      if (balon) {
+        for (const eski of log.querySelectorAll('.bildir.yeniden')) eski.remove();
+        islemDugmesi(balon, 'yeniden', '🔁', 'Yeniden üret', () => yenidenUret(soruId, soru, msg));
+      }
+    }
+    async function sohbetiKes(soruId) {
+      if (!sohbetId) return false;
+      try {
+        const res = await fetch('/v1/sohbetler/' + sohbetId + '/kes', { method: 'POST', headers: basliklar(), body: JSON.stringify({ mesaj: soruId }) });
+        return res.ok;
+      } catch (e) { return false; }
+    }
+    function duzenlemeyeBasla(soruId, soru, msg) {
+      if (aktifAkis) return;
+      duzenlenen = { id: soruId, msg };
+      input.value = soru;
+      $('duzenleme').classList.add('acik');
+      dugmeyiGuncelle();
+      input.focus();
+    }
+    function duzenlemeyiBirak() { duzenlenen = null; $('duzenleme').classList.remove('acik'); }
+    function sonrasiVar(msg) {
+      const cevap = msg.nextElementSibling;
+      return !!(cevap && cevap.nextElementSibling);
+    }
+    async function yenidenUret(soruId, soru, msg) {
+      if (aktifAkis) return;
+      if (sonrasiVar(msg) && !confirm('Bu cevaptan sonraki mesajlar silinecek. Devam edilsin mi?')) return;
+      sesDurdur();
+      if (!(await sohbetiKes(soruId))) { addBubble('Bu cevap yeniden üretilemedi.', 'ai'); return; }
+      sonrakileriSil(msg);
+      send(soru);
+    }
+
+    // Kişisel hafıza: bu cevapta öğrenilenler (tek dokunuşla unutulur)
+    function hafizaNotu(balon, bilgiler) {
+      if (!bilgiler || !bilgiler.length) return;
+      const kutu = document.createElement('div');
+      kutu.className = 'hafiza-notu';
+      for (const b of bilgiler) {
+        const s = document.createElement('span');
+        s.textContent = '🧠 Hatırladım: ' + b.metin;
+        const u = document.createElement('button');
+        u.type = 'button'; u.textContent = 'Unut'; u.title = 'Bunu unut';
+        u.addEventListener('click', async () => {
+          const res = await fetch('/v1/hafiza/' + b.id, { method: 'DELETE', headers: basliklar() }).catch(() => null);
+          if (res && (res.ok || res.status === 404)) { s.textContent = '🧠 Unuttum: ' + b.metin; u.remove(); }
+        });
+        kutu.append(s, u);
+      }
+      balon.insertBefore(kutu, balon.querySelector('.alt-bilgi'));
+      scrollBottom();
+    }
+
     // Sohbet: geçerli sohbet numarası (yenilenince kaldığı yerden devam eder)
     const SOHBET_KEY = TOKEN_MODU ? 'boru_sohbet_c' : 'boru_sohbet';
     let sohbetId = parseInt(localStorage.getItem(SOHBET_KEY) || '', 10) || null;
@@ -649,6 +777,7 @@ SOHBET_HTML = """
       if (aktifAkis) aktifAkis.abort();
       sohbetiAyarla(null);
       sesDurdur();
+      duzenlemeyiBirak();
       belgeModu(false);
       log.textContent = '';
       karsilama();
@@ -661,10 +790,19 @@ SOHBET_HTML = """
         const data = await res.json();
         log.textContent = '';
         sohbetiAyarla(id);
-        let sonSoru = '';
+        duzenlemeyiBirak();
+        let sonSoru = '', sonBenim = null, sonId = null;
         for (const m of data.mesajlar) {
-          if (m.rol === 'Sen') { sonSoru = m.metin; addBubble(m.metin, 'user').querySelector('.tik').classList.add('okundu'); }
-          else { const b = addBubble('', 'ai'); balonuDoldur(b, m.metin, sonSoru); }
+          if (m.rol === 'Sen') {
+            sonSoru = m.metin; sonId = m.id;
+            sonBenim = addBubble(m.metin, 'user');
+            sonBenim.querySelector('.tik').classList.add('okundu');
+          } else {
+            const b = addBubble('', 'ai');
+            balonuDoldur(b, m.metin, sonSoru);
+            if (sonBenim) mesajIslemleri(sonBenim, b, sonId, sonSoru);
+            sonBenim = null;
+          }
         }
         if (!data.mesajlar.length) karsilama();
         sesDurdur();
@@ -692,6 +830,14 @@ SOHBET_HTML = """
     async function send(metinIstegi) {
       const text = (metinIstegi || input.value).trim();
       if (!text || aktifAkis) return;
+      if (duzenlenen && !metinIstegi) {
+        const d = duzenlenen;
+        if (sonrasiVar(d.msg) && !confirm('Bu mesajdan sonraki mesajlar silinecek. Devam edilsin mi?')) return;
+        duzenlemeyiBirak();
+        if (!(await sohbetiKes(d.id))) { addBubble('Bu mesaj düzenlenemedi.', 'ai'); return; }
+        sesDurdur();
+        sonrakileriSil(d.msg);
+      }
       const cizIstegi = text.match(/^(?:resim\\s+)?[çc]iz\\s*:\\s*([\\s\\S]+)$/i);
       const cizDogal = !cizIstegi && text.match(/^(?:bana\\s+)?(.{2,300}?)\\s+(?:resmini\\s+|resmi\\s+)?(?:çiz|ciz|çizer misin|çizebilir misin|çizsene|çiz bakalım)[.!?]*$/i);
       if (cizDogal && !/^(nasıl|neden|niye)\\b/i.test(cizDogal[1])) {
@@ -756,6 +902,8 @@ SOHBET_HTML = """
         }
         if (son && son.sohbet) sohbetiAyarla(son.sohbet);
         balonuDoldur(balon, (son && son.reply) || akan || 'Cevap alınamadı.', text);
+        if (son && son.soru_id) mesajIslemleri(benim, balon, son.soru_id, text);
+        if (son && son.hafiza) hafizaNotu(balon, son.hafiza);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
       } catch (e) {
@@ -790,7 +938,9 @@ SOHBET_HTML = """
         sesliSoru = true;
         send();
       };
-      recognition.onerror = (event) => { alert('Ses hatası: ' + event.error); };
+      recognition.onerror = (event) => {
+        if (!['iptal', 'aborted', 'no-speech'].includes(event.error)) alert('Ses hatası: ' + event.error);
+      };
       recognition.start();
     }
 
@@ -927,20 +1077,27 @@ SOHBET_HTML = """
       return balon;
     }
     async function gorselGonder(dosya, tur) {
-      if (!dosya) return;
+      let dosyalar = (Array.isArray(dosya) ? dosya : [dosya]).filter(Boolean);
+      if (!dosyalar.length) return;
+      if (dosyalar.length > 3) {
+        addBubble('Bir seferde en fazla 3 fotoğraf gönderebilirsin; ilk 3’ünü gönderiyorum.', 'ai');
+        dosyalar = dosyalar.slice(0, 3);
+      }
       const soru = input.value.trim();
       input.value = '';
       dugmeyiGuncelle();
       let resimler;
       try {
         durumYaz(tur === 'foto' ? 'fotoğraf hazırlanıyor…' : 'videodan kareler alınıyor…', 'yaziyor');
-        resimler = tur === 'foto' ? await fotoKucult(dosya) : await videoKareleri(dosya);
+        resimler = tur === 'foto'
+          ? (await Promise.all(dosyalar.map(fotoKucult))).flat()
+          : await videoKareleri(dosyalar[0]);
       } catch (err) {
         addBubble(err.message, 'ai');
         durumYaz('Çevrimiçi');
         return;
       }
-      const etiket = (tur === 'foto' ? '📷 Fotoğraf' : '🎬 Video (' + resimler.length + ' kare)') + (soru ? '\\n' + soru : '');
+      const etiket = (tur === 'foto' ? (resimler.length > 1 ? '📷 ' + resimler.length + ' fotoğraf' : '📷 Fotoğraf') : '🎬 Video (' + resimler.length + ' kare)') + (soru ? '\\n' + soru : '');
       const benim = gorselBalonu(resimler[0], etiket);
       durumYaz('yazıyor…', 'yaziyor');
       const balon = yaziyorBalonu();
@@ -958,7 +1115,7 @@ SOHBET_HTML = """
         durumYaz('Bağlantı yok', 'yok');
       }
     }
-    $('foto-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'foto'); e.target.value = ''; });
+    $('foto-dosya').addEventListener('change', (e) => { gorselGonder(Array.from(e.target.files), 'foto'); e.target.value = ''; });
     $('video-dosya').addEventListener('change', (e) => { gorselGonder(e.target.files[0], 'video'); e.target.value = ''; });
 
     // Sohbetler paneli: eski sohbetler, yeni sohbet, silme
@@ -970,34 +1127,80 @@ SOHBET_HTML = """
     async function paneliAc() {
       menu.classList.remove('acik');
       panel.classList.add('open');
+      $('sohbet-ara').value = '';
+      listeyiDoldur('');
+    }
+    let araZamanlayici = null;
+    $('sohbet-ara').addEventListener('input', () => {
+      clearTimeout(araZamanlayici);
+      araZamanlayici = setTimeout(() => listeyiDoldur($('sohbet-ara').value.trim()), 250);
+    });
+    function sohbetIslemi(yazi, baslik, isle) {
+      const b = document.createElement('button');
+      b.className = 'sohbet-islem'; b.type = 'button'; b.textContent = yazi; b.title = baslik;
+      b.setAttribute('aria-label', baslik);
+      b.addEventListener('click', isle);
+      return b;
+    }
+    async function listeyiDoldur(aranan) {
       const liste = $('sohbet-listesi');
       liste.textContent = 'Yükleniyor…';
       try {
-        const res = await fetch('/v1/sohbetler', { headers: basliklar() });
+        const res = await fetch('/v1/sohbetler' + (aranan ? '?ara=' + encodeURIComponent(aranan) : ''), { headers: basliklar() });
         const data = await res.json();
+        if (($('sohbet-ara').value.trim()) !== aranan) return;  // bu arada yeni arama yazıldı
         liste.textContent = '';
-        if (!data.sohbetler || !data.sohbetler.length) { liste.textContent = 'Henüz kayıtlı sohbet yok.'; return; }
+        if (!data.sohbetler || !data.sohbetler.length) {
+          liste.textContent = aranan ? '"' + aranan + '" geçen sohbet yok.' : 'Henüz kayıtlı sohbet yok.';
+          return;
+        }
         for (const s of data.sohbetler) {
           const satir = document.createElement('div');
           satir.className = 'sohbet-satiri' + (s.id === sohbetId ? ' secili' : '');
           const ac = document.createElement('button');
           ac.className = 'sohbet-ac';
           const b = document.createElement('span'); b.className = 'sohbet-baslik'; b.textContent = s.baslik;
+          ac.appendChild(b);
+          if (s.eslesme) { const e = document.createElement('span'); e.className = 'sohbet-eslesme'; e.textContent = s.eslesme; ac.appendChild(e); }
           const t = document.createElement('span'); t.className = 'sohbet-tarih'; t.textContent = tarihYaz(s.guncelleme);
-          ac.append(b, t);
+          ac.appendChild(t);
           ac.addEventListener('click', async () => { panel.classList.remove('open'); await sohbetiYukle(s.id); });
-          const sil = document.createElement('button');
-          sil.className = 'sohbet-sil'; sil.textContent = '🗑'; sil.title = 'Sohbeti sil';
-          sil.addEventListener('click', async () => {
+          const adlandir = sohbetIslemi('✏️', 'Adını değiştir', async () => {
+            const yeni = prompt('Sohbetin yeni adı:', s.baslik);
+            if (!yeni || !yeni.trim()) return;
+            const r = await fetch('/v1/sohbetler/' + s.id, { method: 'PATCH', headers: basliklar(), body: JSON.stringify({ baslik: yeni.trim() }) }).catch(() => null);
+            if (r && r.ok) listeyiDoldur($('sohbet-ara').value.trim());
+          });
+          const paylas = sohbetIslemi('📤', 'Paylaş / dışa aktar', () => sohbetiPaylas(s));
+          const sil = sohbetIslemi('🗑', 'Sohbeti sil', async () => {
             if (!confirm('"' + s.baslik + '" silinsin mi?')) return;
             await fetch('/v1/sohbetler/' + s.id, { method: 'DELETE', headers: basliklar() });
             if (s.id === sohbetId) yeniSohbet();
-            paneliAc();
+            listeyiDoldur($('sohbet-ara').value.trim());
           });
-          satir.append(ac, sil);
+          satir.append(ac, adlandir, paylas, sil);
           liste.appendChild(satir);
         }
       } catch (e) { liste.textContent = 'Sohbetler yüklenemedi: ' + e.message; }
+    }
+    async function sohbetiPaylas(s) {
+      try {
+        const res = await fetch('/v1/sohbetler/' + s.id, { headers: basliklar() });
+        if (!res.ok) return;
+        const data = await res.json();
+        const satirlar = ['# ' + s.baslik, ''];
+        for (const m of data.mesajlar) satirlar.push((m.rol === 'Sen' ? '**Sen:** ' : '**BÖRÜ:** ') + m.metin, '');
+        satirlar.push('— BÖRÜ ile yapılan sohbet');
+        metniPaylas(s.baslik, satirlar.join('\\n'));
+      } catch (e) { alert('Sohbet paylaşılamadı: ' + e.message); }
+    }
+    function metniPaylas(baslik, metin) {
+      if (window.BoruAndroid && window.BoruAndroid.paylas) { window.BoruAndroid.paylas(baslik, metin); return; }
+      if (navigator.share) { navigator.share({ title: baslik, text: metin }).catch(() => {}); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([metin], { type: 'text/markdown' }));
+      a.download = (baslik.replace(/[^\\wçğıöşüÇĞİÖŞÜ -]+/g, '').trim() || 'sohbet') + '.md';
+      document.body.appendChild(a); a.click(); a.remove();
     }
     $('sohbetler-ac').addEventListener('click', paneliAc);
     $('panel-kapat').addEventListener('click', () => panel.classList.remove('open'));
@@ -1073,10 +1276,9 @@ SOHBET_HTML = """
       u.lang = 'tr-TR';
       const tr = speechSynthesis.getVoices().find((v) => (v.lang || '').toLowerCase().startsWith('tr'));
       if (tr) u.voice = tr;
-      u.onend = () => { if (konusanDugme === dugme) sesDugmesiniSifirla(); };
+      u.onend = () => { if (konusanDugme === dugme) konusmaBitti(); };
       speechSynthesis.speak(u);
     }
-    window.__boruSesBitti = sesDugmesiniSifirla;  // Android okuma bitince çağırır
     function sesDugmesi(balon, metin) {
       const bilgi = balon.querySelector('.alt-bilgi');
       if (!bilgi || bilgi.querySelector('.ses')) return;
@@ -1142,12 +1344,80 @@ SOHBET_HTML = """
         sec.disabled = !a.yonetici;
         sec.addEventListener('change', () => ayarKaydet({ web_arama: sec.value }));
         govde.appendChild(sec);
+        hafizaBolumu(a);
         if (!a.yonetici) {
           const n = document.createElement('p'); n.className = 'ayar-not';
-          n.textContent = 'Model ve web aramasını yalnızca BÖRÜ\\'nün sahibi değiştirebilir.';
+          n.textContent = 'Model, web araması ve hafıza ayarını yalnızca BÖRÜ’nün sahibi değiştirebilir.';
           govde.appendChild(n);
         }
       } catch (e) { govde.textContent = 'Ayarlar yüklenemedi: ' + e.message; }
+    }
+    // Kişisel hafıza bölümü (ayarlar paneli)
+    function hafizaBolumu(a) {
+      const kutu = $('hafiza-govde');
+      kutu.textContent = '';
+      const sec = document.createElement('select');
+      const adlar = { otomatik: 'Otomatik: sohbetten öğrensin', elle: 'Yalnızca "hatırla:" deyince', kapali: 'Kapalı (hatırladıklarını kullanmaz)' };
+      for (const k of (a.kisisel_hafiza_modlari || ['otomatik', 'elle', 'kapali'])) {
+        const o = document.createElement('option'); o.value = k; o.textContent = adlar[k] || k;
+        o.selected = k === a.kisisel_hafiza; sec.appendChild(o);
+      }
+      sec.disabled = !a.yonetici;
+      sec.addEventListener('change', () => ayarKaydet({ kisisel_hafiza: sec.value }));
+      const not = document.createElement('p'); not.className = 'ayar-not';
+      not.textContent = 'Kendinden bahsettiğinde (işin, şehrin, ilgi alanların, tercihlerin…) BÖRÜ bunları hatırlar ve sonraki sohbetlerde kullanır. Bilgiler yalnızca bu cihazda durur; şifre, kart ve kimlik numarası asla saklanmaz.';
+      const liste = document.createElement('div'); liste.id = 'hafiza-liste';
+      const ekle = document.createElement('div'); ekle.className = 'hafiza-ekle';
+      const yeni = document.createElement('input'); yeni.maxLength = 200; yeni.placeholder = 'Ör. Kahveyi şekersiz içerim';
+      const ekleDugme = document.createElement('button'); ekleDugme.type = 'button'; ekleDugme.textContent = 'Ekle';
+      ekle.append(yeni, ekleDugme);
+      const hepsi = document.createElement('button'); hepsi.type = 'button'; hepsi.className = 'hafiza-sil-hepsi'; hepsi.textContent = '🗑 Hepsini sil';
+      const durum = document.createElement('p'); durum.className = 'ayar-not hafiza-durum';
+      kutu.append(sec, not, liste, ekle, durum, hepsi);
+      async function istek(yol, yontem, govde) {
+        const res = await fetch(yol, { method: yontem, headers: basliklar(), body: govde ? JSON.stringify(govde) : undefined });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) durum.textContent = d.hata || ('İşlem yapılamadı (HTTP ' + res.status + ')');
+        else durum.textContent = '';
+        return res.ok;
+      }
+      async function doldur() {
+        liste.textContent = 'Yükleniyor…';
+        try {
+          const res = await fetch('/v1/hafiza', { headers: basliklar() });
+          const d = await res.json();
+          liste.textContent = '';
+          hepsi.style.display = d.bilgiler.length ? '' : 'none';
+          if (!d.bilgiler.length) { liste.textContent = 'Henüz senin hakkında bir şey hatırlamıyorum.'; return; }
+          for (const b of d.bilgiler.slice().reverse()) {
+            const satir = document.createElement('div'); satir.className = 'hafiza-satiri';
+            const yazi = document.createElement('span'); yazi.textContent = b.metin;
+            const kaynak = document.createElement('small');
+            kaynak.textContent = b.kaynak === 'otomatik' ? 'sohbetten öğrendi' : 'sen ekledin';
+            yazi.appendChild(kaynak);
+            const duzelt = document.createElement('button'); duzelt.type = 'button'; duzelt.textContent = '✏️'; duzelt.title = 'Düzelt';
+            duzelt.addEventListener('click', async () => {
+              const m = prompt('Bilgiyi düzelt:', b.metin);
+              if (m && m.trim() && m.trim() !== b.metin && await istek('/v1/hafiza/' + b.id, 'PATCH', { metin: m.trim() })) doldur();
+            });
+            const sil = document.createElement('button'); sil.type = 'button'; sil.textContent = '✕'; sil.title = 'Unut';
+            sil.addEventListener('click', async () => { if (await istek('/v1/hafiza/' + b.id, 'DELETE')) doldur(); });
+            satir.append(yazi, duzelt, sil);
+            liste.appendChild(satir);
+          }
+        } catch (e) { liste.textContent = 'Hafıza yüklenemedi: ' + e.message; }
+      }
+      const ekleIslem = async () => {
+        const m = yeni.value.trim();
+        if (!m) return;
+        if (await istek('/v1/hafiza', 'POST', { metin: m })) { yeni.value = ''; doldur(); }
+      };
+      ekleDugme.addEventListener('click', ekleIslem);
+      yeni.addEventListener('keydown', (e) => { if (e.key === 'Enter') ekleIslem(); });
+      hepsi.addEventListener('click', async () => {
+        if (confirm('BÖRÜ’nün senin hakkında hatırladığı her şey silinsin mi?') && await istek('/v1/hafiza', 'DELETE')) doldur();
+      });
+      doldur();
     }
     async function ayarKaydet(degisen) {
       const durum = $('ayar-durum');
@@ -1179,38 +1449,60 @@ SOHBET_HTML = """
         r.readAsDataURL(dosya);
       });
     }
-    async function belgeGonder(dosya) {
-      if (!dosya) return;
-      if (dosya.size > BELGE_AZAMI) { addBubble('Dosya çok büyük (en fazla 10 MB).', 'ai'); return; }
+    async function tekBelge(dosya, soru, sessiz) {
+      const veri = await dosyaOku(dosya);
+      const govde = (ek) => JSON.stringify(Object.assign({ ad: dosya.name, soru, sohbet: sohbetId, sessiz }, ek));
+      let res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: govde({ veri }) });
+      let data = await res.json().catch(() => ({ reply: 'Belge gönderilemedi (HTTP ' + res.status + ').' }));
+      if (res.status === 422 && data.taranmis) {
+        // Sayfalar resim: telefonda resme çevir, görsel modelle okut (OCR)
+        let sayfalar = [];
+        if (window.BoruAndroid && window.BoruAndroid.pdfSayfalari) {
+          durumYaz('sayfalar resimden okunuyor…', 'yaziyor');
+          await new Promise((r) => setTimeout(r, 30));  // durum yazısı görünsün
+          try { sayfalar = JSON.parse(window.BoruAndroid.pdfSayfalari(veri) || '[]'); } catch (e) { sayfalar = []; }
+        }
+        if (sayfalar.length) {
+          res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: govde({ sayfalar }) });
+          data = await res.json().catch(() => ({ reply: 'Sayfalar gönderilemedi (HTTP ' + res.status + ').' }));
+        } else {
+          data = { reply: data.hata + ' Bu PDF’i okuyabilmem için sayfaların ekran görüntüsünü 📎 → Fotoğraf ile gönderebilirsin.' };
+        }
+      }
+      if (data.sohbet) sohbetiAyarla(data.sohbet);
+      if (res.ok) belgeModu(true);
+      return { ok: res.ok, data };
+    }
+    const AZAMI_DOSYA = 5;
+    async function belgeGonder(dosyalar) {
+      dosyalar = Array.from(dosyalar || []).filter(Boolean);
+      if (!dosyalar.length) return;
+      if (dosyalar.length > AZAMI_DOSYA) {
+        addBubble('Bir seferde en fazla ' + AZAMI_DOSYA + ' belge ekleyebilirsin; ilk ' + AZAMI_DOSYA + ' tanesini ekliyorum.', 'ai');
+        dosyalar = dosyalar.slice(0, AZAMI_DOSYA);
+      }
+      const buyuk = dosyalar.find((d) => d.size > BELGE_AZAMI);
+      if (buyuk) { addBubble(buyuk.name + ' çok büyük (en fazla 10 MB).', 'ai'); return; }
       const soru = input.value.trim();
       input.value = '';
       dugmeyiGuncelle();
-      const etiket = '📄 ' + dosya.name + (soru ? '\\n' + soru : '');
+      const etiket = dosyalar.map((d) => '📄 ' + d.name).join('\\n') + (soru ? '\\n' + soru : '');
       const benim = addBubble(etiket, 'user');
-      durumYaz('belge okunuyor…', 'yaziyor');
       const balon = yaziyorBalonu();
+      const hatalar = [];
+      let son = null;
       try {
-        const veri = await dosyaOku(dosya);
-        let res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, veri, soru, sohbet: sohbetId }) });
-        let data = await res.json().catch(() => ({ reply: 'Belge gönderilemedi (HTTP ' + res.status + ').' }));
-        if (res.status === 422 && data.taranmis) {
-          // Sayfalar resim: telefonda resme çevir, görsel modelle okut (OCR)
-          let sayfalar = [];
-          if (window.BoruAndroid && window.BoruAndroid.pdfSayfalari) {
-            durumYaz('sayfalar resimden okunuyor…', 'yaziyor');
-            await new Promise((r) => setTimeout(r, 30));  // durum yazısı görünsün
-            try { sayfalar = JSON.parse(window.BoruAndroid.pdfSayfalari(veri) || '[]'); } catch (e) { sayfalar = []; }
-          }
-          if (sayfalar.length) {
-            res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, sayfalar, soru, sohbet: sohbetId }) });
-            data = await res.json().catch(() => ({ reply: 'Sayfalar gönderilemedi (HTTP ' + res.status + ').' }));
-          } else {
-            data = { reply: data.hata + ' Bu PDF’i okuyabilmem için sayfaların ekran görüntüsünü 📎 → Fotoğraf ile gönderebilirsin.' };
-          }
+        for (let i = 0; i < dosyalar.length; i++) {
+          const sonuncu = i === dosyalar.length - 1;
+          durumYaz(dosyalar.length > 1 ? 'belge okunuyor (' + (i + 1) + '/' + dosyalar.length + ')…' : 'belge okunuyor…', 'yaziyor');
+          const r = await tekBelge(dosyalar[i], sonuncu ? soru : '', !sonuncu);
+          if (sonuncu) son = r;
+          else if (!r.ok) hatalar.push(dosyalar[i].name + ': ' + (r.data.hata || r.data.reply || 'eklenemedi'));
         }
-        if (data.sohbet) { sohbetiAyarla(data.sohbet); belgeModu(true); }
-        balonuDoldur(balon, data.reply || data.hata, etiket);
-        if (res.ok) benim.querySelector('.tik').classList.add('okundu');
+        let metin = (son.data.reply || son.data.hata) || 'Cevap alınamadı.';
+        if (hatalar.length) metin = 'Eklenemeyen belgeler:\\n' + hatalar.map((h) => '- ' + h).join('\\n') + '\\n\\n' + metin;
+        balonuDoldur(balon, metin, etiket);
+        if (son.ok) benim.querySelector('.tik').classList.add('okundu');
         durumYaz('Çevrimiçi');
       } catch (err) {
         balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
@@ -1218,7 +1510,7 @@ SOHBET_HTML = """
       }
     }
     $('belge-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('belge-dosya').click(); });
-    $('belge-dosya').addEventListener('change', (e) => { belgeGonder(e.target.files[0]); e.target.value = ''; });
+    $('belge-dosya').addEventListener('change', (e) => { belgeGonder(e.target.files); e.target.value = ''; });
 
     // Resim çizme: "çiz: tarif" ya da 📎 → 🎨 Resim çiz
     function resmiKaydet(veriUrl) {
@@ -1314,7 +1606,7 @@ SOHBET_HTML = """
       const ol = document.createElement('ol');
       for (const adim of [
         '"🔑 Anahtar al"a bas, açılan sayfada giriş yap (GitHub ya da Google ile).',
-        'API anahtarı oluştur: sk_ ile başlayan (secret) anahtarı seç ve kopyala.',
+        '"Oluştur"a bas; açılan pencerede sk_ ile başlayan anahtarın TAMAMINI hemen kopyala (yalnızca bir kez gösterilir).',
         'Buraya dön, "📋 Anahtarı gir"e bas, yapıştır ve Kaydet’e dokun.',
         '"🔄 Tekrar dene"ye bas.',
       ]) { const li = document.createElement('li'); li.textContent = adim; ol.appendChild(li); }
@@ -1331,6 +1623,75 @@ SOHBET_HTML = """
       const d = $('resim-anahtar-durum');
       if (d) d.textContent = var_ ? '✓ Resim anahtarı girildi' : 'Anahtar yok: resim çizmek için ücretsiz anahtar gerekiyor.';
     };
+
+    // Sesli sohbet: dinle → cevapla → sesli oku → yeniden dinle ("Bitir"e kadar)
+    const sesliMod = $('sesli-mod');
+    let sesliAcik = false, sesliBekliyor = false;
+    function sesliDurum(sinif, yazi) { sesliMod.className = 'open' + (sinif ? ' ' + sinif : ''); $('sesli-durum').textContent = yazi; }
+    function sesTanimaVar() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+    function sesliBaslat() {
+      ekleMenu.classList.remove('acik');
+      menu.classList.remove('acik');
+      if (!sesTanimaVar()) { alert('Bu tarayıcı ses tanımayı desteklemiyor. Chrome ya da BÖRÜ uygulamasını kullan.'); return; }
+      sesliAcik = true;
+      $('sesli-son').textContent = '';
+      sesDurdur();
+      sesliDinle();
+    }
+    function sesliBitir() {
+      sesliAcik = false;
+      sesliBekliyor = false;
+      sesliMod.className = '';
+      sesDurdur();
+    }
+    function sesliDinle() {
+      if (!sesliAcik) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const r = new SR();
+      r.lang = 'tr-TR'; r.interimResults = false; r.maxAlternatives = 1;
+      let duydu = false;
+      r.onresult = async (event) => {
+        duydu = true;
+        const t = String(event.results[0][0].transcript || '').trim();
+        if (!sesliAcik) return;
+        if (!t) { sesliDurum('', 'Seni duyamadım. Konuşmak için halkaya dokun.'); return; }
+        if (/^(bitir|kapat|bitti|sesli sohbeti kapat)[.!]?$/i.test(t)) { sesliBitir(); return; }
+        $('sesli-son').textContent = '“' + t + '”';
+        sesliDurum('dusunuyor', 'Düşünüyorum…');
+        if (aktifAkis) aktifAkis.abort();
+        sesliSoru = true;
+        await send(t);
+        if (!sesliAcik) return;
+        if (konusanDugme) { sesliBekliyor = true; sesliDurum('konusuyor', 'Konuşuyorum… (sözümü kesmek için dokun)'); }
+        else setTimeout(sesliDinle, 400);
+      };
+      r.onerror = (event) => {
+        if (duydu || !sesliAcik) return;
+        if (event.error === 'no-speech') sesliDurum('', 'Seni duyamadım. Konuşmak için halkaya dokun.');
+        else sesliBitir();
+      };
+      sesliDurum('dinliyor', 'Dinliyorum… konuş');
+      try { r.start(); } catch (e) { sesliBitir(); }
+    }
+    function konusmaBitti() {
+      sesDugmesiniSifirla();
+      if (sesliAcik && sesliBekliyor) { sesliBekliyor = false; setTimeout(sesliDinle, 350); }
+    }
+    window.__boruSesBitti = konusmaBitti;  // Android okuma bitince çağırır
+    $('sesli-halka').addEventListener('click', () => {
+      if (!sesliAcik) return;
+      if (sesliMod.classList.contains('konusuyor')) {
+        sesliBekliyor = false;
+        sesDurdur();
+        setTimeout(sesliDinle, 350);
+      } else if (!sesliMod.classList.contains('dinliyor') && !sesliMod.classList.contains('dusunuyor')) {
+        sesliDinle();
+      }
+    });
+    $('sesli-bitir').addEventListener('click', sesliBitir);
+    $('sesli-sohbet').addEventListener('click', sesliBaslat);
+
+    $('duzenleme-iptal').addEventListener('click', () => { duzenlemeyiBirak(); input.value = ''; dugmeyiGuncelle(); });
 
     $('resim-ciz').addEventListener('click', () => {
       ekleMenu.classList.remove('acik');

@@ -12,6 +12,11 @@ from server.ai.core import config
 
 BASLIK_UZUNLUGU = 48
 ROLLER = ("Sen", "BÖRÜ")
+_TR_KUCUK = str.maketrans("Iİ", "ıi")
+
+
+def _kucuk(metin) -> str:
+    return str(metin or "").translate(_TR_KUCUK).lower()
 
 
 def baslik_uret(metin: str) -> str:
@@ -57,6 +62,7 @@ class SohbetDeposu:
     def _baglan(self):
         c = sqlite3.connect(self.yol)
         c.row_factory = sqlite3.Row
+        c.create_function("trkucuk", 1, _kucuk, deterministic=True)
         c.execute("PRAGMA foreign_keys = ON")
         return c
 
@@ -75,15 +81,58 @@ class SohbetDeposu:
             ).fetchone()
         return row is not None
 
-    def ekle(self, sohbet_id: int, rol: str, metin: str) -> None:
+    def ekle(self, sohbet_id: int, rol: str, metin: str) -> int:
         if rol not in ROLLER:
             raise ValueError("Geçersiz rol")
         with closing(self._baglan()) as c, c:
-            c.execute(
+            cur = c.execute(
                 "INSERT INTO mesaj (sohbet_id, rol, metin) VALUES (?, ?, ?)",
                 (sohbet_id, rol, metin),
             )
             c.execute("UPDATE sohbet SET guncelleme = CURRENT_TIMESTAMP WHERE id = ?", (sohbet_id,))
+            return int(cur.lastrowid)
+
+    def kes(self, sohbet_id: int, mesaj_id: int) -> str | None:
+        """Düzenle / yeniden üret: kullanıcının bu mesajını ve sonrasını siler, metnini döndürür.
+
+        Mesaj bu sohbette kullanıcı mesajı değilse hiçbir şey silinmez (None).
+        """
+        with closing(self._baglan()) as c, c:
+            row = c.execute(
+                "SELECT metin FROM mesaj WHERE id = ? AND sohbet_id = ? AND rol = 'Sen'",
+                (mesaj_id, sohbet_id),
+            ).fetchone()
+            if row is None:
+                return None
+            c.execute("DELETE FROM mesaj WHERE sohbet_id = ? AND id >= ?", (sohbet_id, mesaj_id))
+            return row["metin"]
+
+    def yeniden_adlandir(self, sohbet_id: int, baslik: str) -> str:
+        baslik = baslik_uret(baslik)
+        with closing(self._baglan()) as c, c:
+            c.execute("UPDATE sohbet SET baslik = ? WHERE id = ?", (baslik, sohbet_id))
+        return baslik
+
+    def ara(self, cihaz_id: int | None, aranan: str, son: int = 50) -> list[dict]:
+        """Başlıkta ya da mesajlarda geçen sohbetler (Türkçe büyük/küçük harf duyarsız)."""
+        kalip = "%" + _kucuk(aranan).replace("\\", "").replace("%", "").replace("_", "") + "%"
+        with closing(self._baglan()) as c:
+            rows = c.execute(
+                "SELECT s.id, s.baslik, s.guncelleme, "
+                "(SELECT COUNT(*) FROM mesaj WHERE sohbet_id = s.id) AS adet, "
+                "(SELECT metin FROM mesaj WHERE sohbet_id = s.id AND trkucuk(metin) LIKE ? "
+                " ORDER BY id DESC LIMIT 1) AS eslesme "
+                "FROM sohbet s WHERE s.cihaz_id IS ? AND (trkucuk(s.baslik) LIKE ? OR EXISTS "
+                "(SELECT 1 FROM mesaj WHERE sohbet_id = s.id AND trkucuk(metin) LIKE ?)) "
+                "ORDER BY s.guncelleme DESC, s.id DESC LIMIT ?",
+                (kalip, cihaz_id, kalip, kalip, max(1, son)),
+            ).fetchall()
+        sonuc = []
+        for r in rows:
+            d = dict(r)
+            d["eslesme"] = _kesit(d["eslesme"], aranan) if d["eslesme"] else ""
+            sonuc.append(d)
+        return sonuc
 
     def gecmis(self, sohbet_id: int, son: int = 24) -> list[tuple[str, str]]:
         """Beyne verilecek son mesajlar (eskiden yeniye)."""
@@ -97,7 +146,8 @@ class SohbetDeposu:
     def mesajlar(self, sohbet_id: int) -> list[dict]:
         with closing(self._baglan()) as c:
             rows = c.execute(
-                "SELECT rol, metin, ts FROM mesaj WHERE sohbet_id = ? ORDER BY id", (sohbet_id,)
+                "SELECT id, rol, metin, ts FROM mesaj WHERE sohbet_id = ? ORDER BY id",
+                (sohbet_id,),
             ).fetchall()
         return [dict(r) for r in rows]
 
@@ -146,3 +196,14 @@ class SohbetDeposu:
                 (sohbet_id,),
             ).fetchall()
         return [dict(r) for r in rows]
+
+
+def _kesit(metin: str, aranan: str, genislik: int = 70) -> str:
+    """Aramada eşleşen yerin çevresi (liste satırında gösterilir)."""
+    tek = " ".join(metin.split())
+    i = _kucuk(tek).find(_kucuk(aranan).strip())
+    if i < 0:
+        return tek[:genislik] + ("…" if len(tek) > genislik else "")
+    bas = max(0, i - genislik // 3)
+    son = bas + genislik
+    return ("…" if bas else "") + tek[bas:son] + ("…" if son < len(tek) else "")

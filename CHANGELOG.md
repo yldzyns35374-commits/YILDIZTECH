@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ seni tanıyor: kişisel hafıza, düzenle, arama, sesli sohbet (Android sürüm 17)
+- **🧠 Kişisel hafıza:** Kendinden bahsettiğinde (iş, şehir, ilgi alanları, tercihler…) BÖRÜ bunu cevapla aynı anda çıkarır, cevabın altında "🧠 Hatırladım: … [Unut]" diye gösterir ve sonraki sohbetlerde kullanır. Komutlar: `hatırla: …`, `hakkımda ne biliyorsun`, `unut: kelime`, `hakkımdakileri unut`. ⚙️ ayarlarında liste (düzelt/sil/ekle/hepsini sil) ve mod: otomatik / yalnızca "hatırla:" / kapalı. Her cihazın hafızası ayrı; şifre, PIN, kart/kimlik/IBAN/telefon numarası hiç saklanmaz, hassas konular kendiliğinden kaydedilmez. Yeni `core/kisisel_hafiza.py`, `GET/POST/DELETE /v1/hafiza`, `PATCH/DELETE /v1/hafiza/<id>`
+- **✏️ Düzenle / 🔁 Yeniden üret:** her mesajın altında ✏️ (mesajı düzeltip yeniden sor; sonraki mesajlar silinir), son cevapta 🔁. `POST /v1/sohbetler/<id>/kes`; cevaplar artık `soru_id`/`cevap_id` taşır
+- **💬 Sohbetler:** 🔎 arama (başlık ve mesajlarda, Türkçe büyük/küçük harf duyarsız, eşleşen yer gösterilir), ✏️ ad değiştirme, 📤 paylaş / dışa aktar (Android paylaş menüsü; tarayıcıda .md indirme)
+- **🎙️ Sesli sohbet** (📎 menüsü): dinler → cevaplar → sesli okur → yeniden dinler. Halkaya dokununca sözü kesilir; "bitir" deyince ya da Bitir'e basınca kapanır
+- **Birden çok dosya:** en fazla 5 belge ya da 3 fotoğraf birlikte seçilebilir; belgeler aynı sohbete eklenir ve birlikte özetlenir
+- Resim anahtarı penceresi düzeltildi: "isteğe bağlı" ve `pk_` yazmıyor; sonu "…" ile biten (eksik kopyalanmış) anahtar kabul edilmiyor
+- 19 yeni test (635 → 654)
+
 ## Yayınlanmamış — Resim anahtarı rehberi uygulamada (Android sürüm 16)
 - Pollinations artık anahtarsız isteklere HTTP 402 veriyor. Resim anahtar yokken çizilemezse balonda 4 adımlık rehber çıkar: **🔑 Anahtar al** (enter.pollinations.ai'yi açar), **📋 Anahtarı gir** (telefonda anahtar kutusunu açar), **🔄 Tekrar dene**
 - ⋮ → ⚙️ Yapay zekâ ayarları → **🎨 Resim çizme** bölümü: anahtar durumu ve aynı düğmeler
