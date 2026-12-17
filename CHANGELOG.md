@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Sistem kontrolü, görev yedeği (Android sürüm 34)
+
+- 🩺 Sistem kontrolü (⋮ → 🩺 Sistem kontrolü): sohbet (Groq), web araması, fotoğraf anlama ve resim çizme gerçek servislerle kısa sabit isteklerle tek tek denenir; her biri ✅/❌, süre ve anlaşılır neden (anahtar yok, yerel mod, HTTP hatası…) gösterir. Telefonda bildirim izni (❌ ise "İzin ver") ve pil tasarrufu (⚠️ ise "Ayarla") da kontrol edilir; ayardan dönünce durum yenilenir. "📋 Sonucu kopyala" sürüm bilgisiyle birlikte paylaşılabilir bir rapor verir (anahtar içermez).
+- 💾 Zamanlanmış görevler yedeğe eklendi: yedek alınca görevler (istek, günler, saat, duraklatılmış mı) dosyaya yazılır, geri yüklenince aynı görev ikinci kez eklenmez ve telefon alarmları hemen kurulur. Eski yedekler sorunsuz yüklenir.
+- 29 yeni test (876 → 905).
+
 ## Yayınlanmamış — Google Play hazırlığı (Android sürüm 33)
 
 - Play sürümü: bildirim izni ve açılışta alarmları yeniden kurma açıldı (hatırlatıcı ve zamanlanmış görev bildirimleri artık Play sürümünde de gelir); başlıktaki onay rozeti Play sürümünde gösterilmez.

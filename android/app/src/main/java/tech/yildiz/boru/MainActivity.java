@@ -2,6 +2,7 @@ package tech.yildiz.boru;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
@@ -661,6 +662,62 @@ public class MainActivity extends Activity {
             String j = paylasilan;
             paylasilan = null;
             return j == null ? "" : j;
+        }
+
+        /** 🩺 Sistem kontrolü: telefon tarafı durum (JSON). Kişisel veri içermez. */
+        @JavascriptInterface
+        public String sistemDurumu() {
+            JSONObject j = new JSONObject();
+            try {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                PowerManager pm = getSystemService(PowerManager.class);
+                j.put("surum", BuildConfig.VERSION_NAME);
+                j.put("surum_kodu", BuildConfig.VERSION_CODE);
+                j.put("dagitim", BuildConfig.DAGITIM);
+                j.put("android", Build.VERSION.RELEASE);
+                j.put("api", Build.VERSION.SDK_INT);
+                j.put("bildirim", nm != null && nm.areNotificationsEnabled());
+                j.put("pil", pm != null && pm.isIgnoringBatteryOptimizations(getPackageName()));
+            } catch (Exception e) {
+                Log.w("BORU", "sistemDurumu", e);
+            }
+            return j.toString();
+        }
+
+        /** Bildirim izni: sorulabiliyorsa sorar, yoksa uygulamanın bildirim ayarını açar. */
+        @JavascriptInterface
+        public void bildirimIzni() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                        != PackageManager.PERMISSION_GRANTED
+                        && shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")) {
+                    bildirimIzniIste();
+                    return;
+                }
+                try {
+                    startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                } catch (ActivityNotFoundException e) {
+                    bildirimIzniIste();
+                }
+            });
+        }
+
+        /** Pil tasarrufu: tam sürümde istisna ister, Play sürümünde pil ayarları listesini açar. */
+        @JavascriptInterface
+        public void pilAyari() {
+            runOnUiThread(() -> {
+                if (!PLAY) {
+                    pilKisitlamasiniKaldir();
+                    return;
+                }
+                try {
+                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(MainActivity.this, "Pil ayarları açılamadı", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         @JavascriptInterface

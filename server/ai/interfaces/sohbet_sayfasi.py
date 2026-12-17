@@ -270,17 +270,17 @@ SOHBET_HTML = """
     .yuvarlak.dur { background: radial-gradient(circle at 35% 30%, #ff7b88, #d6334a 70%); box-shadow: 0 0 16px rgba(255, 90, 110, 0.7); }
     .yuvarlak.dur .dur-ikon { display: block; }
     .yuvarlak.dur .mikrofon-ikon, .yuvarlak.dur .gonder-ikon { display: none; }
-    #sohbet-paneli, #kayit-paneli {
+    #sohbet-paneli, #kayit-paneli, #kontrol-paneli {
       position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.82);
       display: none; align-items: stretch; justify-content: flex-start;
     }
-    #sohbet-paneli.open, #kayit-paneli.open { display: flex; }
-    #sohbet-paneli .kart, #kayit-paneli .kart {
+    #sohbet-paneli.open, #kayit-paneli.open, #kontrol-paneli.open { display: flex; }
+    #sohbet-paneli .kart, #kayit-paneli .kart, #kontrol-paneli .kart {
       background: #0a1631; border-right: 1px solid rgba(73,150,255,.45); width: min(86vw, 360px);
       padding: 1rem; display: flex; flex-direction: column; gap: .6rem;
       padding-top: calc(1rem + env(safe-area-inset-top));
     }
-    #sohbet-paneli h2, #kayit-paneli h2 { margin: 0; font-size: 1.15rem; }
+    #sohbet-paneli h2, #kayit-paneli h2, #kontrol-paneli h2 { margin: 0; font-size: 1.15rem; }
     #sohbet-listesi { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .3rem; color: var(--soluk); }
     .sohbet-satiri { display: flex; align-items: center; gap: .3rem; border-radius: 12px; }
     .sohbet-satiri.secili { background: rgba(73,150,255,.16); }
@@ -288,8 +288,20 @@ SOHBET_HTML = """
     .sohbet-baslik { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sohbet-tarih { font-size: .75rem; color: var(--soluk); }
     .sohbet-sil { background: none; border: none; cursor: pointer; font-size: 1rem; opacity: .7; padding: .4rem; }
-    #sohbet-paneli .birincil, #kayit-paneli .birincil { background: var(--mavi); color: white; border: none; border-radius: 12px; padding: .75rem; font-size: 1rem; cursor: pointer; }
-    #sohbet-paneli .ikincil, #kayit-paneli .ikincil { background: none; border: none; color: var(--soluk); padding: .6rem; cursor: pointer; }
+    #sohbet-paneli .birincil, #kayit-paneli .birincil, #kontrol-paneli .birincil { background: var(--mavi); color: white; border: none; border-radius: 12px; padding: .75rem; font-size: 1rem; cursor: pointer; }
+    #sohbet-paneli .ikincil, #kayit-paneli .ikincil, #kontrol-paneli .ikincil { background: none; border: none; color: var(--soluk); padding: .6rem; cursor: pointer; }
+    #kontrol-liste { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: .5rem; }
+    .kontrol-satiri { border: 1px solid rgba(73,150,255,.25); border-radius: 12px; padding: .55rem .7rem; }
+    .kontrol-satiri[data-durum="hata"] { border-color: rgba(255,90,110,.55); }
+    .kontrol-satiri[data-durum="uyari"] { border-color: rgba(255,190,80,.55); }
+    .kontrol-ust { display: flex; gap: .45rem; align-items: center; }
+    .kontrol-sure { margin-left: auto; font-size: .75rem; color: var(--soluk); }
+    .kontrol-ayrinti { font-size: .85rem; color: var(--soluk); margin-top: .25rem; overflow-wrap: anywhere; }
+    .kontrol-duzelt { margin-top: .4rem; background: var(--mavi); color: white; border: none; border-radius: 10px; padding: .35rem .8rem; cursor: pointer; }
+    #kontrol-ozet { font-weight: 600; min-height: 1.2em; }
+    #kontrol-surum { font-size: .78rem; color: var(--soluk); }
+    .kontrol-dugmeler { display: flex; gap: .5rem; }
+    .kontrol-dugmeler button { flex: 1; }
     .bildir {
       background: none; border: none; color: var(--soluk); cursor: pointer;
       font-size: 0.8rem; padding: 0 0.35rem 0 0; margin-right: auto; opacity: 0.75;
@@ -456,7 +468,7 @@ SOHBET_HTML = """
     html.acik .sahne { background-image: radial-gradient(ellipse at 50% 100%, rgba(80, 140, 255, 0.14), transparent 60%), linear-gradient(to bottom, rgba(238,243,251,0.15) 0%, rgba(238,243,251,0.2) 30%, rgba(238,243,251,0.88) 48%, var(--gece) 56%), url('/static/boru-arka-plan.jpg'); }
     html.acik header { background: rgba(255, 255, 255, 0.94); border-bottom-color: rgba(31, 111, 224, 0.25); }
     html.acik .alt-baslik, html.acik #durum { color: #4a5a78; }
-    html.acik #menu, html.acik #emojiler, html.acik #ekle-menu, html.acik #sohbet-paneli .kart, html.acik #kayit-paneli .kart, html.acik #ayar-paneli .kart, html.acik #bildir-pencere .kart, html.acik #pair form { background: #ffffff; border-color: rgba(31, 111, 224, 0.3); box-shadow: 0 12px 30px rgba(20, 40, 90, 0.18); color: var(--yazi); }
+    html.acik #menu, html.acik #emojiler, html.acik #ekle-menu, html.acik #sohbet-paneli .kart, html.acik #kayit-paneli .kart, html.acik #kontrol-paneli .kart, html.acik #ayar-paneli .kart, html.acik #bildir-pencere .kart, html.acik #pair form { background: #ffffff; border-color: rgba(31, 111, 224, 0.3); box-shadow: 0 12px 30px rgba(20, 40, 90, 0.18); color: var(--yazi); }
     html.acik .balon { border-color: rgba(31, 111, 224, 0.18); box-shadow: 0 3px 12px rgba(20, 40, 90, 0.1); }
     html.acik .user .balon { background: #dcebff; border-color: rgba(31, 111, 224, 0.55); box-shadow: 0 2px 10px rgba(31, 111, 224, 0.18); }
     html.acik .alt { background: linear-gradient(to bottom, rgba(238, 243, 251, 0), rgba(238, 243, 251, 0.95) 35%); }
@@ -468,7 +480,7 @@ SOHBET_HTML = """
     html.acik .kod { background: #f3f6fb; }
     html.acik .oneri { background: #ffffff; color: #1d3767; border-color: rgba(31, 111, 224, 0.4); }
     html.acik #ayar-paneli select, html.acik #sohbet-ara, html.acik #talimat, html.acik .hafiza-ekle input { background: #f5f8fd; color: var(--yazi); }
-    html.acik #sohbet-paneli, html.acik #kayit-paneli, html.acik #ayar-paneli, html.acik #bildir-pencere { background: rgba(30, 45, 80, 0.45); }
+    html.acik #sohbet-paneli, html.acik #kayit-paneli, html.acik #kontrol-paneli, html.acik #ayar-paneli, html.acik #bildir-pencere { background: rgba(30, 45, 80, 0.45); }
     html.acik #duzenleme { color: #1d3767; }
     html.acik .mod-serit { color: #3b2a8c; }
     html.acik #gorsel-serit { color: #0d6b48; }
@@ -568,6 +580,7 @@ SOHBET_HTML = """
       <button data-komut="karar özeti">📊 Öğrendiklerim</button>
       <button data-komut="hafıza özeti">🧠 Hafıza özeti</button>
       <button data-komut="yardım">❓ Komutlar</button>
+      <button id="kontrol-ac">🩺 Sistem kontrolü</button>
       <button id="android-ayarlar" style="display:none">⚙️ Uygulama ayarları</button>
       <a href="/gizlilik">🔒 Gizlilik politikası</a>
       {% if token_modu %}<button id="cikis">🚪 Bu cihazın eşleşmesini unut</button>{% endif %}
@@ -711,6 +724,17 @@ SOHBET_HTML = """
       <h2>⭐ Kaydedilenler</h2>
       <div id="kayit-listesi"></div>
       <button id="kayit-kapat" class="ikincil">Kapat</button>
+    </div>
+  </div>
+
+  <div id="kontrol-paneli" role="dialog" aria-modal="true" aria-label="Sistem kontrolü">
+    <div class="kart">
+      <h2>🩺 Sistem kontrolü</h2>
+      <div id="kontrol-surum"></div>
+      <div id="kontrol-ozet" aria-live="polite"></div>
+      <div id="kontrol-liste"></div>
+      <div class="kontrol-dugmeler"><button id="kontrol-yeniden" class="birincil" type="button">🔄 Yeniden dene</button><button id="kontrol-kopyala" class="birincil" type="button">📋 Sonucu kopyala</button></div>
+      <button id="kontrol-kapat" class="ikincil" type="button">Kapat</button>
     </div>
   </div>
 
@@ -2496,7 +2520,7 @@ SOHBET_HTML = """
         const veri = await res.json();
         const ad = 'boru-yedek-' + veri.tarih.slice(0, 10) + '.json';
         const sonuc = dosyaIndir(ad, 'application/json', JSON.stringify(veri));
-        const ozet = veri.sohbetler.length + ' sohbet, ' + veri.hafiza.length + ' hafıza bilgisi';
+        const ozet = veri.sohbetler.length + ' sohbet, ' + veri.hafiza.length + ' hafıza bilgisi' + (veri.gorevler && veri.gorevler.length ? ', ' + veri.gorevler.length + ' zamanlanmış görev' : '');
         if (String(sonuc).startsWith('hata')) { yedekDurum('Yedek kaydedilemedi: ' + sonuc.slice(5)); return; }
         const yer = (sonuc === 'kaydedildi' || sonuc === 'indirildi') ? 'İndirilenler (Download) klasörüne' : sonuc + ' konumuna';
         yedekDurum('✓ ' + ad + ' ' + yer + ' kaydedildi (' + ozet + '). Yeni telefona taşıyıp “Yedekten yükle” ile açabilirsin.');
@@ -2515,11 +2539,13 @@ SOHBET_HTML = """
         const res = await fetch('/v1/yedek', { method: 'POST', headers: basliklar(), body: JSON.stringify(veri) });
         const s = await res.json().catch(() => ({}));
         if (!res.ok) { yedekDurum(s.hata || ('Yüklenemedi: HTTP ' + res.status)); return; }
-        let m = '✓ ' + s.sohbet + ' sohbet, ' + s.hafiza + ' hafıza bilgisi, ' + s.hatirlatici + ' hatırlatıcı eklendi';
+        let m = '✓ ' + s.sohbet + ' sohbet, ' + s.hafiza + ' hafıza bilgisi, ' + s.hatirlatici + ' hatırlatıcı' + (s.gorev != null ? ', ' + s.gorev + ' zamanlanmış görev' : '') + ' eklendi';
         if (s.talimat) m += ', cevap tarzı geri geldi';
         if (s.atlanan_sohbet) m += ' (' + s.atlanan_sohbet + ' sohbet zaten vardı)';
         yedekDurum(m + '.');
         hatirlaticilariEsitle();
+        gorevleriEsitle();
+        if (s.gorev) gorevBolumu();
       } catch (err) { yedekDurum('Yüklenemedi: ' + err.message); }
     });
 
@@ -3484,6 +3510,108 @@ SOHBET_HTML = """
     function fotoDuzenlemeMi(metin) {
       return gorselTakip && !!sohbetId && !geciciMod && FOTO_DUZENLE.test(metin) && !/(?<!\\p{L})(?:yazı|metin|türkçe|ingilizce|dil)/iu.test(metin);
     }
+    // 🩺 Sistem kontrolü: bulut özelliklerini gerçek servislerle kısa isteklerle dener
+    const KONTROLLER = [
+      { ad: 'sohbet', baslik: '💬 Sohbet (Groq)' },
+      { ad: 'web', baslik: '🌐 Web araması' },
+      { ad: 'gorsel', baslik: '👁️ Fotoğraf anlama' },
+      { ad: 'resim', baslik: '🎨 Resim çizme' },
+    ];
+    const kontrolDurum = { calisiyor: false, sonuclar: {}, telefon: null };
+    function kontrolSatiri(id, baslik) {
+      let satir = document.getElementById('kontrol-' + id);
+      if (!satir) {
+        satir = document.createElement('div');
+        satir.className = 'kontrol-satiri';
+        satir.id = 'kontrol-' + id;
+        const ust = document.createElement('div'); ust.className = 'kontrol-ust';
+        const ikon = document.createElement('span'); ikon.className = 'kontrol-ikon';
+        const ad = document.createElement('strong'); ad.textContent = baslik;
+        const sure = document.createElement('span'); sure.className = 'kontrol-sure';
+        ust.append(ikon, ad, sure);
+        const ayrinti = document.createElement('div'); ayrinti.className = 'kontrol-ayrinti';
+        satir.append(ust, ayrinti);
+        $('kontrol-liste').appendChild(satir);
+      }
+      return satir;
+    }
+    function kontrolYaz(id, baslik, durum, ayrinti, sureMs, dugme) {
+      const satir = kontrolSatiri(id, baslik);
+      satir.dataset.durum = durum;
+      satir.querySelector('.kontrol-ikon').textContent = { bekliyor: '⏳', ok: '✅', uyari: '⚠️', hata: '❌', sira: '•' }[durum] || '•';
+      satir.querySelector('.kontrol-sure').textContent = sureMs != null ? (sureMs / 1000).toFixed(1) + ' sn' : '';
+      const a = satir.querySelector('.kontrol-ayrinti');
+      a.textContent = ayrinti || '';
+      if (dugme) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'kontrol-duzelt'; b.textContent = dugme.yazi;
+        b.addEventListener('click', dugme.tik);
+        a.appendChild(document.createElement('br')); a.appendChild(b);
+      }
+      kontrolDurum.sonuclar[id] = { baslik, durum, ayrinti: ayrinti || '', sureMs };
+    }
+    function telefonKontrol() {
+      const A = window.BoruAndroid;
+      if (!A || !A.sistemDurumu) return;
+      let d = {};
+      try { d = JSON.parse(A.sistemDurumu() || '{}'); } catch (_) { return; }
+      kontrolDurum.telefon = d;
+      if (d.bildirim) kontrolYaz('bildirim', '🔔 Bildirim izni', 'ok', 'Hatırlatıcı ve zamanlanmış görev bildirimleri gelebilir.');
+      else kontrolYaz('bildirim', '🔔 Bildirim izni', 'hata', 'Kapalı: hatırlatıcı ve görev sonuçları gösterilemez.', null, A.bildirimIzni ? { yazi: 'İzin ver', tik: () => A.bildirimIzni() } : null);
+      if (d.pil) kontrolYaz('pil', '🔋 Pil tasarrufu', 'ok', 'BÖRÜ pil kısıtlamasından muaf; zamanlanmış görevler zamanında çalışır.');
+      else kontrolYaz('pil', '🔋 Pil tasarrufu', 'uyari', 'Kısıtlı: telefon uzun süre kilitliyken görevler gecikebilir. "Kısıtlama yok" seçmen önerilir.', null, A.pilAyari ? { yazi: 'Ayarla', tik: () => A.pilAyari() } : null);
+      $('kontrol-surum').textContent = 'BÖRÜ ' + (d.surum || '?') + ' · Android ' + (d.android || '?');
+    }
+    async function kontrolleriCalistir() {
+      if (kontrolDurum.calisiyor) return;
+      kontrolDurum.calisiyor = true;
+      $('kontrol-yeniden').disabled = true;
+      telefonKontrol();
+      for (const k of KONTROLLER) kontrolYaz(k.ad, k.baslik, 'sira', 'Sırada…');
+      for (const k of KONTROLLER) {
+        kontrolYaz(k.ad, k.baslik, 'bekliyor', 'Deneniyor…');
+        try {
+          const res = await fetch('/v1/kontrol', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: k.ad }) });
+          const s = await res.json().catch(() => ({}));
+          if (!res.ok) kontrolYaz(k.ad, k.baslik, 'hata', s.hata || ('HTTP ' + res.status));
+          else kontrolYaz(k.ad, k.baslik, s.ok ? 'ok' : 'hata', s.ayrinti, s.sure_ms);
+        } catch (e) {
+          kontrolYaz(k.ad, k.baslik, 'hata', 'BÖRÜ sunucusuna ulaşılamadı: ' + e.message);
+        }
+      }
+      const s = Object.values(kontrolDurum.sonuclar);
+      const hata = s.filter((x) => x.durum === 'hata').length;
+      $('kontrol-ozet').textContent = hata ? ('❌ ' + hata + ' sorun bulundu. Ayrıntılar aşağıda.') : '✅ Her şey çalışıyor.';
+      kontrolDurum.calisiyor = false;
+      $('kontrol-yeniden').disabled = false;
+    }
+    function kontrolMetni() {
+      const t = kontrolDurum.telefon;
+      const satirlar = ['🩺 BÖRÜ sistem kontrolü · ' + new Date().toLocaleString('tr-TR')];
+      if (t) satirlar.push('Sürüm ' + t.surum + ' (' + t.dagitim + ') · Android ' + t.android + ' (API ' + t.api + ')');
+      const ikon = { ok: '✅', uyari: '⚠️', hata: '❌', bekliyor: '⏳', sira: '•' };
+      for (const x of Object.values(kontrolDurum.sonuclar)) {
+        satirlar.push(ikon[x.durum] + ' ' + x.baslik + ': ' + x.ayrinti + (x.sureMs != null ? ' (' + (x.sureMs / 1000).toFixed(1) + ' sn)' : ''));
+      }
+      return satirlar.join('\\n');
+    }
+    function kontrolPaneliniAc() {
+      $('menu').classList.remove('acik');
+      $('kontrol-liste').textContent = '';
+      $('kontrol-ozet').textContent = '';
+      $('kontrol-surum').textContent = '';
+      kontrolDurum.sonuclar = {};
+      $('kontrol-paneli').classList.add('open');
+      kontrolleriCalistir();
+    }
+    $('kontrol-ac').addEventListener('click', kontrolPaneliniAc);
+    $('kontrol-yeniden').addEventListener('click', () => { $('kontrol-ozet').textContent = ''; kontrolleriCalistir(); });
+    $('kontrol-kopyala').addEventListener('click', (e) => kopyalaMetin(kontrolMetni(), e.currentTarget));
+    $('kontrol-kapat').addEventListener('click', () => $('kontrol-paneli').classList.remove('open'));
+    $('kontrol-paneli').addEventListener('click', (e) => { if (e.target.id === 'kontrol-paneli') e.target.classList.remove('open'); });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && $('kontrol-paneli').classList.contains('open')) telefonKontrol();
+    });
   </script>
 </body>
 </html>
