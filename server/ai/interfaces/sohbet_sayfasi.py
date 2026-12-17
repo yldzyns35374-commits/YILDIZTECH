@@ -242,6 +242,23 @@ SOHBET_HTML = """
     .bildir.gonderildi { color: #ff9aa5; opacity: 1; cursor: default; }
     .bildir:has(+ .kopyala) { margin-right: 0; }
     .bildir.kopyala { margin-right: auto; }
+    .bildir.kopyala:has(+ .ses), .bildir:has(+ .ses), .bildir.kopyala:has(+ .kaydet), .bildir.kaydet:has(+ .ses) { margin-right: 0; }
+    .bildir.ses { margin-right: auto; }
+    .bildir.ses:hover, .bildir.kaydet:hover { color: var(--mavi-acik); }
+    .uretilen { display: block; width: min(72vw, 320px); border-radius: 12px; margin-bottom: .4rem; }
+    #ayar-paneli { position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.82); display: none; align-items: center; justify-content: center; }
+    #ayar-paneli.open { display: flex; }
+    #ayar-paneli .kart { background: #0a1631; border: 1px solid rgba(73,150,255,.45); border-radius: 18px; width: min(92vw, 420px); max-height: 88vh; overflow-y: auto; padding: 1.1rem; display: flex; flex-direction: column; gap: .45rem; }
+    #ayar-paneli h2 { margin: 0 0 .2rem; font-size: 1.15rem; }
+    #ayar-paneli h3 { margin: .6rem 0 .1rem; font-size: .95rem; color: #cfe0ff; }
+    .model-satiri { display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .5rem; border-radius: 10px; cursor: pointer; }
+    .model-satiri:hover { background: rgba(73,150,255,.1); }
+    .model-satiri input { margin-top: .25rem; accent-color: var(--mavi); }
+    .model-satiri span { display: flex; flex-direction: column; }
+    .model-satiri small { color: var(--soluk); font-size: .78rem; }
+    #ayar-paneli select { background: #050b1c; color: var(--yazi); border: 1px solid rgba(73,150,255,.4); border-radius: 10px; padding: .55rem; font-size: .95rem; }
+    .ayar-not { color: var(--soluk); font-size: .82rem; margin: .2rem 0; }
+    #ayar-paneli .ikincil { background: none; border: none; color: var(--soluk); padding: .6rem; cursor: pointer; }
     .bildir.kopyala:hover, .bildir.kopyala:focus { color: var(--mavi-acik); }
     #bildir-pencere {
       position: fixed; inset: 0; z-index: 11; background: rgba(3, 8, 22, 0.8);
@@ -312,6 +329,7 @@ SOHBET_HTML = """
     <div id="menu" role="menu">
       {% if not token_modu and not play %}<a id="yonetim-link" href="/cihazlar">🔐 Cihazlar ve eşleştirme</a>{% endif %}
       <button id="sohbetler-ac">💬 Sohbetler</button>
+      <button id="ayarlar-ac">⚙️ Yapay zekâ ayarları</button>
       <button data-komut="neden">🧭 Son cevap neden?</button>
       <button data-komut="karar özeti">📊 Öğrendiklerim</button>
       <button data-komut="hafıza özeti">🧠 Hafıza özeti</button>
@@ -328,7 +346,10 @@ SOHBET_HTML = """
       <div id="ekle-menu" role="menu">
         <button id="foto-ekle">🖼️ Fotoğraf ekle</button>
         <button id="video-ekle">🎬 Video ekle</button>
+        <button id="belge-ekle">📄 Belge ekle (PDF, Word)</button>
+        <button id="resim-ciz">🎨 Resim çiz</button>
       </div>
+      <input type="file" id="belge-dosya" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain" hidden>
       <input type="file" id="foto-dosya" accept="image/*" hidden>
       <input type="file" id="video-dosya" accept="video/*" hidden>
       <div class="kutu">
@@ -336,7 +357,7 @@ SOHBET_HTML = """
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M8 14.2c1 1.5 2.4 2.3 4 2.3s3-.8 4-2.3"/><circle cx="9" cy="9.8" r=".9" fill="currentColor"/><circle cx="15" cy="9.8" r=".9" fill="currentColor"/></svg>
         </button>
         <input id="q" placeholder="Mesaj yaz..." autocomplete="off" enterkeyhint="send">
-        <button class="ikon-dugme" id="ekle-dugme" title="Fotoğraf ya da video ekle" aria-label="Fotoğraf ya da video ekle">
+        <button class="ikon-dugme" id="ekle-dugme" title="Ekle: fotoğraf, video, belge, resim çiz" aria-label="Ekle">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.9-8.9a3.7 3.7 0 0 1 5.2 5.2l-8.9 8.9a1.8 1.8 0 0 1-2.6-2.6l8.2-8.2"/></svg>
         </button>
       </div>
@@ -345,6 +366,17 @@ SOHBET_HTML = """
         <svg class="dur-ikon" viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></svg>
         <svg class="gonder-ikon" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.5-7.5a1 1 0 0 0 0-1.8L3.4 3.6a.9.9 0 0 0-1.3 1L4 11l9 1-9 1-1.9 6.4a.9.9 0 0 0 1.3 1z"/></svg>
       </button>
+    </div>
+  </div>
+
+  <div id="ayar-paneli" role="dialog" aria-modal="true" aria-label="Yapay zekâ ayarları">
+    <div class="kart">
+      <h2>⚙️ Yapay zekâ ayarları</h2>
+      <div id="ayar-govde"></div>
+      <h3>🔊 Sesli cevap</h3>
+      <label class="model-satiri"><input type="checkbox" id="sesli-oku"><span><b>Cevapları sesli oku</b><small>Mikrofonla sorduğunda zaten sesli okunur</small></span></label>
+      <p id="ayar-durum" class="ayar-not"></p>
+      <button id="ayar-kapat" class="ikincil">Kapat</button>
     </div>
   </div>
 
@@ -584,6 +616,7 @@ SOHBET_HTML = """
         kb.setAttribute('aria-label', 'Cevabı kopyala');
         kb.addEventListener('click', () => kopyalaMetin(m.textContent, null));
         bilgi.insertBefore(kb, bilgi.querySelector('.bildir').nextSibling);
+        sesDugmesi(balon, ayir > 0 ? tam.slice(0, ayir) : tam);
       }
       scrollBottom();
     }
@@ -604,6 +637,8 @@ SOHBET_HTML = """
     function yeniSohbet() {
       if (aktifAkis) aktifAkis.abort();
       sohbetiAyarla(null);
+      sesDurdur();
+      belgeModu(false);
       log.textContent = '';
       karsilama();
       input.focus();
@@ -621,6 +656,8 @@ SOHBET_HTML = """
           else { const b = addBubble('', 'ai'); balonuDoldur(b, m.metin, sonSoru); }
         }
         if (!data.mesajlar.length) karsilama();
+        sesDurdur();
+        belgeModu(!!(data.belgeler && data.belgeler.length));
         return true;
       } catch (e) { return false; }
     }
@@ -644,6 +681,14 @@ SOHBET_HTML = """
     async function send(metinIstegi) {
       const text = (metinIstegi || input.value).trim();
       if (!text || aktifAkis) return;
+      const cizIstegi = text.match(/^(?:resim\\s+)?[çc]iz\\s*:\\s*([\\s\\S]+)$/i);
+      if (cizIstegi) {
+        if (!metinIstegi) { input.value = ''; dugmeyiGuncelle(); }
+        belgeModu(belgeVar);
+        resimCiz(cizIstegi[1]);
+        return;
+      }
+      belgeModu(belgeVar);  // "Ne çizeyim?" ipucunu geri al
       $('emojiler').classList.remove('acik');
       const benim = addBubble(text, 'user');
       if (!metinIstegi) input.value = '';
@@ -694,8 +739,10 @@ SOHBET_HTML = """
         }
         if (son && son.sohbet) sohbetiAyarla(son.sohbet);
         balonuDoldur(balon, (son && son.reply) || akan || 'Cevap alınamadı.', text);
+        otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
       } catch (e) {
+        sesliSoru = false;
         if (e.name === 'AbortError') {
           balonuDoldur(balon, (akan || '…') + '\\n\\n(⏹ Durduruldu)', text);
           durumYaz('Çevrimiçi');
@@ -723,6 +770,7 @@ SOHBET_HTML = """
       recognition.maxAlternatives = 1;
       recognition.onresult = (event) => {
         input.value = event.results[0][0].transcript;
+        sesliSoru = true;
         send();
       };
       recognition.onerror = (event) => { alert('Ses hatası: ' + event.error); };
@@ -975,6 +1023,224 @@ SOHBET_HTML = """
         }
       });
     }
+
+    // Sesli cevap: Android'de telefonun kendi sesi (TextToSpeech), tarayıcıda speechSynthesis
+    const SESLI_KEY = 'boru_sesli_oku';
+    let sesliOku = localStorage.getItem(SESLI_KEY) === '1';
+    let sesliSoru = false;  // soru mikrofonla sorulduysa cevap sesli okunur
+    let konusanDugme = null;
+    function konusmaMetni(md) {
+      return md.split('**Kaynaklar:**')[0]
+        .replace(/```[\\s\\S]*?```/g, ' (kod bloğu) ')
+        .replace(/https?:\\/\\/\\S+/g, '')
+        .replace(/[*_`#>|]/g, '')
+        .replace(/^\\s*[-•]\\s+/gm, '')
+        .replace(/\\n{2,}/g, '. ')
+        .replace(/\\s+/g, ' ')
+        .replace(/([.!?:])\\.(\\s|$)/g, '$1$2').trim();
+    }
+    function sesDugmesiniSifirla() {
+      if (konusanDugme) { konusanDugme.textContent = '🔊'; konusanDugme.title = 'Sesli oku'; konusanDugme = null; }
+    }
+    function sesDurdur() {
+      if (window.BoruAndroid && window.BoruAndroid.sus) window.BoruAndroid.sus();
+      else if (window.speechSynthesis) speechSynthesis.cancel();
+      sesDugmesiniSifirla();
+    }
+    function seslendir(metin, dugme) {
+      sesDurdur();
+      const t = konusmaMetni(metin || '');
+      if (!t) return;
+      if (dugme) { dugme.textContent = '⏹'; dugme.title = 'Okumayı durdur'; konusanDugme = dugme; }
+      if (window.BoruAndroid && window.BoruAndroid.konus) { window.BoruAndroid.konus(t); return; }
+      if (!window.speechSynthesis) { sesDugmesiniSifirla(); alert('Bu tarayıcı sesli okumayı desteklemiyor.'); return; }
+      const u = new SpeechSynthesisUtterance(t);
+      u.lang = 'tr-TR';
+      const tr = speechSynthesis.getVoices().find((v) => (v.lang || '').toLowerCase().startsWith('tr'));
+      if (tr) u.voice = tr;
+      u.onend = () => { if (konusanDugme === dugme) sesDugmesiniSifirla(); };
+      speechSynthesis.speak(u);
+    }
+    window.__boruSesBitti = sesDugmesiniSifirla;  // Android okuma bitince çağırır
+    function sesDugmesi(balon, metin) {
+      const bilgi = balon.querySelector('.alt-bilgi');
+      if (!bilgi || bilgi.querySelector('.ses')) return;
+      const sb = document.createElement('button');
+      sb.className = 'bildir ses';
+      sb.type = 'button';
+      sb.textContent = '🔊';
+      sb.title = 'Sesli oku';
+      sb.setAttribute('aria-label', 'Sesli oku');
+      sb.addEventListener('click', () => { if (konusanDugme === sb) sesDurdur(); else seslendir(metin, sb); });
+      const once = bilgi.querySelector('.kopyala') || bilgi.querySelector('.bildir');
+      bilgi.insertBefore(sb, once ? once.nextSibling : bilgi.firstChild);
+    }
+    function otomatikSeslendir(balon) {
+      const sb = balon.querySelector('.ses');
+      if (sb && (sesliOku || sesliSoru)) sb.click();
+      sesliSoru = false;
+    }
+
+    // Yapay zekâ ayarları: model, web araması, sesli okuma
+    const ayarPaneli = $('ayar-paneli');
+    async function ayarlariAc() {
+      menu.classList.remove('acik');
+      ayarPaneli.classList.add('open');
+      const govde = $('ayar-govde');
+      govde.textContent = 'Yükleniyor…';
+      $('sesli-oku').checked = sesliOku;
+      try {
+        const res = await fetch('/v1/ayarlar', { headers: basliklar() });
+        const a = await res.json();
+        govde.textContent = '';
+        if (!a.bulut_hazir) {
+          const n = document.createElement('p'); n.className = 'ayar-not';
+          n.textContent = 'Bulut anahtarı (Groq) girilmemiş: model ve web araması anahtarla çalışır.';
+          govde.appendChild(n);
+        }
+        const baslik = document.createElement('h3'); baslik.textContent = '🧠 Model'; govde.appendChild(baslik);
+        for (const m of a.modeller) {
+          const etiket = document.createElement('label'); etiket.className = 'model-satiri';
+          const r = document.createElement('input'); r.type = 'radio'; r.name = 'model'; r.value = m.id;
+          r.checked = m.id === a.model;
+          r.disabled = !a.yonetici || m.mevcut === false;
+          r.addEventListener('change', () => ayarKaydet({ model: m.id }));
+          const yazi = document.createElement('span');
+          const ad = document.createElement('b'); ad.textContent = m.ad;
+          const ac = document.createElement('small');
+          ac.textContent = m.aciklama + (m.mevcut === false ? ' (bu anahtarla kullanılamıyor)' : '');
+          yazi.append(ad, ac);
+          etiket.append(r, yazi);
+          govde.appendChild(etiket);
+        }
+        const b2 = document.createElement('h3'); b2.textContent = '🌐 Web araması'; govde.appendChild(b2);
+        const sec = document.createElement('select'); sec.id = 'web-arama';
+        const adlar = { otomatik: 'Otomatik (güncel sorularda)', komutla: 'Yalnızca "ara:" yazınca', kapali: 'Kapalı' };
+        for (const k of a.web_arama_modlari) {
+          const o = document.createElement('option'); o.value = k; o.textContent = adlar[k] || k;
+          o.selected = k === a.web_arama; sec.appendChild(o);
+        }
+        sec.disabled = !a.yonetici;
+        sec.addEventListener('change', () => ayarKaydet({ web_arama: sec.value }));
+        govde.appendChild(sec);
+        if (!a.yonetici) {
+          const n = document.createElement('p'); n.className = 'ayar-not';
+          n.textContent = 'Model ve web aramasını yalnızca BÖRÜ\\'nün sahibi değiştirebilir.';
+          govde.appendChild(n);
+        }
+      } catch (e) { govde.textContent = 'Ayarlar yüklenemedi: ' + e.message; }
+    }
+    async function ayarKaydet(degisen) {
+      const durum = $('ayar-durum');
+      durum.textContent = 'Kaydediliyor…';
+      try {
+        const res = await fetch('/v1/ayarlar', { method: 'POST', headers: basliklar(), body: JSON.stringify(degisen) });
+        const data = await res.json().catch(() => ({}));
+        durum.textContent = res.ok ? 'Kaydedildi ✓' : (data.hata || ('Kaydedilemedi (HTTP ' + res.status + ')'));
+      } catch (e) { durum.textContent = 'Bağlantı hatası: ' + e.message; }
+    }
+    $('ayarlar-ac').addEventListener('click', ayarlariAc);
+    $('ayar-kapat').addEventListener('click', () => ayarPaneli.classList.remove('open'));
+    ayarPaneli.addEventListener('click', (e) => { if (e.target === ayarPaneli) ayarPaneli.classList.remove('open'); });
+    $('sesli-oku').addEventListener('change', (e) => {
+      sesliOku = e.target.checked;
+      localStorage.setItem(SESLI_KEY, sesliOku ? '1' : '0');
+      if (!sesliOku) sesDurdur();
+    });
+
+    // Belge (PDF, Word, metin): sohbete eklenir, sonraki sorular da belgeye göre cevaplanır
+    const BELGE_AZAMI = 10 * 1024 * 1024;
+    let belgeVar = false;
+    function belgeModu(var_) { belgeVar = var_; input.placeholder = var_ ? 'Belgeye soru sor...' : 'Mesaj yaz...'; }
+    function dosyaOku(dosya) {
+      return new Promise((tamam, hata) => {
+        const r = new FileReader();
+        r.onload = () => tamam(String(r.result).split(',', 2)[1] || '');
+        r.onerror = () => hata(new Error('Dosya okunamadı'));
+        r.readAsDataURL(dosya);
+      });
+    }
+    async function belgeGonder(dosya) {
+      if (!dosya) return;
+      if (dosya.size > BELGE_AZAMI) { addBubble('Dosya çok büyük (en fazla 10 MB).', 'ai'); return; }
+      const soru = input.value.trim();
+      input.value = '';
+      dugmeyiGuncelle();
+      btn.disabled = true; input.disabled = true;
+      const etiket = '📄 ' + dosya.name + (soru ? '\\n' + soru : '');
+      const benim = addBubble(etiket, 'user');
+      durumYaz('belge okunuyor…', 'yaziyor');
+      const balon = yaziyorBalonu();
+      try {
+        const veri = await dosyaOku(dosya);
+        const res = await fetch('/v1/belge', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, veri, soru, sohbet: sohbetId }) });
+        const data = await res.json().catch(() => ({ reply: 'Belge gönderilemedi (HTTP ' + res.status + ').' }));
+        if (data.sohbet) { sohbetiAyarla(data.sohbet); belgeModu(true); }
+        balonuDoldur(balon, data.reply || data.hata, etiket);
+        if (res.ok) benim.querySelector('.tik').classList.add('okundu');
+        durumYaz('Çevrimiçi');
+      } catch (err) {
+        balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
+        durumYaz('Bağlantı yok', 'yok');
+      }
+      btn.disabled = false; input.disabled = false;
+    }
+    $('belge-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('belge-dosya').click(); });
+    $('belge-dosya').addEventListener('change', (e) => { belgeGonder(e.target.files[0]); e.target.value = ''; });
+
+    // Resim çizme: "çiz: tarif" ya da 📎 → 🎨 Resim çiz
+    function resmiKaydet(veriUrl) {
+      if (window.BoruAndroid && window.BoruAndroid.resimKaydet) { window.BoruAndroid.resimKaydet(veriUrl); return; }
+      const a = document.createElement('a');
+      a.href = veriUrl; a.download = 'boru-resim.' + (veriUrl.split(';')[0].split('/')[1] || 'jpg');
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    async function resimCiz(tarif) {
+      tarif = tarif.trim();
+      if (!tarif) return;
+      btn.disabled = true; input.disabled = true;
+      const benim = addBubble('🎨 ' + tarif, 'user');
+      durumYaz('çiziyor…', 'yaziyor');
+      const balon = yaziyorBalonu();
+      try {
+        const res = await fetch('/v1/resim', { method: 'POST', headers: basliklar(), body: JSON.stringify({ tarif, sohbet: sohbetId }) });
+        const data = await res.json().catch(() => ({ hata: 'Resim alınamadı (HTTP ' + res.status + ').' }));
+        if (data.sohbet) sohbetiAyarla(data.sohbet);
+        if (data.resim && data.resim.startsWith('data:image/')) {
+          balonuDoldur(balon, 'İşte çizdiğim resim 🎨', 'çiz: ' + tarif);
+          const img = document.createElement('img');
+          img.className = 'uretilen';
+          img.alt = tarif;
+          img.src = data.resim;
+          balon.insertBefore(img, balon.firstChild);
+          const kaydet = document.createElement('button');
+          kaydet.className = 'bildir kaydet'; kaydet.type = 'button'; kaydet.textContent = '⬇ Kaydet';
+          kaydet.title = 'Resmi kaydet';
+          kaydet.addEventListener('click', () => resmiKaydet(data.resim));
+          const bilgi = balon.querySelector('.alt-bilgi');
+          bilgi.insertBefore(kaydet, bilgi.querySelector('.ses') || null);
+          benim.querySelector('.tik').classList.add('okundu');
+          img.addEventListener('load', scrollBottom);
+        } else {
+          balonuDoldur(balon, data.hata || 'Resim çizilemedi.');
+        }
+        durumYaz('Çevrimiçi');
+      } catch (err) {
+        balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
+        durumYaz('Bağlantı yok', 'yok');
+      }
+      btn.disabled = false; input.disabled = false;
+      input.focus();
+    }
+    $('resim-ciz').addEventListener('click', () => {
+      ekleMenu.classList.remove('acik');
+      const t = input.value.trim();
+      if (t && !/^(resim\\s+)?[çc]iz\\s*:/i.test(t)) { input.value = ''; dugmeyiGuncelle(); resimCiz(t); return; }
+      input.value = 'çiz: ';
+      input.placeholder = 'Ne çizeyim? (ör. karlı dağda bir kurt)';
+      dugmeyiGuncelle();
+      input.focus();
+    });
   </script>
 </body>
 </html>

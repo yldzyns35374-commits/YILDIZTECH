@@ -16,16 +16,17 @@ from flask import Flask, Response, jsonify, render_template_string, request, sen
 from flask_httpauth import HTTPBasicAuth, HTTPTokenAuth, MultiAuth
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from server.ai.core import config
+from server.ai.core import ayarlar, belge, config
 from server.ai.core import icerik_bildirimi as ib
 from server.ai.core.boru_brain import BoruBrain, hafizaya_yazar_mi
 from server.ai.core.memory_sqlite import SqliteMemory
 from server.ai.core.sohbet_deposu import SohbetDeposu
+from server.ai.dil import groq
 from server.ai.guvenlik import EslestirmeHatasi, GuvenlikDeposu, kapsam
 from server.ai.guvenlik.depo import KOD_SURESI_SN
 from server.ai.interfaces.sohbet_sayfasi import SOHBET_HTML
 from server.ai.interfaces.yonetim_sayfasi import YONETIM_HTML
-from server.ai.vision import gorsel
+from server.ai.vision import gorsel, resim_uret
 
 app = Flask(__name__)
 # Fotoğraf/video karesi gönderimi için (en fazla 3 küçültülmüş görsel)
@@ -279,15 +280,36 @@ def _sohbet_coz(data: dict, k: Kimlik, ilk_metin: str) -> int | None:
     raise _IstekHatasi((jsonify({"hata": "Sohbet bulunamadı."}), 404))
 
 
+_KOMUT_KELIMELERI = frozenset(
+    {"kaydet", "neden", "yardım", "yardim", "onayla", "reddet", "👍", "👎", "çık", "cik"}
+)
+
+
+def _komut_mu(metin: str) -> bool:
+    """Belgeli sohbette bile beyne giden komutlar (öğret:, kaydet, neden…)."""
+    low = metin.strip().lower()
+    if low in _KOMUT_KELIMELERI or low.startswith(("benim adım", "mod:", "ton:")):
+        return True
+    bas = low.split(":", 1)[0]
+    return ":" in low and len(bas) <= 20 and " " not in bas.strip()
+
+
 def _sor(s: _Soru, **akis):
-    """Beyne sorar; sohbet varsa geçmişi oradan yükler ve iki mesajı kaydeder."""
+    """Beyne sorar; sohbet varsa geçmişi oradan yükler ve iki mesajı kaydeder.
+
+    Sohbete belge yüklenmişse (komut değilse) soru belgenin ilgili parçalarıyla cevaplanır.
+    """
     sd = SohbetDeposu() if s.sohbet_id is not None else None
     with brain_lock:
+        belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
         if sd is not None:
             brain.history = sd.gecmis(s.sohbet_id)
-        reply = brain.handle(
-            s.metin, kapsamlar=s.kimlik.kapsamlar, cihaz_id=s.kimlik.cihaz_id, **akis
-        )
+        if belgeler and not _komut_mu(s.metin):
+            reply = brain.belge_sor(s.metin, belge.baglam_kur(belgeler, s.metin), **akis)
+        else:
+            reply = brain.handle(
+                s.metin, kapsamlar=s.kimlik.kapsamlar, cihaz_id=s.kimlik.cihaz_id, **akis
+            )
         if sd is not None:
             sd.ekle(s.sohbet_id, "Sen", s.metin)
             sd.ekle(s.sohbet_id, "BÖRÜ", reply.full)
@@ -373,7 +395,132 @@ def sohbet(sohbet_id: int):
     if request.method == "DELETE":
         sd.sil(sohbet_id)
         return jsonify({"tamam": True})
-    return jsonify({"id": sohbet_id, "mesajlar": sd.mesajlar(sohbet_id)})
+    return jsonify(
+        {
+            "id": sohbet_id,
+            "mesajlar": sd.mesajlar(sohbet_id),
+            "belgeler": sd.belge_listesi(sohbet_id),
+        }
+    )
+
+
+@app.route("/v1/belge", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def belge_yukle():
+    """Belgeyi sohbete ekler ve ilk soruyu cevaplar: {"ad", "veri" (base64), "soru", "sohbet"}."""
+    ip = request.remote_addr or "unknown"
+    if rate_limited(ip):
+        return _answer("Çok fazla istek gönderdin. Biraz bekle.", 429)
+    data = _json()
+    soru = str(data.get("soru") or "").strip()
+    if len(soru) > config.max_message_length():
+        return _answer("Sorun çok uzun, biraz kısalt.", 413)
+    try:
+        b = belge.coz(str(data.get("ad") or ""), str(data.get("veri") or ""))
+    except belge.BelgeHatasi as e:
+        return _answer(str(e), 400)
+    k = kimlik()
+    if "sohbet" not in data:
+        data = {**data, "sohbet": None}  # belge her zaman bir sohbete bağlanır
+    try:
+        sohbet_id = _sohbet_coz(data, k, f"📄 {b.ad}")
+    except _IstekHatasi as e:
+        return e.cevap
+    sd = SohbetDeposu()
+    sd.belge_ekle(sohbet_id, b.ad, b.metin, b.sayfa)
+    bilgi = f"{b.sayfa} sayfa, " if b.sayfa else ""
+    etiket = f"[📄 {b.ad} — {bilgi}{len(b.metin):,} karakter]".replace(",", ".")
+    ilk_soru = soru or "Bu belgeyi kısaca özetle: ne anlatıyor, önemli noktaları neler?"
+    with brain_lock:
+        brain.history = sd.gecmis(sohbet_id)
+        reply = brain.belge_sor(ilk_soru, belge.baglam_kur(sd.belgeler(sohbet_id), ilk_soru))
+        sd.ekle(sohbet_id, "Sen", f"{etiket} {soru}".strip())
+        sd.ekle(sohbet_id, "BÖRÜ", reply.full)
+    return jsonify(
+        {"reply": reply.full, "answer": reply.full, "sohbet": sohbet_id, "etiket": etiket}
+    )
+
+
+@app.route("/v1/resim", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def resim_ciz():
+    """Tariften resim üretir: {"tarif": "...", "sohbet": id?} → {"resim": data URL}."""
+    ip = request.remote_addr or "unknown"
+    if rate_limited(ip):
+        return _answer("Çok fazla istek gönderdin. Biraz bekle.", 429)
+    data = _json()
+    tarif = str(data.get("tarif") or "").strip()
+    k = kimlik()
+    try:
+        sohbet_id = _sohbet_coz(data, k, f"🎨 {tarif}")
+    except _IstekHatasi as e:
+        return e.cevap
+    if brain.mode == "yerel":
+        return _answer("Yerel moddayım: resim çizmek için internete çıkmam gerekiyor.", 400)
+    try:
+        r = resim_uret.uret(tarif)
+    except resim_uret.ResimHatasi as e:
+        govde = {"hata": str(e)}
+        if sohbet_id is not None:
+            govde["sohbet"] = sohbet_id
+        return jsonify(govde), 400
+    if sohbet_id is not None:
+        sd = SohbetDeposu()
+        sd.ekle(sohbet_id, "Sen", f"[🎨 Resim çiz: {tarif}]")
+        sd.ekle(sohbet_id, "BÖRÜ", "(Resmi çizdim; resimler sohbet geçmişinde saklanmaz.)")
+    govde = {"resim": r.veri_url, "istem": r.istem}
+    if sohbet_id is not None:
+        govde["sohbet"] = sohbet_id
+    return jsonify(govde)
+
+
+def _ayar_ozeti() -> dict:
+    secili = ayarlar.model()
+    return {
+        "model": secili or groq.GroqModeli().model,
+        "model_uygulamadan": secili is not None,
+        "web_arama": ayarlar.web_arama(),
+        "web_arama_modlari": list(ayarlar.WEB_ARAMA_MODLARI),
+        "bulut_hazir": groq.api_anahtari() is not None,
+        "resim_anahtarli": resim_uret._anahtar() is not None,
+    }
+
+
+@app.route("/v1/ayarlar", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def ayarlari_getir():
+    """Yapay zekâ ayarları ve seçilebilir modeller (Groq'ta erişilebilenler işaretli)."""
+    mevcut = groq.modelleri_getir()
+    modeller = [
+        {**m, "mevcut": None if mevcut is None else m["id"] in mevcut} for m in ayarlar.MODELLER
+    ]
+    return jsonify({**_ayar_ozeti(), "modeller": modeller, "yonetici": _yonetici_mi()})
+
+
+def _yonetici_mi() -> bool:
+    return kapsam.YONETIM in kimlik().kapsamlar
+
+
+@app.route("/v1/ayarlar", methods=["POST"])
+@kapsam_gerekli(kapsam.YONETIM)
+def ayarlari_degistir():
+    """{"model": id | null (varsayılan), "web_arama": "otomatik"|"komutla"|"kapali"}."""
+    data = _json()
+    degisen = {}
+    if "model" in data:
+        m = data.get("model")
+        if m is not None and m not in ayarlar.KIMLIKLER:
+            return jsonify({"hata": "Bilinmeyen model."}), 400
+        degisen["model"] = m
+    if "web_arama" in data:
+        if data.get("web_arama") not in ayarlar.WEB_ARAMA_MODLARI:
+            return jsonify({"hata": "Geçersiz web araması ayarı."}), 400
+        degisen["web_arama"] = data["web_arama"]
+    if not degisen:
+        return jsonify({"hata": "Değişecek ayar yok."}), 400
+    ayarlar.yaz(**degisen)
+    depo().denetle("ayar_degisti", kimlik().cihaz_id, **degisen)
+    return jsonify(_ayar_ozeti())
 
 
 @app.route("/v1/gorsel", methods=["POST"])

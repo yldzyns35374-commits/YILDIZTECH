@@ -13,6 +13,11 @@
     <string name="key_cleared">Bulut kapatıldı, BÖRÜ yerel çalışıyor</string>
     <string name="no_picker">Bu cihazda dosya seçici bulunamadı.</string>
     <string name="kopyalandi">Kopyalandı</string>
+    <string name="no_tts">Sesli okuma motoru bulunamadı (Ayarlar → Erişilebilirlik → Metin okuma).</string>
+    <string name="no_tts_tr">Türkçe ses paketi yüklü değil; Ayarlar → Metin okuma\'dan Türkçe sesi indir.</string>
+    <string name="resim_kaydedildi">Resim galeriye kaydedildi (Resimler/BORU)</string>
+    <string name="resim_kaydedilemedi">Resim kaydedilemedi</string>
+    <string name="resim_eski_android">Resmi kaydetmek için Android 10 veya üstü gerekli; ekran görüntüsü alabilirsin.</string>
     <string name="no_voice">Bu cihazda konuşma tanıma bulunamadı.</string>
     <string name="menu_server">Sunucu modu (Tailscale)</string>
     <string name="ok">Tamam</string>

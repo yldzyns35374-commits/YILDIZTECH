@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -15,9 +16,13 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.RecognizerIntent;
 import android.text.InputType;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.Menu;
@@ -44,7 +49,10 @@ import com.chaquo.python.Python;
 
 import org.json.JSONObject;
 
+import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * BÖRÜ'yü telefonda çalıştırır: Python çekirdeği (Chaquopy) yerel bir web
@@ -62,6 +70,9 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private WebView web;
+    private TextToSpeech tts;
+    private boolean ttsHazir = false;
+    private String ttsBekleyen = null;
     private TextView status;
     private String baseUrl;
     private String user;
@@ -232,7 +243,108 @@ public class MainActivity extends Activity {
             + "window.__boruVoiceError=function(e){var r=window.__boruRec;"
             + "if(r&&r.onerror)r.onerror({error:e});};})();";
 
+    /** Metni Türkçe sesli okur; uzun metin cümle sınırlarında parçalanır. */
+    private void sesliOku(String metin) {
+        if (tts == null) {
+            ttsBekleyen = metin;
+            tts = new TextToSpeech(this, durum -> runOnUiThread(() -> {
+                if (durum != TextToSpeech.SUCCESS) {
+                    Toast.makeText(this, R.string.no_tts, Toast.LENGTH_LONG).show();
+                    sesBitti();
+                    return;
+                }
+                int dil = tts.setLanguage(new Locale("tr", "TR"));
+                if (dil == TextToSpeech.LANG_MISSING_DATA || dil == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    Toast.makeText(this, R.string.no_tts_tr, Toast.LENGTH_LONG).show();
+                }
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String id) { }
+                    @Override public void onDone(String id) { if ("boru-son".equals(id)) sesBitti(); }
+                    @Override public void onError(String id) { sesBitti(); }
+                    @Override public void onStop(String id, boolean kesildi) { sesBitti(); }
+                });
+                ttsHazir = true;
+                if (ttsBekleyen != null) { String b = ttsBekleyen; ttsBekleyen = null; sesliOku(b); }
+            }));
+            return;
+        }
+        if (!ttsHazir) { ttsBekleyen = metin; return; }
+        int sinir = Math.min(3500, TextToSpeech.getMaxSpeechInputLength() - 100);
+        List<String> parcalar = new ArrayList<>();
+        String kalan = metin;
+        while (kalan.length() > sinir) {
+            int kes = Math.max(kalan.lastIndexOf(". ", sinir), kalan.lastIndexOf(' ', sinir));
+            if (kes < sinir / 2) kes = sinir;
+            parcalar.add(kalan.substring(0, kes + 1));
+            kalan = kalan.substring(kes + 1);
+        }
+        parcalar.add(kalan);
+        for (int i = 0; i < parcalar.size(); i++) {
+            String id = i == parcalar.size() - 1 ? "boru-son" : "boru-" + i;
+            tts.speak(parcalar.get(i), i == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, id);
+        }
+    }
+
+    private void sesBitti() {
+        runOnUiThread(() -> {
+            if (web != null) web.evaluateJavascript("window.__boruSesBitti&&window.__boruSesBitti()", null);
+        });
+    }
+
+    /** Üretilen resmi galeriye (Resimler/BÖRÜ) kaydeder. İzin gerekmez (Android 10+). */
+    private void resmiGaleriyeKaydet(String veriUrl) {
+        if (Build.VERSION.SDK_INT < 29) {
+            Toast.makeText(this, R.string.resim_eski_android, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            int virgul = veriUrl.indexOf(',');
+            if (!veriUrl.startsWith("data:image/") || virgul < 0) return;
+            String tur = veriUrl.substring(5, veriUrl.indexOf(';'));
+            byte[] bayt = Base64.decode(veriUrl.substring(virgul + 1), Base64.DEFAULT);
+            String uzanti = tur.endsWith("png") ? "png" : tur.endsWith("webp") ? "webp" : "jpg";
+            ContentValues cv = new ContentValues();
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "boru-" + System.currentTimeMillis() + "." + uzanti);
+            cv.put(MediaStore.Images.Media.MIME_TYPE, tur);
+            cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/BORU");
+            Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            if (uri == null) throw new IllegalStateException("MediaStore");
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new IllegalStateException("akış yok");
+                out.write(bayt);
+            }
+            Toast.makeText(this, R.string.resim_kaydedildi, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Log.w("BORU", "Resim kaydedilemedi", e);
+            Toast.makeText(this, R.string.resim_kaydedilemedi, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+        super.onDestroy();
+    }
+
     private class VoiceBridge {
+        /** Cevabı Türkçe sesli okur (telefonun kendi metin okuma motoru). */
+        @JavascriptInterface
+        public void konus(String metin) {
+            if (metin == null || metin.trim().isEmpty()) return;
+            runOnUiThread(() -> sesliOku(metin));
+        }
+
+        @JavascriptInterface
+        public void sus() {
+            runOnUiThread(() -> { if (tts != null) tts.stop(); ttsBekleyen = null; });
+        }
+
+        @JavascriptInterface
+        public void resimKaydet(String veriUrl) {
+            if (veriUrl == null || veriUrl.length() > 16 * 1024 * 1024) return;
+            runOnUiThread(() -> resmiGaleriyeKaydet(veriUrl));
+        }
+
         /** Cevap ya da kod bloğunu panoya kopyalar (WebView'da navigator.clipboard güvenilir değil). */
         @JavascriptInterface
         public void kopyala(String metin) {

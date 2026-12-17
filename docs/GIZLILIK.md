@@ -12,10 +12,12 @@ BÖRÜ, telefonunda çalışan, öğrenen bir Türkçe yapay zekâ asistanıdır
 
 ## Telefonunda saklananlar
 - Sohbet mesajların ve BÖRÜ'nün cevapları (bağlam ve alışkanlık önerileri için olay günlüğünde).
-- Sohbet geçmişi: ⋮ → 💬 Sohbetler listesindeki sohbetler. Fotoğraf/video sorularında yalnızca yazdığın soru ve cevap tutulur, görselin kendisi tutulmaz.
+- Sohbet geçmişi: ⋮ → 💬 Sohbetler listesindeki sohbetler. Bir sohbete belge (PDF, Word, metin) eklediysen belgenin yazısı da o sohbetle birlikte saklanır; sohbeti silince belge de silinir. Fotoğraf/video sorularında yalnızca yazdığın soru ve cevap tutulur, görselin kendisi tutulmaz.
 - Hafıza: senin öğrettiğin bilgiler, kaydettiğin bulut cevapları, araştırmayla öğrenilen bilgiler ve kaynak adresleri.
 - Geri bildirimlerin (👍/👎, düzeltmeler), karar istatistikleri, görev geçmişi, hata kayıtları ve güvenlik denetim kaydı.
 - Ayarlar ve girersen Groq API anahtarın.
+
+Ayarlar → ⚙️ Yapay zekâ ayarları'nda seçtiğin model ve web araması tercihi de telefonda tutulur. Çizdirdiğin resimler saklanmaz; yalnızca ⬇ Kaydet dersen galerine (Resimler/BORU) kaydedilir.
 
 Eklediğin fotoğraf ve videolar telefonda saklanmaz (yalnızca sohbet ekranında küçük bir önizleme olarak görünür, uygulama kapanınca kaybolur).
 
@@ -26,6 +28,14 @@ Bu veriler uygulamanın özel klasöründe durur; diğer uygulamalar okuyamaz. A
 **Groq (yalnızca kendi anahtarını girersen).** Sohbet sorularına cevap üretmek için o sohbetteki son mesajların (en çok 24), hafızandan en çok 20 kayıt ve BÖRÜ'nün kişilik talimatı Groq'a (api.groq.com) gönderilir. Anahtar girmezsen hiçbir mesaj Groq'a gitmez. Groq'un veri işleme koşulları için Groq'un kendi gizlilik politikasına bak.
 
 **Fotoğraf ve video analizi (yalnızca 📎 ile eklediğinde ve Groq anahtarın varsa).** Seçtiğin fotoğraf telefonunda küçültülür ve tek bir görsel olarak, videodan ise yalnızca üç durağan kare (başı, ortası, sonu; ses yok) yazdığın soruyla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez. BÖRÜ görselleri hafızaya ya da diske kaydetmez; yalnızca o cevap için kullanır. Görsellerdeki yüzlerden kişi tanıma yapılmaz.
+
+**Web araması (yalnızca Groq anahtarın varsa).** "ara: soru" yazdığında ya da güncel bilgi isteyen bir soru sorduğunda (ör. kur, haber, maç; ayarlardan kapatılabilir), sorun ve o sohbetin son mesajları (en çok 8) Groq'un arama sistemine (groq/compound) gönderilir. Aramayı Groq yapar; bulunan sayfaların adresleri cevabın altında gösterilir.
+
+**Belge okuma (yalnızca 📎 → Belge ekle ile eklediğinde ve Groq anahtarın varsa).** Belgenin yazısı telefonunda çıkarılır; her soruda belgenin soruyla ilgili parçaları (en çok yaklaşık 10.000 karakter) sorunla birlikte Groq'a gönderilir. Dosyanın kendisi gönderilmez.
+
+**Resim çizme (yalnızca "çiz:" ya da 🎨 ile istediğinde).** Yazdığın tarif, Groq anahtarın varsa önce Groq'a (İngilizce isteme çevirmek ve uygunsuz istekleri ayıklamak için), sonra resmi üreten Pollinations'a (image.pollinations.ai ya da gen.pollinations.ai) gönderilir. Yalnızca tarif metni gider; kim olduğun ya da başka sohbet içeriği gitmez.
+
+**Sesli cevap.** 🔊 ile ya da sesli okuma açıkken cevaplar telefonundaki Android metin okuma motoruyla okunur; metin BÖRÜ tarafından bir yere gönderilmez.
 
 **Vikipedi ve Vikiveri (bilgi araştırması).** "öğren: konu", "araştır: konu" yazdığında ya da BÖRÜ'nün bilmediği bir bilgi sorusu sorduğunda, yalnızca konu adı tr.wikipedia.org, en.wikipedia.org ve www.wikidata.org'a gönderilir.
 

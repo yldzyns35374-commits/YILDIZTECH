@@ -43,6 +43,15 @@ class SohbetDeposu:
                     ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
                 CREATE INDEX IF NOT EXISTS mesaj_sohbet ON mesaj(sohbet_id, id);
+                CREATE TABLE IF NOT EXISTS belge (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    sohbet_id INTEGER NOT NULL REFERENCES sohbet(id) ON DELETE CASCADE,
+                    ad TEXT NOT NULL,
+                    metin TEXT NOT NULL,
+                    sayfa INTEGER NOT NULL DEFAULT 0,
+                    ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS belge_sohbet ON belge(sohbet_id, id);
                 """)
 
     def _baglan(self):
@@ -105,3 +114,35 @@ class SohbetDeposu:
     def sil(self, sohbet_id: int) -> None:
         with closing(self._baglan()) as c, c:
             c.execute("DELETE FROM sohbet WHERE id = ?", (sohbet_id,))
+
+    # --- Sohbete yüklenen belgeler (PDF, Word, metin) ---
+    AZAMI_BELGE = 5
+
+    def belge_ekle(self, sohbet_id: int, ad: str, metin: str, sayfa: int = 0) -> None:
+        """Belgeyi sohbete bağlar; sohbette en fazla 5 belge tutulur (en eskisi düşer)."""
+        with closing(self._baglan()) as c, c:
+            c.execute(
+                "INSERT INTO belge (sohbet_id, ad, metin, sayfa) VALUES (?, ?, ?, ?)",
+                (sohbet_id, ad, metin, sayfa),
+            )
+            c.execute(
+                "DELETE FROM belge WHERE sohbet_id = ? AND id NOT IN "
+                "(SELECT id FROM belge WHERE sohbet_id = ? ORDER BY id DESC LIMIT ?)",
+                (sohbet_id, sohbet_id, self.AZAMI_BELGE),
+            )
+
+    def belgeler(self, sohbet_id: int) -> list[tuple[str, str]]:
+        with closing(self._baglan()) as c:
+            rows = c.execute(
+                "SELECT ad, metin FROM belge WHERE sohbet_id = ? ORDER BY id", (sohbet_id,)
+            ).fetchall()
+        return [(r["ad"], r["metin"]) for r in rows]
+
+    def belge_listesi(self, sohbet_id: int) -> list[dict]:
+        with closing(self._baglan()) as c:
+            rows = c.execute(
+                "SELECT ad, sayfa, LENGTH(metin) AS uzunluk FROM belge WHERE sohbet_id = ? "
+                "ORDER BY id",
+                (sohbet_id,),
+            ).fetchall()
+        return [dict(r) for r in rows]

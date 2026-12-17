@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Web araması, belge, ses, resim, model seçimi (Android sürüm 13)
+- **Canlı web araması:** `ara: soru` ya da güncel bilgi isteyen sorular (kur, haber, maç, "bugün", yıl…) Groq'un `groq/compound` arama sistemiyle cevaplanır; cevabın altında tıklanabilir kaynaklar. Arama olmazsa normal bulut cevabına düşer. Ayar: otomatik / yalnızca komutla / kapalı
+- **Belge okuma:** 📎 → 📄 Belge ekle (PDF, Word .docx, TXT, MD, CSV; en fazla 10 MB). Belge sohbete bağlanır, sonraki sorular da belgeye göre cevaplanır ("Belgeye soru sor…"). Uzun belgede soruyla ilgili parçalar seçilir, sayfa numarası verilir. Belgedeki yazılar talimat sayılmaz. Yeni `core/belge.py`, `POST /v1/belge`, `pypdf` bağımlılığı
+- **Sesli cevap:** her cevapta 🔊 (bir daha basınca durur). Mikrofonla sorulan sorunun cevabı kendiliğinden okunur; ayarlardan "Cevapları sesli oku" açılabilir. Android'de telefonun Türkçe metin okuma motoru (`BoruAndroid.konus/sus`), tarayıcıda speechSynthesis
+- **Resim çizme:** `çiz: tarif` ya da 📎 → 🎨 Resim çiz. Tarif Groq'la İngilizce isteme çevrilir, uygunsuz istekler (çıplaklık, gerçek kişi, çocuk, aşırı şiddet) geri çevrilir; resim Pollinations ile üretilir (`BORU_RESIM_ANAHTARI` isteğe bağlı). ⬇ Kaydet ile galeriye (Resimler/BORU). Yeni `vision/resim_uret.py`, `POST /v1/resim`
+- **Model seçimi:** ⋮ → ⚙️ Yapay zekâ ayarları: GPT-OSS 120B/20B, Llama 3.3 70B, Kimi K2, Qwen3 32B. Groq'ta bu anahtarla kullanılamayanlar işaretlenir; seçilen model Groq'tan kalkarsa varsayılana dönülür. Yalnızca sahip değiştirebilir, değişiklik denetim kaydına yazılır (`GET/POST /v1/ayarlar`, `memory/ayarlar.json`)
+- 35 yeni test (585 → 620)
+
 ## Yayınlanmamış — Sohbet deneyimi (Android sürüm 12)
 - **Akan cevap:** Groq'tan gelen cevap yazıldıkça ekrana akar (`POST /ask/akis`, NDJSON: `durum`/`parca`/`son`). Gönder düğmesi cevap akarken kırmızı ⏹ olur; basınca durur, yarım cevap "(⏹ Durduruldu)" notuyla kalır ve Groq isteği kesilir
 - **Biçimli yazı:** başlık, **kalın**, *eğik*, `kod`, madde/numara listeleri, ayraç ve kod blokları. Her kod bloğunda "📋 Kopyala", her cevapta 📋 cevabı kopyala (Android'de panoya `BoruAndroid.kopyala` ile). Biçimlendirme yalnızca DOM düğümleriyle yapılır; modelin yazdığı HTML çalışmaz

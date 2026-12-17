@@ -12,7 +12,7 @@ val boruVersion: String = Regex("""(?m)^version\s*=\s*"([^"]+)"""")
 val boruVersionCode: Int = boruVersion.split(".").map { it.toInt() }
     .let { (a, b, c) -> a * 10000 + b * 100 + c }
 // Aynı BÖRÜ sürümünün kaçıncı APK'sı (pyproject sürümü artınca 1'e döndür)
-val androidBuild = 12
+val androidBuild = 13
 
 // Kalıcı imza anahtarı (varsa). Yoksa debug anahtarıyla imzalanır.
 val keystoreProps = Properties().apply {
@@ -93,6 +93,7 @@ chaquopy {
             install("flask>=3.0.0")
             install("flask-httpauth")
             install("python-dotenv>=1.0.0")
+            install("pypdf>=5.0")  // saf Python: PDF okuma
         }
     }
 }

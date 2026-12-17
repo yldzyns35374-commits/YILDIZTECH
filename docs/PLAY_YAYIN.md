@@ -86,7 +86,11 @@ etkileşim yok". Beklenen sonuç genel kitle / 12+ civarı.
 | **Mesajlar → Diğer uygulama içi mesajlar** | Paylaşılıyor: Groq'a (kullanıcı kendi anahtarını girerse, uygulama işlevi). Toplanmıyor (geliştiriciye gelmez), isteğe bağlı |
 | **Uygulama etkinliği → Diğer kullanıcı tarafından oluşturulan içerik** | Toplanıyor: kullanıcı ⚑ ile bildirdiğinde cevap ve mesaj geliştiriciye gider. Amaç: uygulama işlevi, kötüye kullanımın önlenmesi. İsteğe bağlı |
 | **Fotoğraflar ve videolar → Fotoğraflar, Videolar** | Paylaşılıyor: kullanıcı 📎 ile eklediğinde Groq'a (fotoğraf küçültülmüş; videodan 3 kare). Toplanmıyor, saklanmıyor, isteğe bağlı. Amaç: uygulama işlevi |
+| **Dosyalar ve belgeler → Dosyalar ve belgeler** | Paylaşılıyor: kullanıcı 📎 → Belge ekle dediğinde belgenin ilgili yazı parçaları Groq'a. Belge yazısı telefonda sohbetle saklanır, geliştiriciye gelmez. İsteğe bağlı. Amaç: uygulama işlevi |
+| **Mesajlar → Diğer** (resim tarifi) | Paylaşılıyor: `çiz:` ile istenen tarif Groq'a ve Pollinations'a. Toplanmıyor, isteğe bağlı |
 | Konum, kişiler, ses, finans, sağlık, tanımlayıcılar | Hayır |
+
+Not: Resim çizme Play'in "üretken yapay zekâ" politikasına girer. Uygunsuz istekler hem yerel süzgeçle hem Groq'la geri çevrilir, Pollinations'a `safe=true` gönderilir ve her resim cevabında ⚑ Bildir vardır. Yayından önce tekrar gözden geçir.
 
 Notlar: Vikipedi/Vikiveri, Open-Meteo ve Google Translate'e giden konu adı, şehir ve çeviri
 metni kullanıcı isteğiyle anlık yapılan ve saklanmayan istekler; Play'in "kullanıcının

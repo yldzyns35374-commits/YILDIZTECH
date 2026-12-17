@@ -20,10 +20,10 @@ from server.ai.ajan import Ajan, AjanDeposu, varsayilan_kayit
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
-from server.ai.core import cihaz, config
+from server.ai.core import ayarlar, cihaz, config, web_arama
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
-from server.ai.core.cloud import ask_cloud, get_api_key, is_online
+from server.ai.core.cloud import ask_cloud, belge_cevabi, get_api_key, is_online, web_cevabi
 from server.ai.core.entities import extract_city, extract_number
 from server.ai.core.habit import get_patterns, predict
 from server.ai.core.hybrid import MODES, pick_engine
@@ -51,6 +51,7 @@ POSITIVE = {"👍", "begendim", "dogru cevap", "iyi cevap"}
 NEGATIVE = {"👎", "begenmedim", "yanlis cevap", "kotu cevap"}
 RESEARCH_PATTERN = re.compile(r"^ara[sş]t[ıi]r\s*:\s*(.+)$", re.IGNORECASE)
 LEARN_PATTERN = re.compile(r"^(?:öğren|ogren)\s*:\s*(.+)$", re.IGNORECASE)
+CIZ_PATTERN = re.compile(r"^(?:çiz|ciz|resim çiz|resim ciz)\s*:\s*(.+)$", re.IGNORECASE)
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
@@ -228,6 +229,7 @@ class BoruBrain:
         self.son_karar = None  # son cevabın kararı ('neden' gösterir)
         self._son_secim: tuple[str, str] | None = None  # (motor, niyet): geri bildirim için
         self._bulut_hatasi = ""
+        self._web_hatasi = ""
         self._kapsamlar: frozenset[str] = kapsam.SAHIP
         self._cihaz_id: int | None = None
         self._ajan = ajan  # None ise ilk görevde kurulur
@@ -612,6 +614,11 @@ class BoruBrain:
     def _bulut_cevabi(self) -> Reply | None:
         if not is_online():
             return None
+        soru = self.history[-1][1] if self.history else ""
+        # Güncel bilgi: önce internette ara; olmazsa normal bulut cevabına düş
+        guncel = ayarlar.web_arama() == "otomatik" and web_arama.gerekli_mi(soru)
+        if guncel and (web := self._web_ile(self.history)) is not None:
+            return web
         self._status("Buluttan düşünüyorum... ☁️")
         reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
         akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
@@ -631,6 +638,90 @@ class BoruBrain:
         if self._bulut_hatasi:
             return Reply(f"Buluta ulaşamadım ({self._bulut_hatasi}). {self.persona.unknown()}")
         return Reply(self.persona.unknown(), hint=self._bilinmeyen_nedeni())
+
+    # --- Canlı web araması ---
+    def _web_engeli(self) -> Reply | None:
+        if self.mode == "yerel":
+            return Reply(
+                "Yerel moddayım: internete çıkmıyorum.", hint="(Açmak için: mod: otomatik)"
+            )
+        if get_api_key() is None:
+            return Reply(
+                "Web araması bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        if ayarlar.web_arama() == "kapali":
+            return Reply("Web araması kapalı.", hint="(Açmak için: ⋮ → ⚙️ Yapay zekâ ayarları)")
+        return None
+
+    def _web_komutu(self, sorgu: str) -> Reply:
+        if (engel := self._web_engeli()) is not None:
+            return engel
+        # Modele komut kelimesi değil, sorunun kendisi gitsin
+        gecmis = [*self.history[:-1], ("Sen", sorgu)]
+        cevap = self._web_ile(gecmis)
+        return cevap or Reply(f"İnternette arayamadım ({self._web_hatasi[:160]}).")
+
+    def _web_ile(self, gecmis: list[tuple[str, str]]) -> Reply | None:
+        self._status("İnternette arıyorum... 🌐")
+        metin, kaynaklar, hata = web_cevabi(gecmis, system=self.persona.system_prompt())
+        if not metin:
+            self._web_hatasi = hata or "cevap yok"
+            return None
+        tam = web_arama.kaynakli_metin(metin, kaynaklar)
+        if self._parca:
+            self._parca(tam)
+        self.last_cloud = (gecmis[-1][1], metin)
+        self._turn_source = "bulut"
+        return Reply(
+            tam,
+            hint="(İnternetten bulundu; bilgi zamanla değişebilir. Hafızama almak için: kaydet)",
+        )
+
+    # --- Belgeyle sohbet (PDF, Word, metin) ---
+    def belge_sor(
+        self,
+        soru: str,
+        baglam: str,
+        on_status: Callable[[str], None] | None = None,
+        on_parca: Callable[[str], None] | None = None,
+        iptal: Callable[[], bool] | None = None,
+    ) -> Reply:
+        """Sohbete yüklenmiş belgelerin ilgili parçalarıyla cevap verir."""
+        self.son_karar, self._son_secim = None, None
+        self._status = on_status or (lambda _msg: None)
+        self.history.append(("Sen", soru))
+        if self.mode == "yerel":
+            cevap = Reply(
+                "Yerel moddayım: belgeyi okumak için buluta çıkmam gerekiyor.",
+                hint="(Açmak için: mod: otomatik)",
+            )
+        elif get_api_key() is None:
+            cevap = Reply(
+                "Belge okuma bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        else:
+            self._status("Belgeyi okuyorum... 📄")
+            try:
+                metin, hata = belge_cevabi(
+                    self.history,
+                    baglam,
+                    system=self.persona.system_prompt(),
+                    parca=on_parca,
+                    iptal=iptal,
+                )
+            except Exception as e:  # ağ/ayrıştırma: kullanıcıya kısa hata, günlüğe ayrıntı
+                logging.getLogger(__name__).exception("Belge cevabı üretilemedi")
+                metin, hata = None, type(e).__name__
+            cevap = (
+                Reply(metin, hint="(Cevap yüklediğin belgeye dayanıyor)")
+                if metin
+                else Reply(f"Belgeyi okuyamadım: {hata[:160]}")
+            )
+        self.last_turn = (soru, cevap.text, None, "belge")
+        self.history.append(("BÖRÜ", cevap.text))
+        return cevap
 
     # --- Fotoğraf ve video analizi ---
     def gorsel_analiz(self, resimler: list[str], soru: str, tur: str) -> Reply:
@@ -857,6 +948,16 @@ class BoruBrain:
 
         if m := LEARN_PATTERN.match(text):
             return self._ogren_komutu(m.group(1))
+
+        if (sorgu := web_arama.komut_sorgusu(text)) is not None:
+            return self._web_komutu(sorgu)
+
+        if CIZ_PATTERN.match(text):
+            # Resmi sohbet ekranı /v1/resim ile çizer; terminal resim gösteremez
+            return Reply(
+                "Resim çizmeyi sohbet ekranında yapabiliyorum: 📎 → 🎨 Resim çiz ya da "
+                "mesaj kutusuna çiz: tarif yaz."
+            )
 
         if low == "onayla":
             if not self.pending_research:
