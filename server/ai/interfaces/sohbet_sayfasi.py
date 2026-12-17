@@ -543,7 +543,7 @@ SOHBET_HTML = """
       <div class="avatar" role="img" aria-label="BÖRÜ"></div>
       <div class="kimlik">
         <div class="ad">BÖRÜ
-          <svg viewBox="0 0 24 24" aria-label="BÖRÜ"><path fill="#2f8cff" d="M12 1l2.6 2.1 3.3-.4 1 3.2 3 1.5-.9 3.2 1.6 2.9-2.6 2.1.2 3.4-3.3.7-1.4 3-3.1-1.2L9.3 23l-1.6-3-3.3-.6.1-3.4L2 13.9l1.5-3-1-3.2 3-1.6.9-3.2 3.3.3z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.3l3 3 6-6.3"/></svg>
+          {% if not play %}<svg viewBox="0 0 24 24" aria-label="BÖRÜ"><path fill="#2f8cff" d="M12 1l2.6 2.1 3.3-.4 1 3.2 3 1.5-.9 3.2 1.6 2.9-2.6 2.1.2 3.4-3.3.7-1.4 3-3.1-1.2L9.3 23l-1.6-3-3.3-.6.1-3.4L2 13.9l1.5-3-1-3.2 3-1.6.9-3.2 3.3.3z"/><path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M7.5 12.3l3 3 6-6.3"/></svg>{% endif %}
         </div>
         <div class="alt-baslik">Yapay Zekâ Asistanın <span id="proje-etiket" style="display:none"></span><span id="asistan-etiket" style="display:none"></span></div>
         <div id="durum">Çevrimiçi</div>

@@ -10,7 +10,8 @@ Kodla ilgili kısımlar hazır; Play Console adımlarını hesap sahibi yapar.
 | Kendini geliştirme (OLS-5) | Açık (hibrit) | **Kapalı**: tarama var, kod değişikliği yok (Play: uygulama kendi kodunu Play dışında değiştiremez) |
 | Sunucu modu (Tailscale) | Var | Yok (ön plan servisi, açılışta başlama, pil istisnası izinleri yok) |
 | Cihaz eşleştirme menüsü | Var | Yok |
-| İzinler | İnternet + sunucu modu izinleri | **Yalnızca internet** |
+| İzinler | İnternet + sunucu modu izinleri | İnternet, bildirim (hatırlatıcı ve zamanlanmış görev), açılışta alarmları yeniden kurma, biyometrik kilit |
+| Başlıktaki onay rozeti (✔) | Var | Yok (Play'de yanıltıcı sayılabilir) |
 | Bu cevabı bildir (⚑) | Var | Var (form tanımlıysa geliştiriciye gider) |
 | İlk açılış ekranı ve gizlilik | Var | Var |
 | Hedef SDK | 36 | 36 (Play zorunluluğu: 31 Ağustos 2026'dan beri API 36) |
@@ -96,7 +97,7 @@ Notlar: Vikipedi/Vikiveri, Open-Meteo ve Google Translate'e giden konu adı, şe
 metni kullanıcı isteğiyle anlık yapılan ve saklanmayan istekler; Play'in "kullanıcının
 başlattığı aktarım" tanımına uyar. Emin olmazsan "Mesajlar"a ekleyip açıklamada belirt.
 
-**Hassas izinler:** Yok (Play sürümünde yalnızca internet izni var).
+**Hassas izinler:** Yok. Play sürümünün izinleri: internet, bildirim gösterme (`POST_NOTIFICATIONS`), telefon açılınca alarmları yeniden kurma (`RECEIVE_BOOT_COMPLETED`) ve biyometrik kilit. Pil istisnası, ön plan servisi ve uyanık tutma izinleri Play sürümünde yok.
 
 **Yapay zekâ:** "Üretken yapay zekâ" beyanı: evet; kullanıcı bildirimi uygulama içinde (⚑).
 
@@ -118,8 +119,9 @@ başlattığı aktarım" tanımına uyar. Emin olmazsan "Mesajlar"a ekleyip aç�
 >
 > Yapay zekâ cevapları yanlış olabilir; sorunlu bir cevabı ⚑ ile bildirebilirsin.
 
-**Görseller:** uygulama simgesi 512×512 PNG, öne çıkan görsel 1024×500, en az 2 telefon
-ekran görüntüsü (sohbet, öğrenme, bildir penceresi).
+**Görseller ve güncel mağaza metinleri:** `docs/play-magaza/` (simge 512×512, öne çıkan görsel
+1024×500, 5 telefon ekran görüntüsü 1080×1920, `MAGAZA_BILGILERI.md`). Bu bölümdeki taslağın
+yerine oradaki metinler kullanılır.
 
 **Kategori:** Verimlilik. **İletişim e-postası:** zorunlu.
 

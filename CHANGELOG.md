@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Google Play hazırlığı (Android sürüm 33)
+
+- Play sürümü: bildirim izni ve açılışta alarmları yeniden kurma açıldı (hatırlatıcı ve zamanlanmış görev bildirimleri artık Play sürümünde de gelir); başlıktaki onay rozeti Play sürümünde gösterilmez.
+- `docs/play-magaza/`: mağaza simgesi, öne çıkan görsel, 5 ekran görüntüsü, mağaza metinleri ve form cevapları.
+- 2 yeni test (874 → 876).
+
 ## Yayınlanmamış — Zamanlanmış görevler, fotoğraftan resim (Android sürüm 32)
 
 - 🔁 Zamanlanmış görevler: "her sabah 8'de bana günün İngilizce kelimesini gönder", "her pazartesi 9:30'da haftalık plan hazırla", "her gün 22'de ilacımı hatırlat" (her gün / hafta içi / hafta sonu / gün adı; sabah, öğlen, akşam, gece). Zamanı gelince telefon BÖRÜ'yü arka planda başlatır, isteği görevin kendi sohbetinde çalıştırır ve sonucu bildirim olarak gösterir; bildirime dokununca o sohbet açılır. "… hatırlat" ile bitenler yalnızca tekrarlayan hatırlatıcıdır. ⚙️ Ayarlar → 🔁 Zamanlanmış görevler: ▶️ şimdi çalıştır, ⏸ duraklat, ✕ sil. Sohbette "zamanlanmış görevler" ve "zamanlanmış görevi sil: N". Soru cümleleri ("her gün spor yapmalı mıyım?") görev sayılmaz.

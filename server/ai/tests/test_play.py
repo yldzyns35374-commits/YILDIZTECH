@@ -56,6 +56,25 @@ def test_play_menusunde_cihaz_esleme_yok(ortam, monkeypatch):
 
 
 # --- gizlilik ---
+def test_play_surumunde_onay_rozeti_yok(ortam, monkeypatch):
+    c, _, _ = ortam
+    rozet = 'd="M7.5 12.3l3 3 6-6.3"'
+    monkeypatch.setenv("BORU_DAGITIM", "play")
+    assert rozet not in c.get("/", headers={"Authorization": BASIC}).get_data(as_text=True)
+    monkeypatch.setenv("BORU_DAGITIM", "tam")
+    assert rozet in c.get("/", headers={"Authorization": BASIC}).get_data(as_text=True)
+
+
+def test_play_manifesti_bildirim_iznini_kaldirmaz():
+    from pathlib import Path
+
+    kok = Path(__file__).resolve().parents[3]
+    manifest = (kok / "android/app/src/play/AndroidManifest.xml").read_text(encoding="utf-8")
+    for izin in ("POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED"):
+        assert f'permission.{izin}" tools:node="remove"' not in manifest
+    assert 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove"' in manifest
+
+
 def test_gizlilik_sayfasi_girissiz_acilir(ortam):
     c, _, _ = ortam
     r = c.get("/gizlilik")
