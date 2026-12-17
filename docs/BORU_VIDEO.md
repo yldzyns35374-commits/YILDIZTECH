@@ -50,6 +50,7 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
+Örnek: [boru-video/ekran-0.2.0.jpg](boru-video/ekran-0.2.0.jpg).
 
 ## Bilinen sınırlar (0.2.0)
 
