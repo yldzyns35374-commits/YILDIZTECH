@@ -27,6 +27,7 @@ from server.ai.core import (
     derin_arastirma,
     gecmis_hatirla,
     kisisel_hafiza,
+    sistem_kontrol,
     tuval,
     yedek,
 )
@@ -727,7 +728,9 @@ def yedek_uc():
     """💾 GET: bu cihazın yedeği (JSON dosyası). POST: yedeği geri yükler (eklenir, silinmez)."""
     k = kimlik()
     if request.method == "GET":
-        veri = yedek.disa_aktar(k.cihaz_id, SohbetDeposu(), brain.kisisel, brain.hatirlaticilar)
+        veri = yedek.disa_aktar(
+            k.cihaz_id, SohbetDeposu(), brain.kisisel, brain.hatirlaticilar, brain.gorevler
+        )
         cevap = jsonify(veri)
         ad = "boru-yedek-" + veri["tarih"][:10] + ".json"
         cevap.headers["Content-Disposition"] = f'attachment; filename="{ad}"'
@@ -740,6 +743,7 @@ def yedek_uc():
             SohbetDeposu(),
             brain.kisisel,
             brain.hatirlaticilar,
+            brain.gorevler,
         )
     except yedek.YedekHatasi as e:
         return jsonify({"hata": str(e)}), 400
@@ -870,6 +874,71 @@ def mesaj_surumu(mesaj_id: int):
             return jsonify({"hata": "Cevap bulunamadı."}), 404
         surumler, surum = sd.surum_ekle(mesaj_id, metin)
     return jsonify({"surumler": surumler, "surum": surum, "metin": metin})
+
+
+@app.route("/v1/kontrol", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def sistem_kontrolu():
+    """🩺 {"ad": "sohbet"|"web"|"gorsel"|"resim"}: o özelliği gerçek servisle kısa bir istekle dener."""
+    if rate_limited(request.remote_addr or "unknown"):
+        return jsonify({"hata": "Çok fazla istek gönderdin. Biraz bekle."}), 429
+    ad = _json().get("ad")
+    if ad not in sistem_kontrol.KONTROLLER:
+        return jsonify({"hata": "Bilinmeyen kontrol."}), 400
+    return jsonify(sistem_kontrol.calistir(ad, _kontrol_denemeleri()))
+
+
+def _kontrol_denemeleri() -> dict:
+    def bulut_engeli() -> str | None:
+        if brain.mode == "yerel":
+            return "Yerel moddasın: bulut özellikleri kapalı (mod: otomatik ile aç)."
+        if cloud.get_api_key() is None:
+            return "Groq anahtarı girilmemiş (⋮ → Uygulama ayarları → Bulut anahtarı)."
+        return None
+
+    def sohbet() -> tuple[bool, str]:
+        if engel := bulut_engeli():
+            return False, engel
+        metin, hata = _beyin.ask_cloud(
+            [("Sen", "Bu bir bağlantı denemesi. Yalnızca 'tamam' yaz.")], None, timeout=25.0
+        )
+        if not metin:
+            return False, f"Groq cevap vermedi ({hata[:150] or 'bilinmeyen hata'})."
+        return True, f"Groq cevap verdi (model: {groq.GroqModeli().model})."
+
+    def web_() -> tuple[bool, str]:
+        if engel := bulut_engeli():
+            return False, engel
+        if ayarlar.web_arama() == "kapali":
+            return False, "Web araması ayarlardan kapatılmış."
+        metin, kaynaklar, hata = _beyin.web_cevabi(
+            [("Sen", "Bugün Türkiye'de öne çıkan bir haberi tek cümleyle söyle.")], timeout=60.0
+        )
+        if not metin:
+            return False, f"Arama yapılamadı ({hata[:150] or 'cevap yok'})."
+        return True, f"İnternette arandı ({len(kaynaklar)} kaynak)."
+
+    def gorsel_() -> tuple[bool, str]:
+        if engel := bulut_engeli():
+            return False, engel
+        sonuc = gorsel.analiz(
+            [sistem_kontrol.kirmizi_png()], "Bu görsel ne renk? Tek kelimeyle yaz.", "foto", 40.0
+        )
+        if not sonuc.metin:
+            return False, f"Görsel model cevap vermedi ({sonuc.hata[:150] or 'bilinmeyen hata'})."
+        return True, f"Görsel model çalışıyor (cevap: {sonuc.metin.strip()[:40]})."
+
+    def resim() -> tuple[bool, str]:
+        if brain.mode == "yerel":
+            return False, "Yerel moddasın: resim çizmek için internet gerekiyor."
+        try:
+            r = resim_uret.uret("mavi gökyüzünde kırmızı bir uçurtma", boyut=512)
+        except resim_uret.ResimHatasi as e:
+            return False, f"Resim çizilemedi: {str(e)[:150]}"
+        kb = len(r.veri_url) * 3 // 4 // 1024
+        return True, f"Resim çizildi (~{kb} KB)."
+
+    return {"sohbet": sohbet, "web": web_, "gorsel": gorsel_, "resim": resim}
 
 
 @app.route("/v1/gorevler", methods=["GET"])

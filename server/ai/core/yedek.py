@@ -11,6 +11,8 @@ import re
 from server.ai.core.hatirlatici import Cozum, HatirlaticiDeposu, HatirlaticiHatasi
 from server.ai.core.kisisel_hafiza import HafizaHatasi, KisiselHafiza
 from server.ai.core.sohbet_deposu import ROLLER, SohbetDeposu
+from server.ai.core.zamanli_gorev import AZAMI_ISTEM, GorevDeposu, GorevHatasi
+from server.ai.core.zamanli_gorev import Cozum as GorevCozumu
 
 UYGULAMA = "BÖRÜ"
 SURUM = 1
@@ -25,9 +27,13 @@ class YedekHatasi(ValueError):
 
 
 def disa_aktar(
-    cihaz_id: int | None, sd: SohbetDeposu, hafiza: KisiselHafiza, hatirlaticilar: HatirlaticiDeposu
+    cihaz_id: int | None,
+    sd: SohbetDeposu,
+    hafiza: KisiselHafiza,
+    hatirlaticilar: HatirlaticiDeposu,
+    gorevler: GorevDeposu | None = None,
 ) -> dict:
-    return {
+    veri = {
         "uygulama": UYGULAMA,
         "surum": SURUM,
         "tarih": dt.datetime.now().isoformat(timespec="seconds"),
@@ -43,6 +49,33 @@ def disa_aktar(
             {"zaman": h["zaman"], "metin": h["metin"]} for h in hatirlaticilar.bekleyenler(cihaz_id)
         ],
     }
+    if gorevler is not None:
+        veri["gorevler"] = [
+            {k: g[k] for k in ("istem", "tur", "gunler", "saat", "dakika", "aktif")}
+            for g in gorevler.liste(cihaz_id)
+        ]
+    return veri
+
+
+def _gorev(g) -> GorevCozumu | None:
+    """🔁 Yedekteki görevi denetler; bozuksa None."""
+    if not isinstance(g, dict):
+        return None
+    istem, tur, gunler = g.get("istem"), g.get("tur"), g.get("gunler")
+    saat, dakika = g.get("saat"), g.get("dakika")
+    if (
+        not isinstance(istem, str)
+        or not istem.strip()
+        or tur not in ("istem", "hatirlat")
+        or not isinstance(gunler, str)
+        or not gunler
+        or not set(gunler) <= set("0123456")
+        or len(set(gunler)) != len(gunler)
+        or any(not isinstance(x, int) or isinstance(x, bool) for x in (saat, dakika))
+        or not (0 <= saat <= 23 and 0 <= dakika <= 59)
+    ):
+        return None
+    return GorevCozumu(istem.strip()[:AZAMI_ISTEM], "".join(sorted(gunler)), saat, dakika, tur)
 
 
 def _metin(x, sinir: int = AZAMI_METIN) -> str:
@@ -112,6 +145,7 @@ def ice_aktar(
     sd: SohbetDeposu,
     hafiza: KisiselHafiza,
     hatirlaticilar: HatirlaticiDeposu,
+    gorevler: GorevDeposu | None = None,
 ) -> dict:
     """Yedeği ekler; ne kadarının eklendiğini döndürür. Bozuk dosyada hiçbir şey eklenmez."""
     if not isinstance(veri, dict) or veri.get("uygulama") != UYGULAMA:
@@ -171,4 +205,20 @@ def ice_aktar(
             sonuc["hatirlatici"] += 1
         except (AttributeError, ValueError, HatirlaticiHatasi):
             continue
+    if gorevler is not None:
+        sonuc["gorev"] = 0
+        varolan = {
+            (g["istem"], g["gunler"], g["saat"], g["dakika"]) for g in gorevler.liste(cihaz_id)
+        }
+        for g in veri.get("gorevler") or []:
+            if (c := _gorev(g)) is None or (c.istem, c.gunler, c.saat, c.dakika) in varolan:
+                continue
+            try:
+                yeni = gorevler.ekle(cihaz_id, c)
+            except GorevHatasi:
+                break  # görev sınırı doldu
+            if g.get("aktif") is False:
+                gorevler.aktif_yap(cihaz_id, yeni["id"], False)
+            varolan.add((c.istem, c.gunler, c.saat, c.dakika))
+            sonuc["gorev"] += 1
     return sonuc
