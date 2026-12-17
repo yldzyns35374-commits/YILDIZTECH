@@ -194,6 +194,7 @@ final class Onizleyici {
         calan = i;
         if (k == null) return;
         arkaGoster(k);
+        gorunumUygula(k);
         if (k.resim) {
             if (video.isPlaying()) video.pause();
             video.setVisibility(View.INVISIBLE);
@@ -223,6 +224,23 @@ final class Onizleyici {
     }
 
     private float sonHiz = 1f;
+
+    /**
+     * 🎨 Basit önizlemede renk (filtre + ayarlar) ve kadraj. Renk fotoğraflarda görünür (video
+     * yüzeyine renk süzgeci uygulanamaz); kadraj ikisinde de.
+     */
+    private void gorunumUygula(Klip k) {
+        if (foto == null || video == null || k == null) return;
+        float[] m = k.renkMatrisi();
+        if (Renk.birimMi(m)) foto.clearColorFilter();
+        else foto.setColorFilter(new android.graphics.ColorMatrixColorFilter(Renk.androidMatrisi(m)));
+        for (View v : new View[]{foto, video}) {
+            v.setScaleX(k.kadrajOlcek);
+            v.setScaleY(k.kadrajOlcek);
+            v.setTranslationX(k.kadrajX / 2f * Math.max(1, v.getWidth()));
+            v.setTranslationY(-k.kadrajY / 2f * Math.max(1, v.getHeight()));
+        }
+    }
 
     private void videoBaslat(Klip k) {
         hizAyarla(k, Math.max(0, video.getCurrentPosition() - k.basMs), true);
@@ -346,7 +364,8 @@ final class Onizleyici {
             try { videoSesi.setVolume(ses, ses); } catch (IllegalStateException ignored) { /* hazırlanıyor */ }
         }
         if (muzik != null && muzikHazir) {
-            float m = sessizMod ? 0f : proje.muzikSes;
+            float m = sessizMod ? 0f : proje.muzikSes
+                    * Disari.muzikZarfi(proje, Disari.kismaAraliklari(proje), konum * 1000, proje.toplamSureMs() * 1000);
             try { muzik.setVolume(m, m); } catch (IllegalStateException ignored) { /* */ }
         }
     }
@@ -445,7 +464,7 @@ final class Onizleyici {
                     || !k.uri.equals(k.resim ? fotoUri : videoUri)
                     || (k.resim ? video.getVisibility() == View.VISIBLE : foto.getVisibility() == View.VISIBLE);
             if (degisti) yukle((int) yer[0], yer[1]);
-            else { sesiUygula(); arkaGoster(k); }
+            else { sesiUygula(); arkaGoster(k); gorunumUygula(k); }
             ustleriGoster();
             return;
         }
@@ -584,6 +603,7 @@ final class Onizleyici {
         if (konum >= bas + k.sureMs()) { sonrakiKlip(); return; }
         sesleriZamanla(true);
         ustleriGoster();
+        if (proje.muzikGirisMs > 0 || proje.muzikCikisMs > 0 || (proje.kisma && !proje.sesler.isEmpty())) sesiUygula();
         // müzik seçilen bölümün sonuna gelince başa sarsın
         if (muzik != null && muzikHazir && muzik.isPlaying()
                 && muzik.getCurrentPosition() >= proje.muzikSonMs(muzik.getDuration())) {

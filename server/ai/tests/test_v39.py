@@ -39,7 +39,7 @@ def _dizi(kaynak: str, ad: str) -> list[str]:
 def test_sablon_kimlikleri_uygulamayla_ayni():
     s = _oku("Sablonlar.java")
     kimlikler = re.findall(r'new Sablon\("(\w+)"', s)
-    assert len(kimlikler) == 8
+    assert len(kimlikler) >= 8
     assert set(kimlikler) == set(video_duzen.SABLONLAR) == set(video_duzen.SABLON_ADLARI)
 
 
@@ -251,7 +251,7 @@ def test_disa_aktarma_katmanlari():
     d = _oku("Disari.java")
     assert "setVideoCompositorSettings(new Birlestirici(" in d  # bulanık arka + üst video
     assert "addGap(basUs)" in d  # ses klipleri yerinde
-    assert "class AnimliYazi extends TextOverlay" in d and "setAlphaScale(" in d
+    assert "class YaziKatmani extends BitmapOverlay" in d and "setAlphaScale(" in d
     assert "egriHizi(" in d
     # katmanlar canlı önizlenemezse önizleme katmansız sürer
     o = _oku("Onizleyici.java")

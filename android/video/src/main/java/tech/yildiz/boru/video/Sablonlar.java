@@ -17,6 +17,13 @@ final class Sablonlar {
         int baslikRenk = 0xFFFFFFFF;
         String baslikStil = "kutu";
         String[] cikartmalar = {};
+        String yaziTipi = "modern";
+        int kenar;                      // başlığın kenar çizgisi (0 = yok)
+        boolean golge = true;
+        String[] gecisler;              // klip sınırlarında sırayla (null = hepsi 'gecis')
+        float[] ayar;                   // renk ince ayarı (Renk.AYARLAR)
+        long muzikGiris = 1000, muzikCikis = 2000;
+        boolean baslikHareket;          // başlık ana karelerle yavaşça büyür
 
         Sablon(String kimlik, String ad, String aciklama) {
             this.kimlik = kimlik;
@@ -41,6 +48,8 @@ final class Sablonlar {
         dg.kapanis = "Nice mutlu yıllara ❤️";
         dg.cikartmalar = new String[]{"🎉", "🥳", "🎂"};
         dg.ses = "tada";
+        dg.yaziTipi = "eglenceli";
+        dg.gecisler = new String[]{"yakinlasma", "donme", "beyaz"};
 
         Sablon gz = new Sablon("gezi", "✈️ Gezi", "Kayan kamera, canlı renkler, yer işareti");
         gz.oran = "16:9";
@@ -52,6 +61,10 @@ final class Sablonlar {
         gz.kapanis = "Bir sonraki maceraya kadar 👋";
         gz.cikartmalar = new String[]{"📍"};
         gz.ses = "whoosh";
+        gz.yaziTipi = "el";
+        gz.kenar = 0xFF000000;
+        gz.gecisler = new String[]{"kayma", "yukari"};
+        gz.ayar = new float[]{0.03f, 0.12f, 0.2f, 0.05f, 0f, 0f};
 
         Sablon hk = new Sablon("hikaye", "📱 Hikâye", "Dikey 9:16, hızlı ve ritimli; paylaşmaya hazır");
         hk.fotoEfektleri = new String[]{"nabiz", "yakinlas"};
@@ -62,6 +75,9 @@ final class Sablonlar {
         hk.baslikGiris = "daktilo";
         hk.baslikStil = "sade";
         hk.ses = "pop";
+        hk.yaziTipi = "kalin";
+        hk.kenar = 0xFF000000;
+        hk.gecisler = new String[]{"yakinlasma", "kayma", "beyaz"};
 
         Sablon an = new Sablon("ani", "🎞️ Anılar", "Eski film havası, yavaş geçişler");
         an.oran = "orijinal";
@@ -72,6 +88,10 @@ final class Sablonlar {
         an.baslik = "Anılar";
         an.baslikGiris = "solma";
         an.baslikStil = "sade";
+        an.yaziTipi = "klasik";
+        an.gecis = "kararma";
+        an.ayar = new float[]{0f, -0.05f, -0.2f, 0.15f, 0f, 0.3f};
+        an.baslikHareket = true;
 
         Sablon en = new Sablon("enerjik", "⚡ Enerjik", "Hız eğrisi, flaş ve zıplama; spor ve dans için");
         en.fotoEfektleri = new String[]{"zipla", "flas", "sarsinti"};
@@ -85,6 +105,9 @@ final class Sablonlar {
         en.baslikRenk = 0xFFFF6B6B;
         en.baslikStil = "renkli";
         en.ses = "davul";
+        en.yaziTipi = "kalin";
+        en.gecisler = new String[]{"beyaz", "donme", "yakinlasma"};
+        en.muzikGiris = 0;
 
         Sablon sn = new Sablon("sinematik", "🎬 Sinematik", "Geniş ekran, soğuk tonlar, yavaş kamera");
         sn.oran = "16:9";
@@ -95,6 +118,12 @@ final class Sablonlar {
         sn.baslik = "Bir BÖRÜ Video yapımı";
         sn.baslikGiris = "solma";
         sn.baslikStil = "sade";
+        sn.filtre = "sinema";
+        sn.yaziTipi = "klasik";
+        sn.gecis = "kararma";
+        sn.baslikHareket = true;
+        sn.muzikGiris = 2000;
+        sn.muzikCikis = 3000;
 
         Sablon rm = new Sablon("romantik", "💕 Romantik", "Yumuşak rüya efekti, pembe yazı ve kalpler");
         rm.fotoEfektleri = new String[]{"ruya", "yakinlas"};
@@ -107,6 +136,10 @@ final class Sablonlar {
         rm.baslikStil = "sade";
         rm.cikartmalar = new String[]{"❤️", "🌸"};
         rm.ses = "zil";
+        rm.filtre = "pastel";
+        rm.yaziTipi = "el";
+        rm.gecis = "bulanik";
+        rm.baslikHareket = true;
 
         Sablon bs = new Sablon("basari", "🏆 Başarı / mezuniyet", "Kutlama yazısı, ışık efekti ve alkış");
         bs.fotoEfektleri = new String[]{"isik", "yakinlas", "uzaklas"};
@@ -118,8 +151,38 @@ final class Sablonlar {
         bs.kapanis = "Gurur duyuyoruz 👏";
         bs.cikartmalar = new String[]{"⭐", "👏"};
         bs.ses = "alkis";
+        bs.filtre = "altin";
+        bs.yaziTipi = "kalin";
+        bs.kenar = 0xFF000000;
 
-        HEPSI = new Sablon[]{dg, gz, hk, an, en, sn, rm, bs};
+        Sablon vl = new Sablon("vlog", "🎥 Vlog", "Doğal ve parlak renkler, akıcı kayma geçişleri, modern başlık");
+        vl.fotoEfektleri = new String[]{"saga_kay", "yakinlas"};
+        vl.gecis = "kayma";
+        vl.gecisler = new String[]{"kayma", "yukari"};
+        vl.ayar = new float[]{0.05f, 0.15f, 0.18f, 0.06f, 0f, 0f};
+        vl.baslik = "Günlüğüm 🎥";
+        vl.baslikGiris = "kayma";
+        vl.baslikStil = "sade";
+        vl.kenar = 0xFF000000;
+        vl.yaziTipi = "kalin";
+        vl.ses = "whoosh";
+
+        Sablon ne = new Sablon("neon", "🌃 Gece neon", "Gece mavisi tonlar, parlak kenarlı yazı, dönerek geçişler");
+        ne.filtre = "gece";
+        ne.fotoEfektleri = new String[]{"isik", "nabiz"};
+        ne.videoEfektleri = new String[]{"yok", "isik"};
+        ne.gecis = "donme";
+        ne.gecisler = new String[]{"donme", "beyaz"};
+        ne.baslik = "GECE";
+        ne.baslikGiris = "buyume";
+        ne.baslikRenk = 0xFFFFFFFF;
+        ne.baslikStil = "sade";
+        ne.kenar = 0xFFFF2D55;
+        ne.yaziTipi = "kalin";
+        ne.baslikHareket = true;
+        ne.ses = "bip";
+
+        HEPSI = new Sablon[]{dg, gz, hk, vl, an, en, sn, ne, rm, bs};
     }
 
     static Sablon bul(String kimlik) {
@@ -136,9 +199,15 @@ final class Sablonlar {
         p.oran = s.oran;
         p.gecis = s.gecis;
         p.arkaPlan = s.arka;
+        p.muzikGirisMs = s.muzikGiris;
+        p.muzikCikisMs = s.muzikCikis;
         int fi = 0, vi = 0;
-        for (Klip k : p.klipler) {
+        for (int n = 0; n < p.klipler.size(); n++) {
+            Klip k = p.klipler.get(n);
             k.filtre = s.filtre;
+            k.filtreGuc = 1f;
+            k.gecis = s.gecisler == null ? "" : s.gecisler[n % s.gecisler.length];
+            k.ayar = s.ayar == null ? new float[Renk.AYARLAR.length] : s.ayar.clone();
             if (k.resim) {
                 k.sonMs = k.basMs + s.fotoMs;
                 k.efekt = s.fotoEfektleri[fi++ % s.fotoEfektleri.length];
@@ -157,6 +226,19 @@ final class Sablonlar {
             y.cikis = "solma";
             y.bitMs = Math.min(ilk.sureMs(), 2800);
             y.sablon = true;
+            y.yaziTipi = s.yaziTipi;
+            y.kenar = s.kenar;
+            y.golge = s.golge;
+            if (s.baslikHareket) {
+                // başlık yavaşça büyüyüp hafifçe yukarı süzülür (ana kareler)
+                y.anaKareEkle(0);
+                float b0 = y.boyut, y0 = y.y;
+                y.boyut = b0 * 1.18f;
+                y.y = y0 + 0.06f;
+                y.anaKareEkle(y.bitMs);
+                y.boyut = b0;
+                y.y = y0;
+            }
             ilk.katmanlar.add(y);
         }
         float[] xler = {-0.6f, 0.6f, 0f};
@@ -177,6 +259,9 @@ final class Sablonlar {
             y.stil = s.baslikStil;
             y.giris = "solma";
             y.sablon = true;
+            y.yaziTipi = s.yaziTipi;
+            y.kenar = s.kenar;
+            y.golge = s.golge;
             son.katmanlar.add(y);
         }
         if (s.ses != null) {

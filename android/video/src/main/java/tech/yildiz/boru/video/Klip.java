@@ -31,6 +31,13 @@ final class Klip {
     String efekt = "yok";       // yakinlas / uzaklas / nabiz / sarsinti / ayna / ruya / isik
     final List<Katman> katmanlar = new ArrayList<>();   // yazılar ve çıkartmalar
     String hizEgri = "yok";     // hız eğrisi (EGRILER)
+    float filtreGuc = 1f;       // filtre yoğunluğu 0..1
+    /** 🎨 İnce ayarlar (Renk.AYARLAR sırasıyla), her biri -1..1. */
+    float[] ayar = new float[Renk.AYARLAR.length];
+    /** Bu klipten sonrakine geçiş ("" = projenin geçişi). */
+    String gecis = "";
+    /** ✂️ Kadraj: yakınlaştırma (1..3) ve kaydırma (-1..1, kare koordinatı). */
+    float kadrajOlcek = 1f, kadrajX = 0f, kadrajY = 0f;
     /** Film şeridi için klipten alınmış küçük kareler (kaydedilmez). */
     List<Bitmap> kareler;
 
@@ -146,8 +153,36 @@ final class Klip {
         k.efekt = efekt;
         k.hizEgri = hizEgri;
         k.kareler = kareler;
+        k.filtreGuc = filtreGuc;
+        k.ayar = ayar.clone();
+        k.gecis = gecis;
+        k.kadrajOlcek = kadrajOlcek;
+        k.kadrajX = kadrajX;
+        k.kadrajY = kadrajY;
         for (Katman y : katmanlar) k.katmanlar.add(y.kopya());
         return k;
+    }
+
+    /** Renk matrisi (filtre + ince ayar); birimse renk değişmiyor demektir. */
+    float[] renkMatrisi() {
+        return Renk.matris(filtre, filtreGuc, ayar);
+    }
+
+    boolean ayarVar() {
+        for (float a : ayar) if (Math.abs(a) > 0.005f) return true;
+        return false;
+    }
+
+    boolean kadrajVar() {
+        return kadrajOlcek > 1.001f || Math.abs(kadrajX) > 0.001f || Math.abs(kadrajY) > 0.001f;
+    }
+
+    /** Kadrajı sınırlar: büyütülmüş kare çerçevenin dışına taşmasın. */
+    void kadrajSinirla() {
+        kadrajOlcek = Math.max(1f, Math.min(3f, kadrajOlcek));
+        float pay = kadrajOlcek - 1f;
+        kadrajX = Math.max(-pay, Math.min(pay, kadrajX));
+        kadrajY = Math.max(-pay, Math.min(pay, kadrajY));
     }
 
     /** Döndürme sonrası görünen en/boy. */
@@ -158,9 +193,17 @@ final class Klip {
     JSONObject json() throws JSONException {
         JSONArray k = new JSONArray();
         for (Katman y : katmanlar) k.put(y.json());
-        return new JSONObject().put("uri", uri.toString()).put("resim", resim)
+        JSONObject j = new JSONObject().put("uri", uri.toString()).put("resim", resim)
                 .put("bas", basMs).put("son", sonMs).put("hiz", hiz).put("sessiz", sessiz).put("ses", ses)
                 .put("dondur", dondur).put("filtre", filtre).put("efekt", efekt).put("egri", hizEgri).put("katmanlar", k);
+        j.put("filtreGuc", filtreGuc).put("gecis", gecis)
+                .put("kadraj", new JSONArray().put(kadrajOlcek).put(kadrajX).put(kadrajY));
+        if (ayarVar()) {
+            JSONArray a = new JSONArray();
+            for (float v : ayar) a.put(v);
+            j.put("ayar", a);
+        }
+        return j;
     }
 
     /** Kaydedilmiş düzenlemeleri yeniden okunan klibe uygular. */
@@ -174,6 +217,20 @@ final class Klip {
         filtre = j.optString("filtre", "yok");
         efekt = j.optString("efekt", "yok");
         hizEgri = j.optString("egri", "yok");
+        filtreGuc = (float) Math.max(0, Math.min(1, j.optDouble("filtreGuc", 1)));
+        gecis = j.optString("gecis", "");
+        ayar = new float[Renk.AYARLAR.length];
+        JSONArray a = j.optJSONArray("ayar");
+        if (a != null) for (int i = 0; i < Math.min(a.length(), ayar.length); i++) {
+            ayar[i] = (float) Math.max(-1, Math.min(1, a.optDouble(i, 0)));
+        }
+        JSONArray kd = j.optJSONArray("kadraj");
+        if (kd != null && kd.length() == 3) {
+            kadrajOlcek = (float) kd.optDouble(0, 1);
+            kadrajX = (float) kd.optDouble(1, 0);
+            kadrajY = (float) kd.optDouble(2, 0);
+            kadrajSinirla();
+        }
         katmanlar.clear();
         JSONArray k = j.optJSONArray("katmanlar");
         if (k != null) for (int i = 0; i < k.length(); i++) {

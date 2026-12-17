@@ -67,7 +67,7 @@ def test_kimlikler_uygulamayla_ayni():
     assert set(re.findall(r'"(\w+)"', efektler)) == {"yok", *video_duzen.EFEKTLER}
     assert set(re.findall(r'"(\w+)"', gecisler)) == {"yok", *video_duzen.GECISLER}
     ana = _oku("AnaEkran.java")
-    filtreler = re.search(r"FILTRELER = \{([^}]*)\}", ana).group(1)
+    filtreler = re.search(r"FILTRELER = \{([^}]*)\}", _oku("Renk.java")).group(1)
     assert set(re.findall(r'"(\w+)"', filtreler)) == {"yok", *video_duzen.FILTRELER}
     for anahtar in ("efekt", "gecis"):
         assert f'a.has("{anahtar}")' in ana

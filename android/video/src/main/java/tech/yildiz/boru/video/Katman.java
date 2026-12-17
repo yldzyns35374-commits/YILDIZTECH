@@ -1,7 +1,11 @@
 package tech.yildiz.boru.video;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Klibin üstündeki yazı ya da çıkartma (emoji). Konum Media3'ün kare koordinatlarıyla tutulur:
@@ -27,6 +31,75 @@ final class Katman {
     String giris = "yok", cikis = "yok";   // animasyonlar (GIRISLER / CIKISLAR)
     boolean altyazi;                       // otomatik altyazıdan geldi
     boolean sablon;                        // şablondan geldi (şablon değişince kaldırılır)
+    String yaziTipi = "modern";            // YAZI_TIPLERI
+    int kenar;                             // kenar çizgisi rengi (0 = yok)
+    boolean golge;                         // yumuşak gölge
+    float aci;                             // döndürme (derece, saat yönünde)
+    /** ◆ Ana kareler: zamanla konum, boyut ve açı değişir (klibin yerel zamanına göre sıralı). */
+    final List<AnaKare> anaKareler = new ArrayList<>();
+
+    static final String[] YAZI_TIPLERI = {"modern", "klasik", "dar", "kalin", "daktilo", "el", "eglenceli"};
+    static final String[] YAZI_TIPI_ADLARI = {"Modern", "Klasik", "Dar", "Kalın", "Daktilo", "El yazısı", "Eğlenceli"};
+    /** Android sistem yazı aileleri (YAZI_TIPLERI sırasıyla). */
+    static final String[] YAZI_AILELERI = {"sans-serif", "serif", "sans-serif-condensed", "sans-serif-black",
+            "monospace", "cursive", "casual"};
+    static final int[] KENAR_RENKLERI = {0, 0xFF000000, 0xFFFFFFFF, 0xFFFF2D55, 0xFF2F6BFF, 0xFFFFD43B};
+
+    /** Bir ana kare: klibin başından ms, konum, boyut, açı. */
+    static final class AnaKare {
+        long ms;
+        float x, y, boyut, aci;
+
+        AnaKare(long ms, float x, float y, float boyut, float aci) {
+            this.ms = ms;
+            this.x = x;
+            this.y = y;
+            this.boyut = boyut;
+            this.aci = aci;
+        }
+
+        AnaKare kopya() { return new AnaKare(ms, x, y, boyut, aci); }
+    }
+
+    /** Ana kareyi ekler ya da (aynı ana yakınsa, 150 ms) günceller; şimdiki değerleri kullanır. */
+    void anaKareEkle(long ms) {
+        for (AnaKare a : anaKareler) {
+            if (Math.abs(a.ms - ms) < 150) {
+                a.x = x;
+                a.y = y;
+                a.boyut = boyut;
+                a.aci = aci;
+                return;
+            }
+        }
+        anaKareler.add(new AnaKare(Math.max(0, ms), x, y, boyut, aci));
+        anaKareler.sort((a, b) -> Long.compare(a.ms, b.ms));
+    }
+
+    /** O andaki {x, y, boyut, açı}: ana kareler arasında yumuşak geçiş; ana kare yoksa sabit. */
+    float[] durum(long yerelMs) {
+        if (anaKareler.isEmpty()) return new float[]{x, y, boyut, aci};
+        AnaKare ilk = anaKareler.get(0), son = anaKareler.get(anaKareler.size() - 1);
+        if (yerelMs <= ilk.ms) return new float[]{ilk.x, ilk.y, ilk.boyut, ilk.aci};
+        if (yerelMs >= son.ms) return new float[]{son.x, son.y, son.boyut, son.aci};
+        for (int i = 0; i + 1 < anaKareler.size(); i++) {
+            AnaKare a = anaKareler.get(i), b = anaKareler.get(i + 1);
+            if (yerelMs >= a.ms && yerelMs <= b.ms) {
+                float p = (yerelMs - a.ms) / (float) Math.max(1, b.ms - a.ms);
+                p = p * p * (3 - 2 * p);
+                return new float[]{a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p,
+                        a.boyut + (b.boyut - a.boyut) * p, a.aci + (b.aci - a.aci) * p};
+            }
+        }
+        return new float[]{x, y, boyut, aci};
+    }
+
+    boolean anaKareVar() { return anaKareler.size() >= 2; }
+
+    String aile() {
+        for (int i = 0; i < YAZI_TIPLERI.length; i++) if (YAZI_TIPLERI[i].equals(yaziTipi)) return YAZI_AILELERI[i];
+        return YAZI_AILELERI[0];
+    }
 
     static final String[] GIRISLER = {"yok", "solma", "kayma", "buyume", "daktilo", "ziplama"};
     static final String[] GIRIS_ADLARI = {"Yok", "Belirme", "Aşağıdan kayma", "Büyüyerek", "Daktilo", "Zıplayarak"};
@@ -70,13 +143,27 @@ final class Katman {
         k.cikis = cikis;
         k.altyazi = altyazi;
         k.sablon = sablon;
+        k.yaziTipi = yaziTipi;
+        k.kenar = kenar;
+        k.golge = golge;
+        k.aci = aci;
+        for (AnaKare a : anaKareler) k.anaKareler.add(a.kopya());
         return k;
     }
 
     JSONObject json() throws JSONException {
-        return new JSONObject().put("tip", tip).put("metin", metin).put("renk", renk).put("stil", stil)
+        JSONObject j = new JSONObject().put("tip", tip).put("metin", metin).put("renk", renk).put("stil", stil)
                 .put("boyut", boyut).put("x", x).put("y", y).put("bas", basMs).put("bit", bitMs)
-                .put("giris", giris).put("cikis", cikis).put("altyazi", altyazi).put("sablon", sablon);
+                .put("giris", giris).put("cikis", cikis).put("altyazi", altyazi).put("sablon", sablon)
+                .put("font", yaziTipi).put("kenar", kenar).put("golge", golge).put("aci", aci);
+        if (!anaKareler.isEmpty()) {
+            JSONArray a = new JSONArray();
+            for (AnaKare k : anaKareler) {
+                a.put(new JSONArray().put(k.ms).put(k.x).put(k.y).put(k.boyut).put(k.aci));
+            }
+            j.put("anaKareler", a);
+        }
+        return j;
     }
 
     /** Klibin yerel zamanında (çıktı ms) görünür mü; klipSure: klibin çıktı süresi. */
@@ -117,7 +204,7 @@ final class Katman {
     }
 
     boolean animVar() {
-        return !"yok".equals(giris) || !"yok".equals(cikis) || basMs > 0 || bitMs > 0;
+        return !"yok".equals(giris) || !"yok".equals(cikis) || basMs > 0 || bitMs > 0 || anaKareVar();
     }
 
     static Katman oku(JSONObject j) {
@@ -135,6 +222,19 @@ final class Katman {
         k.cikis = j.optString("cikis", "yok");
         k.altyazi = j.optBoolean("altyazi", false);
         k.sablon = j.optBoolean("sablon", false);
+        k.yaziTipi = j.optString("font", "modern");
+        k.kenar = j.optInt("kenar", 0);
+        k.golge = j.optBoolean("golge", false);
+        k.aci = (float) Math.max(-180, Math.min(180, j.optDouble("aci", 0)));
+        JSONArray a = j.optJSONArray("anaKareler");
+        if (a != null) for (int i = 0; i < a.length(); i++) {
+            JSONArray o = a.optJSONArray(i);
+            if (o == null || o.length() < 5) continue;
+            k.anaKareler.add(new AnaKare(Math.max(0, o.optLong(0)), sinir((float) o.optDouble(1)),
+                    sinir((float) o.optDouble(2)), (float) Math.max(0.3, Math.min(4, o.optDouble(3, 1))),
+                    (float) o.optDouble(4, 0)));
+        }
+        k.anaKareler.sort((x1, x2) -> Long.compare(x1.ms, x2.ms));
         return k;
     }
 

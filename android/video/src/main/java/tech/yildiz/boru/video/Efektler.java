@@ -31,10 +31,12 @@ final class Efektler {
             "soldan sağa kayan kamera (fotoğraflara çok yakışır)", "aşağıdan yukarı kayan kamera", "ritimli zıplama",
             "ritimli büyüme", "el kamerası sarsıntısı", "klibin başında beyaz flaş", "sepya, titreyen eski film ışığı",
             "yatay çevirme", "yumuşak bulanıklık", "ritimli parlama", "renkler yavaşça döner", "iki vuruşlu kalp ritmi"};
-    static final String[] GECISLER = {"yok", "kararma", "yakinlasma"};
-    static final String[] GECIS_ADLARI = {"Yok", "Kararma", "Yakınlaşma"};
+    static final String[] GECISLER = {"yok", "kararma", "yakinlasma", "beyaz", "kayma", "yukari", "donme", "uzaklasma", "bulanik"};
+    static final String[] GECIS_ADLARI = {"Yok", "Kararma", "Yakınlaşma", "Beyaz flaş", "Yana kayma", "Yukarı kayma",
+            "Dönerek", "Uzaklaşma", "Bulanıklaşma"};
 
-    private static final long GECIS_US = 400_000;
+    /** Geçiş süresi seçenekleri (ms). */
+    static final long[] GECIS_SURELERI = {250, 400, 700, 1000};
 
     /** Klibin yerel zamanı: ilk görülen kare 0. Geri sarılınca yeniden başlar. */
     static final class Saat {
@@ -145,31 +147,90 @@ final class Efektler {
         return l;
     }
 
-    /** Klipler arası geçiş: girişte ve çıkışta. */
+    /** Klipler arası geçiş (eski çağrı): giriş ve çıkış aynı türde, 400 ms. */
     static List<Effect> gecis(String ad, boolean giris, boolean cikis, long sureUs) {
+        return gecis(giris ? ad : null, cikis ? ad : null, sureUs, 400_000);
+    }
+
+    /**
+     * Klibin başındaki (girisAd) ve sonundaki (cikisAd) geçişler; null ya da "yok" = geçiş yok.
+     * Her geçiş iki klibe bölünür: önceki klip çıkarken, sonraki girerken aynı hareketin yarısını yapar.
+     */
+    static List<Effect> gecis(String girisAd, String cikisAd, long sureUs, long gecisUs) {
         List<Effect> l = new ArrayList<>();
+        boolean giris = girisAd != null && !"yok".equals(girisAd);
+        boolean cikis = cikisAd != null && !"yok".equals(cikisAd);
         if (!giris && !cikis) return l;
+        long g = Math.max(50_000, Math.min(gecisUs, sureUs / 2));
         Saat s = new Saat();
-        if ("kararma".equals(ad)) {
-            l.add(parlaklik(t -> {
-                long y = s.yerel(t);
-                float f = 1f;
-                if (giris && y < GECIS_US) f = Math.min(f, y / (float) GECIS_US);
-                if (cikis && sureUs - y < GECIS_US) f = Math.min(f, Math.max(0, sureUs - y) / (float) GECIS_US);
-                return f;
-            }));
-        } else if ("yakinlasma".equals(ad)) {
-            l.add((MatrixTransformation) t -> {
-                long y = s.yerel(t);
-                float k = 1f;
-                if (giris && y < GECIS_US) k = 1f + 0.35f * (1f - y / (float) GECIS_US);
-                if (cikis && sureUs - y < GECIS_US) k = 1f + 0.35f * (1f - Math.max(0, sureUs - y) / (float) GECIS_US);
-                Matrix m = new Matrix();
-                m.postScale(k, k);
-                return m;
+        // 0 = geçişin dışında, 1 = tam geçiş anında (klip sınırı)
+        Ilerleme bas = t -> giris ? Math.max(0f, 1f - s.yerel(t) / (float) g) : 0f;
+        Ilerleme son = t -> cikis ? Math.max(0f, 1f - Math.max(0, sureUs - s.yerel(t)) / (float) g) : 0f;
+        String gi = giris ? girisAd : "yok", ci = cikis ? cikisAd : "yok";
+        // renk/parlaklık tabanlılar
+        if (gi.equals("kararma") || ci.equals("kararma") || gi.equals("beyaz") || ci.equals("beyaz")) {
+            l.add((RgbMatrix) (t, hdr) -> {
+                float kara = Math.max(gi.equals("kararma") ? bas.p(t) : 0f, ci.equals("kararma") ? son.p(t) : 0f);
+                float beyaz = Math.max(gi.equals("beyaz") ? bas.p(t) : 0f, ci.equals("beyaz") ? son.p(t) : 0f);
+                float f = 1f - kara;
+                float w = beyaz * beyaz;
+                return new float[]{f * (1 - w), 0, 0, 0, 0, f * (1 - w), 0, 0, 0, 0, f * (1 - w), 0, w, w, w, 1};
+            });
+        }
+        if (gi.equals("bulanik") || ci.equals("bulanik")) {
+            // bulanıklık zamanla değişemez; yerine hızlı bir yumuşak solma + hafif büyüme
+            l.add(parlaklik(t -> 1f - 0.6f * Math.max(gi.equals("bulanik") ? bas.p(t) : 0f,
+                    ci.equals("bulanik") ? son.p(t) : 0f)));
+        }
+        boolean hareket = false;
+        for (String a : new String[]{gi, ci}) {
+            if (a.equals("yakinlasma") || a.equals("kayma") || a.equals("yukari") || a.equals("donme")
+                    || a.equals("uzaklasma") || a.equals("bulanik")) hareket = true;
+        }
+        if (hareket) {
+            l.add(new MatrixTransformation() {
+                private float oran = 1f;   // en / boy: dönme kareyi çarpıtmasın
+
+                @Override
+                public androidx.media3.common.util.Size configure(int en, int boy) {
+                    oran = en / (float) Math.max(1, boy);
+                    return new androidx.media3.common.util.Size(en, boy);
+                }
+
+                @Override
+                public Matrix getMatrix(long t) {
+                    Matrix m = new Matrix();
+                    m.postScale(oran, 1f);
+                    hareketEkle(m, gi, bas.p(t), true, oran);
+                    hareketEkle(m, ci, son.p(t), false, oran);
+                    m.postScale(1f / oran, 1f);
+                    return m;
+                }
             });
         }
         return l;
+    }
+
+    interface Ilerleme { float p(long t); }
+
+    /** p: 0..1 (1 = klip sınırında); giris: klibin başında mı. Koordinatlar Media3 karesi (-1..1). */
+    private static void hareketEkle(Matrix m, String ad, float p, boolean giris, float oran) {
+        if (p <= 0f) return;
+        float e = p * p * (3 - 2 * p);   // yumuşak
+        switch (ad) {
+            case "yakinlasma": { float k = 1f + 0.35f * e; m.postScale(k, k); break; }
+            case "uzaklasma": { float k = 1f - 0.25f * e; m.postScale(k, k); break; }
+            case "bulanik": { float k = 1f + 0.08f * e; m.postScale(k, k); break; }
+            case "kayma": m.postTranslate((giris ? 1f : -1f) * 2f * oran * e * e, 0f); break;
+            case "yukari": m.postTranslate(0f, (giris ? -1f : 1f) * 2f * e * e); break;
+            case "donme": {
+                m.postRotate((giris ? -1f : 1f) * 90f * e);
+                float k = 1f - 0.4f * e;
+                m.postScale(k, k);
+                break;
+            }
+            default: break;
+        }
     }
 
     static Effect renk(String ad) {
@@ -209,6 +270,10 @@ final class Efektler {
     }
 
     /** Ton döndürme (derece) için renk matrisi (sütun sıralı). */
+    static float[] tonMatrisi(float derece) {
+        return tonDondur(derece);
+    }
+
     private static float[] tonDondur(float derece) {
         double a = Math.toRadians(derece);
         float c = (float) Math.cos(a), s = (float) Math.sin(a);

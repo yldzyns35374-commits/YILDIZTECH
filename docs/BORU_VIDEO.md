@@ -45,6 +45,35 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.6.0 ile gelenler
+
+- **🎨 Ayarla:** parlaklık, kontrast, doygunluk, sıcaklık, renk tonu, solgunluk (−100…+100),
+  "✨ Otomatik iyileştir", "Tüm kliplere uygula". Filtre ve ayarlar tek bir renk matrisinde
+  birleşir; basit önizlemede fotoğraflarda da görünür.
+- **Filtreler (13):** yeni sinema (turuncu-camgöbeği), gece mavisi, pastel, altın saat; her
+  filtrede **yoğunluk** kaydırıcısı.
+- **🔀 Geçişler (8):** kararma, yakınlaşma, beyaz flaş, yana kayma, yukarı kayma, dönerek,
+  uzaklaşma, bulanıklaşma. Her klip sınırına **ayrı** geçiş (zaman çizelgesinde klipler
+  arasındaki düğme) ya da hepsine birden; süre 0,25 / 0,4 / 0,7 / 1 sn.
+- **✂️ Kadraj:** yakınlaştır (%100–300) ve kaydır; "Doldur" oran boşluğu kalmayacak kadar
+  yakınlaştırır.
+- **🔤 Yazı:** 7 yazı tipi (modern, klasik, dar, kalın, daktilo, el yazısı, eğlenceli), kenar
+  çizgisi (6 renk), gölge, açı. Yazı artık BÖRÜ'nün kendi çizicisiyle çizilir: önizlemedeki
+  yazı dışa aktarılan videodakinin aynısıdır.
+- **◆ Ana kare animasyonu:** oynatma çizgisini bir ana getir, yazıyı/çıkartmayı yerleştir, ◆'ye
+  dokun; başka bir anda tekrarla. Konum, boyut ve açı aradaki yolda yumuşakça değişir. Ana
+  kareli yazıyı taşıyınca o anın ana karesi güncellenir.
+- **🌊 Müzik:** yumuşak başla / yumuşak bitir (1–5 sn); "Konuşurken müziği kıs": seslendirme
+  sırasında müzik kendiliğinden %25'e iner.
+- **Dışa aktar:** çözünürlük, kare hızı (kaynağınki / 30 / 24), kalite (standart / yüksek bit
+  hızı) ve tahmini dosya boyutu.
+- **↷ Yinele** (geri alınanı yeniden uygula).
+- **Şablonlar (10):** yeni 🎥 Vlog ve 🌃 Gece neon; hepsi artık klip başına geçiş, renk ayarı,
+  yazı tipi/kenar, hareketli başlık (ana kare) ve müzik yumuşatması kullanıyor.
+- BÖRÜ sözle: "videonun parlaklığını artır", "videoyu otomatik iyileştir", "videoyu tam ekran
+  yap", "klipler arasına dönerek geçiş koy, geçiş süresi 0,7 saniye", "videoya müziği yavaşça
+  başlat ve yavaşça bitir", "videoya el yazısı kenarlı "Merhaba" yazısı ekle", "videoyu 24 fps yap".
+
 ## 0.5.0 ile gelenler
 
 - **Zaman çizelgesi:** ortada sabit beyaz oynatma çizgisi, saniye cetveli, gerçek karelerden
@@ -102,9 +131,9 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
-Örnek: [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
+Örnek: [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
-## Bilinen sınırlar (0.5.0)
+## Bilinen sınırlar (0.6.0)
 
 - Gerçek telefonda henüz denenmedi; dışa aktarma hızı, canlı önizleme ve desteklenen biçimler
   telefonun kodlayıcısına bağlıdır. Özellikle denenmesi gerekenler: üst video ve bulanık arka
@@ -112,7 +141,10 @@ anahtarıyla imzalanır.
   kaydı, otomatik altyazı (Groq Whisper), ses efektlerinin dışa aktarılan videoda duyulması.
 - Canlı önizleme katmanlı projeyi açamazsa önce katmansız denenir, olmazsa basit önizlemeye
   geçilir; basit önizlemede üst video ve bulanık arka plan küçük resimle gösterilir.
-- Ters video sessizdir ve en çok 30 saniyedir. Geçiş tüm klipler için tektir.
+- Ters video sessizdir ve en çok 30 saniyedir.
+- Geçişler klipler üst üste binmeden yapılır (önceki klip çıkarken sonraki girer).
+- Basit önizlemede renk ayarı yalnızca fotoğraflarda, geçişler hiç görünmez; dışa aktarılan
+  videoda hepsi vardır. Müzik yumuşatması ve kısma telefonda denenmeli (Media3 ses zarfı).
 - Otomatik altyazı için BÖRÜ'nün kurulu ve Groq anahtarının girilmiş olması gerekir; ses
   25 MB'ı geçemez.
 - Fotoğrafların yönü (EXIF) Media3'e bırakıldı; telefonda denenmedi.

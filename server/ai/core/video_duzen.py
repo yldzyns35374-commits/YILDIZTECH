@@ -11,7 +11,7 @@ import re
 
 # İstek "video" kelimesini ve bir düzenleme fiilini birlikte içermeli; soru değil, emir olmalı.
 _VIDEO = re.compile(
-    r"(?<!\w)(?:videoyu|videonun|videomu|videomun|videodaki|videoda|videoya|klibi|klibin|"
+    r"(?<!\w)(?:videoyu|videonun|videomu|videomun|videodaki|videoda|videoya|klibi|klibin|kliplerin|klipler\s+aras\w*|"
     r"(?:bu|şu|son)\s+video\w*)(?!\w)"
 )
 _ACIK_KOMUT = re.compile(
@@ -32,6 +32,8 @@ SABLONLAR = {
     "sinematik": r"sinematik|film\s+gibi",
     "romantik": r"romantik|sevgili\w*|aşk\w*",
     "basari": r"mezuniyet\w*|başarı\w*|tebrik\w*",
+    "vlog": r"vlog\w*|günlük\s+video\w*",
+    "neon": r"neon\w*|gece\s+şablon\w*",
 }
 SABLON_ADLARI = {
     "dogum_gunu": "🎂 Doğum günü",
@@ -42,6 +44,8 @@ SABLON_ADLARI = {
     "sinematik": "🎬 Sinematik",
     "romantik": "💕 Romantik",
     "basari": "🏆 Başarı / mezuniyet",
+    "vlog": "🎥 Vlog",
+    "neon": "🌃 Gece neon",
 }
 # "doğum günü videosu yap", "gezi şablonuyla video hazırla"
 _SABLON_ISTEK = re.compile(
@@ -69,7 +73,8 @@ _BULANIK = re.compile(
 
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
-    r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun)(?!\w)"
+    r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
+    r"iyileştir|düzelt|güzelleştir)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -97,10 +102,14 @@ FILTRELER = {
     "sepya": r"sepya|sepia",
     "sicak": r"sıcak\s+(?:renk|ton|filtre|hava)\w*",
     "soguk": r"soğuk\s+(?:renk|ton|filtre|hava)\w*",
-    "canli": r"canl[ıi]|renkleri\s+canland[ıi]r|doygun",
+    "canli": r"canl[ıi]|renkleri\s+(?:biraz\s+)?canland[ıi]r|doygun",
     "soluk": r"soluk|vintage|eski\s+film(?!\s+efekt)|nostalji",
     "parlak": r"parlat|aydınlat|parlak",
     "kontrast": r"kontrast",
+    "sinema": r"sinema\w*\s+(?:renk|ton|filtre)\w*|turuncu\s*-?\s*mavi|teal",
+    "gece": r"gece\s+mavisi|gece\s+filtre\w*",
+    "pastel": r"pastel",
+    "altin": r"altın\s+(?:saat|ton|renk)\w*|golden\s+hour",
 }
 FILTRE_ADLARI = {
     "siyah_beyaz": "siyah beyaz",
@@ -112,6 +121,10 @@ FILTRE_ADLARI = {
     "soluk": "soluk (eski film)",
     "parlak": "parlak",
     "kontrast": "yüksek kontrast",
+    "sinema": "sinema tonları",
+    "gece": "gece mavisi",
+    "pastel": "pastel",
+    "altin": "altın saat",
 }
 # Görüntü efektleri (BÖRÜ Video'daki Efektler.EFEKTLER ile aynı kimlikler)
 EFEKTLER = {
@@ -147,10 +160,60 @@ EFEKT_ADLARI = {
     "isik": "ışık (ritimli parlama)",
 }
 GECISLER = {
-    "kararma": r"karar(?:ma|arak)\s*(?:geçiş\w*)?|siyaha\s+geç|fade",
+    "yukari": r"yukarı\s+kay(?:ma|arak)\w*\s+geç\w*",
+    "kayma": r"(?:yana\s+)?kay(?:ma|malı|arak)\s+geç\w*|slide\s+geçiş\w*",
+    "donme": r"dön(?:me|erek|en)\s+geç\w*",
+    "uzaklasma": r"uzaklaş(?:ma|arak)\s+geç\w*",
+    "bulanik": r"bulanık(?:laş(?:ma|arak))?\s+geç\w*",
+    "beyaz": r"(?:beyaz\s+)?flaş(?:lı)?\s+geç\w*|beyaz\s+geç\w*",
+    "kararma": r"karar(?:ma|arak)\s*(?:geçiş\w*)?|siyaha\s+geç|(?<!müziği\s)fade(?!\s*(?:in|out))",
     "yakinlasma": r"yakınlaşma\s+geçiş\w*|yakınlaşarak\s+geç\w*|zoom\s+geçiş\w*",
 }
-GECIS_ADLARI = {"kararma": "kararma", "yakinlasma": "yakınlaşma"}
+GECIS_ADLARI = {
+    "kararma": "kararma",
+    "yakinlasma": "yakınlaşma",
+    "beyaz": "beyaz flaş",
+    "kayma": "yana kayma",
+    "yukari": "yukarı kayma",
+    "donme": "dönerek",
+    "uzaklasma": "uzaklaşma",
+    "bulanik": "bulanıklaşma",
+}
+# Renk ince ayarları (BÖRÜ Video'daki Renk.AYARLAR ile aynı kimlikler), -100..100
+AYAR_KALIPLARI = {
+    "parlaklik": r"parlaklı\w*|ışığı",
+    "kontrast": r"kontrastı\w*",
+    "doygunluk": r"doygunluğ\w*|renkleri",
+    "sicaklik": r"sıcaklığ\w*",
+}
+AYAR_ADLARI = {
+    "parlaklik": "parlaklık",
+    "kontrast": "kontrast",
+    "doygunluk": "doygunluk",
+    "sicaklik": "sıcaklık",
+}
+_OTO_IYILESTIR = re.compile(
+    r"(?:otomatik\s+)?(?:iyileştir|güzelleştir)|renkleri\s+düzelt|renk\s+düzelt\w*|görüntüyü\s+düzelt"
+)
+OTO_AYAR = {"parlaklik": 4, "kontrast": 18, "doygunluk": 22, "sicaklik": 8}
+_DOLDUR = re.compile(
+    r"tam\s+ekran\s+(?:yap|doldur)\w*|ekranı\s+doldur\w*|siyah\s+(?:boşluk|bant|kenar)\w*\s+"
+    r"(?:kaldır|olmasın|sil)\w*"
+)
+YAZI_TIPLERI = {
+    "el": r"el\s+yazı\w*",
+    "kalin": r"kalın\s+(?:yazı|harf)\w*",
+    "klasik": r"klasik\s+(?:yazı|harf)\w*",
+    "dar": r"dar\s+(?:yazı|harf)\w*",
+    "eglenceli": r"eğlenceli\s+(?:yazı|harf)\w*",
+}
+YAZI_TIPI_ADLARI = {
+    "el": "el yazısı",
+    "kalin": "kalın",
+    "klasik": "klasik",
+    "dar": "dar",
+    "eglenceli": "eğlenceli",
+}
 # Yazı renkleri (BÖRÜ Video'daki Katman.renkAdi ile aynı kimlikler)
 YAZI_RENKLERI = {
     "sari": r"sarı",
@@ -252,6 +315,18 @@ def coz(metin: str) -> dict | None:
         ayar["arka"] = "bulanik"
         low = _BULANIK.sub(" ", low)
 
+    # 🌊 müziğin yumuşak başlayıp bitmesi
+    if re.search(r"müzi[kğ]\w*[^,.;]*(?:yavaşça|yumuşak(?:ça)?)\s+(?:başla|gir|aç)|fade\s*in", low):
+        ayar["muzik_giris_sn"] = 2
+    if re.search(
+        r"müzi[kğ]\w*[^,.;]*(?:yavaşça|yumuşak(?:ça)?)\s+(?:bit|kapan|son|kıs\w*\s+bit)"
+        r"|(?:yavaşça|yumuşak(?:ça)?)\s+(?:başla\w*\s+ve\s+)?bit|fade\s*out",
+        low,
+    ):
+        ayar["muzik_cikis_sn"] = 3
+    if m := re.search(r"(?<!\d)(24|30)\s*(?:fps|kare)", low):
+        ayar["kare_hizi"] = int(m.group(1))
+
     muzik_metni = re.search(r"müzi[kğ]\w*\s+ses\w*[^,.;]*", low)
     if muzik_metni:
         parca = muzik_metni.group(0)
@@ -294,6 +369,27 @@ def coz(metin: str) -> dict | None:
     elif re.search(r"döndür", low):
         ayar["dondur"] = 90
 
+    # 🎨 renk ince ayarı: "parlaklığı artır", "kontrastı biraz azalt", "renkleri düzelt"
+    renk_ayari: dict = {}
+    for ad, kalip in AYAR_KALIPLARI.items():
+        if m := re.search(
+            r"(?:"
+            + kalip
+            + r")\s+(?:biraz\s+|çok\s+|daha\s+)?(artır|yükselt|aç|azalt|düşür|kıs|aza\w*)",
+            low,
+        ):
+            yon = 1 if m.group(1) in ("artır", "yükselt", "aç") else -1
+            renk_ayari[ad] = yon * (15 if "biraz" in m.group(0) else 30)
+            low = low.replace(m.group(0), " ")
+    if _OTO_IYILESTIR.search(low):
+        renk_ayari = {**OTO_AYAR, **renk_ayari}
+        low = _OTO_IYILESTIR.sub(" ", low)
+    if renk_ayari:
+        ayar["ayar"] = renk_ayari
+    if _DOLDUR.search(low):
+        ayar["kadraj"] = "doldur"
+        low = _DOLDUR.sub(" ", low)
+
     for ad, kalip in FILTRELER.items():
         if re.search(kalip, low):
             ayar["filtre"] = ad
@@ -303,7 +399,11 @@ def coz(metin: str) -> dict | None:
         if re.search(kalip, low):
             ayar["gecis"] = ad
             break
-    efekt_metni = re.sub(GECISLER["yakinlasma"], " ", low)
+    efekt_metni = low
+    for kalip in GECISLER.values():
+        efekt_metni = re.sub(kalip, " ", efekt_metni)
+    if m := re.search(r"geçiş\w*\s+(?:süresi\w*\s+)?" + _ZAMAN + r"\s*(?:sn|saniye)", low):
+        ayar["gecis_sn"] = min(1.5, max(0.1, _saniye(m.group(1))))
     for ad, kalip in EFEKTLER.items():
         if re.search(r"(?<!\w)(?:" + kalip + ")", efekt_metni):
             ayar["efekt"] = ad
@@ -329,6 +429,14 @@ def coz(metin: str) -> dict | None:
             ):
                 ayar["yazi_renk"] = ad
                 break
+        for ad, kalip in YAZI_TIPLERI.items():
+            if re.search(kalip, low):
+                ayar["yazi_tipi"] = ad
+                break
+        if re.search(r"kenarlı|kenar\s+çizgi\w*|çerçeveli\s+(?:yazı|harf)", low):
+            ayar["yazi_kenar"] = "siyah"
+        if re.search(r"gölgeli", low):
+            ayar["yazi_golge"] = True
         if re.search(r"üst(?:e|te|ünde)", low):
             ayar["yazi_konum"] = "ust"
         elif re.search(r"orta(?:ya|da|sına)", low):
@@ -376,11 +484,33 @@ def ozet(ayar: dict) -> list[str]:
     if "efekt" in ayar:
         s.append(f"✨ Efekt: {EFEKT_ADLARI[ayar['efekt']]}")
     if "gecis" in ayar:
-        s.append(f"🔀 Geçiş: {GECIS_ADLARI[ayar['gecis']]}")
+        sure = f" ({_sn_yazi(ayar['gecis_sn'])} sn)" if "gecis_sn" in ayar else ""
+        s.append(f"🔀 Geçiş: {GECIS_ADLARI[ayar['gecis']]}{sure}")
+    elif "gecis_sn" in ayar:
+        s.append(f"🔀 Geçiş süresi {_sn_yazi(ayar['gecis_sn'])} sn")
+    if "ayar" in ayar:
+        parcalar = [f"{AYAR_ADLARI[k]} {'+' if v > 0 else ''}{v}" for k, v in ayar["ayar"].items()]
+        s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
+    if ayar.get("kadraj") == "doldur":
+        s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "muzik_giris_sn" in ayar or "muzik_cikis_sn" in ayar:
+        yon = [
+            a
+            for a, k in (
+                ("yumuşak başlayacak", "muzik_giris_sn"),
+                ("yumuşak bitecek", "muzik_cikis_sn"),
+            )
+            if k in ayar
+        ]
+        s.append("🌊 Müzik " + " ve ".join(yon))
+    if "kare_hizi" in ayar:
+        s.append(f"🎞️ {ayar['kare_hizi']} kare/sn")
     if "yazi" in ayar:
         konum = {"ust": "üstte", "orta": "ortada", "alt": "altta"}[ayar["yazi_konum"]]
         renk = f", {YAZI_RENK_ADLARI[ayar['yazi_renk']]}" if "yazi_renk" in ayar else ""
-        s.append(f"🔤 Yazı ({konum}{renk}): {ayar['yazi']}")
+        tip = f", {YAZI_TIPI_ADLARI[ayar['yazi_tipi']]}" if "yazi_tipi" in ayar else ""
+        kenar = ", kenarlı" if "yazi_kenar" in ayar else ""
+        s.append(f"🔤 Yazı ({konum}{renk}{tip}{kenar}): {ayar['yazi']}")
     if ayar.get("arka") == "bulanik":
         s.append("🌫️ Boşluklar bulanık arka planla dolacak")
     if "oran" in ayar:

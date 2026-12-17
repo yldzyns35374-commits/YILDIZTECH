@@ -33,7 +33,7 @@ def test_muzik_bolumu_secilir_ve_disa_aktarilir():
     for alan in ("muzikBasMs", "muzikBitisMs", '"muzikBas"', '"muzikBitis"'):
         assert alan in p
     d = _oku("Disari.java")
-    assert "setStartPositionMs(p.muzikBasMs)" in d and "setEndPositionMs(p.muzikBitisMs)" in d
+    assert "setStartPositionMs(basMs)" in d and "setEndPositionMs(p.muzikBitisMs)" in d
     ana = _oku("AnaEkran.java")
     assert "▶ Bu bölümü dinle" in ana and "Videoya sığdır" in ana
 

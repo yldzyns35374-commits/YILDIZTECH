@@ -170,6 +170,7 @@ def test_boru_video_uygulamasi():
     # filtre kimlikleri iki tarafta aynı
     disari = (v / "java/tech/yildiz/boru/video/Disari.java").read_text(encoding="utf-8")
     disari += (v / "java/tech/yildiz/boru/video/Efektler.java").read_text(encoding="utf-8")
+    disari += (v / "java/tech/yildiz/boru/video/Renk.java").read_text(encoding="utf-8")
     for f in video_duzen.FILTRELER:
         assert f'case "{f}"' in disari, f
     assert set(

@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.6.0 (Android sürüm 40)
+
+- 🎨 Ayarla: 6 renk ayarı + otomatik iyileştir; 4 yeni filtre (toplam 13) ve filtre yoğunluğu. Basit önizlemede fotoğraflarda da görünür.
+- 🔀 8 geçiş türü, her klip sınırına ayrı geçiş, geçiş süresi seçimi.
+- ✂️ Kadraj: yakınlaştır, kaydır, "Doldur".
+- 🔤 Yazı tipi (7), kenar çizgisi, gölge, açı; yazı artık önizlemede ve videoda aynı çiziliyor.
+- ◆ Ana kare animasyonu (konum, boyut, açı).
+- 🌊 Müzik yumuşak başla/bitir, konuşurken müziği kıs.
+- Dışa aktarma: kare hızı, yüksek kalite, tahmini boyut. ↷ Yinele.
+- 2 yeni şablon (toplam 10); şablonlar yeni özellikleri kullanıyor. BÖRÜ sözle renk ayarı, kadraj, yeni geçişler, müzik yumuşatma, yazı tipi ve kare hızını anlar.
+- 34 yeni Python testi (1024 → 1058) ve 11 Java birim testi (renk matrisi, ana kare, müzik zarfı, kayıt).
+
 ## Yayınlanmamış — BÖRÜ Video 0.5.0 (Android sürüm 39)
 
 - 🎞️ Yeni zaman çizelgesi: sabit oynatma çizgisi, cetvel, film şeridi, iki parmakla yakınlaştırma, kaydırarak kare kare gezinme, kenar tutamaçlarıyla kırpma, ses/müzik/üst video satırları ve sürükleyerek taşıma.

@@ -1,5 +1,6 @@
 package tech.yildiz.boru.video;
 
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.SpannableString;
@@ -18,9 +19,13 @@ import androidx.media3.common.VideoCompositorSettings;
 import androidx.media3.common.util.Size;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.audio.DefaultGainProvider;
+import androidx.media3.common.audio.GainProcessor.GainProvider;
 import androidx.media3.common.audio.GainProcessor;
 import androidx.media3.common.audio.SpeedProvider;
+import androidx.media3.effect.BitmapOverlay;
 import androidx.media3.effect.Brightness;
+import androidx.media3.effect.FrameDropEffect;
+import androidx.media3.effect.MatrixTransformation;
 import androidx.media3.effect.Contrast;
 import androidx.media3.effect.GaussianBlur;
 import androidx.media3.effect.HslAdjustment;
@@ -29,7 +34,6 @@ import androidx.media3.effect.Presentation;
 import androidx.media3.effect.RgbFilter;
 import androidx.media3.effect.ScaleAndRotateTransformation;
 import androidx.media3.effect.StaticOverlaySettings;
-import androidx.media3.effect.TextOverlay;
 import androidx.media3.effect.TextureOverlay;
 import androidx.media3.transformer.Composition;
 import androidx.media3.transformer.EditedMediaItem;
@@ -72,11 +76,13 @@ final class Disari {
         List<EditedMediaItem> arkalar = new ArrayList<>();
         boolean bulanik = katmanlar && p.bulanikMi();
         int n = p.klipler.size();
+        long gecisUs = Math.max(100, p.gecisMs) * 1000;
         for (int i = 0; i < n; i++) {
-            boolean kararma = "kararma".equals(p.gecis);
-            boolean giris = !"yok".equals(p.gecis) && (i > 0 || kararma);
-            boolean cikis = !"yok".equals(p.gecis) && (i < n - 1 || kararma);
-            ogeler.add(oge(p.klipler.get(i), en, boy, p.orijinalSes, p.gecis, giris, cikis));
+            // geçiş iki klibe bölünür: önceki klip çıkarken bu klip girer. Kararma videonun
+            // başına ve sonuna da yumuşak giriş-çıkış verir.
+            String once = i > 0 ? p.gecisSonra(i - 1) : ("kararma".equals(p.gecis) ? "kararma" : "yok");
+            String sonra = i < n - 1 ? p.gecisSonra(i) : ("kararma".equals(p.gecis) ? "kararma" : "yok");
+            ogeler.add(oge(p.klipler.get(i), en, boy, p.orijinalSes, once, sonra, gecisUs));
             if (bulanik) arkalar.add(arkaOge(p.klipler.get(i), en, boy));
         }
         // Video katmanları: ilk dizi en üstte çizilir ve zamanı o belirler (Media3 birleştirici).
@@ -99,22 +105,7 @@ final class Disari {
                     .build());
         }
         boolean birlestir = diziler.size() > 1;
-        if (p.muzik != null) {
-            MediaItem.ClippingConfiguration.Builder kirp = new MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(p.muzikBasMs);
-            if (p.muzikBitisMs > p.muzikBasMs) kirp.setEndPositionMs(p.muzikBitisMs);
-            MediaItem muzikOgesi = new MediaItem.Builder().setUri(p.muzik)
-                    .setClippingConfiguration(kirp.build()).build();
-            EditedMediaItem muzik = new EditedMediaItem.Builder(muzikOgesi)
-                    .setRemoveVideo(true)
-                    .setEffects(new Effects(sesAyari(p.muzikSes), Collections.emptyList()))
-                    .build();
-            diziler.add(new EditedMediaItemSequence.Builder(
-                    Collections.singleton(C.TRACK_TYPE_AUDIO))
-                    .addItem(muzik)
-                    .setIsLooping(true)
-                    .build());
-        }
+        if (p.muzik != null) diziler.add(muzikDizisi(p, toplamUs));
         // 🎙️ Seslendirme ve ses efektleri: her biri kendi yerinde (önünde sessiz boşluk)
         for (SesKlibi s : p.sesler) {
             long basUs = s.konumMs * 1000;
@@ -134,7 +125,106 @@ final class Disari {
         }
         Composition.Builder cb = new Composition.Builder(diziler);
         if (birlestir) cb.setVideoCompositorSettings(new Birlestirici(en, boy, ustSira));
+        if (!onizleme && p.kareHizi > 0) {
+            cb.setEffects(new Effects(Collections.emptyList(),
+                    Collections.singletonList(FrameDropEffect.createDefaultFrameDropEffect(p.kareHizi))));
+        }
         return cb.build();
+    }
+
+    /**
+     * 🎵 Müzik: seçilen bölüm video boyunca tekrarlanır. Yumuşak başlangıç/bitiş ve seslendirme
+     * sırasında kısma için her tekrar ayrı öğe olur (ses zarfı videonun zamanına göre hesaplanır).
+     */
+    private static EditedMediaItemSequence muzikDizisi(Proje p, long toplamUs) {
+        long basMs = p.muzikBasMs;
+        long sonMs = p.muzikSonMs(0);
+        boolean zarf = p.muzikGirisMs > 0 || p.muzikCikisMs > 0 || (p.kisma && !kismaAraliklari(p).isEmpty());
+        long parcaUs = sonMs < Long.MAX_VALUE / 8 ? (sonMs - basMs) * 1000 : 0;
+        EditedMediaItemSequence.Builder d = new EditedMediaItemSequence.Builder(Collections.singleton(C.TRACK_TYPE_AUDIO));
+        if (!zarf || parcaUs < 200_000) {
+            MediaItem.ClippingConfiguration.Builder kirp = new MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(basMs);
+            if (p.muzikBitisMs > p.muzikBasMs) kirp.setEndPositionMs(p.muzikBitisMs);
+            MediaItem mi = new MediaItem.Builder().setUri(p.muzik).setClippingConfiguration(kirp.build()).build();
+            List<AudioProcessor> ses = zarf
+                    ? Collections.singletonList(new GainProcessor(new SesZarfi(p, 0, toplamUs)))
+                    : sesAyari(p.muzikSes);
+            d.addItem(new EditedMediaItem.Builder(mi).setRemoveVideo(true)
+                    .setEffects(new Effects(ses, Collections.emptyList())).build());
+            return d.setIsLooping(true).build();
+        }
+        for (long t = 0; t < toplamUs; t += parcaUs) {
+            long sure = Math.min(parcaUs, toplamUs - t);
+            if (sure < 20_000) break;
+            MediaItem mi = new MediaItem.Builder().setUri(p.muzik)
+                    .setClippingConfiguration(new MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(basMs).setEndPositionMs(basMs + sure / 1000).build())
+                    .build();
+            d.addItem(new EditedMediaItem.Builder(mi).setRemoveVideo(true)
+                    .setEffects(new Effects(Collections.singletonList(new GainProcessor(new SesZarfi(p, t, toplamUs))),
+                            Collections.emptyList()))
+                    .build());
+        }
+        return d.build();
+    }
+
+    /** Seslendirmelerin (mikrofon kaydı) video içindeki aralıkları {baş, son} (us). */
+    static List<long[]> kismaAraliklari(Proje p) {
+        List<long[]> l = new ArrayList<>();
+        for (SesKlibi s : p.sesler) {
+            if (!SesKlibi.KAYIT.equals(s.tip) || s.ses <= 0f) continue;
+            l.add(new long[]{s.konumMs * 1000, s.bitisMs() * 1000});
+        }
+        return l;
+    }
+
+    static final float KISMA_SEVIYESI = 0.25f;
+    private static final long KISMA_RAMPA_US = 300_000;
+
+    /** Müziğin videonun zamanındaki ses çarpanı (0..1): yumuşak giriş/çıkış ve kısma. */
+    static float muzikZarfi(Proje p, List<long[]> kisma, long zamanUs, long toplamUs) {
+        float e = 1f;
+        long giris = p.muzikGirisMs * 1000, cikis = p.muzikCikisMs * 1000;
+        if (giris > 0 && zamanUs < giris) e = Math.min(e, zamanUs / (float) giris);
+        if (cikis > 0 && toplamUs - zamanUs < cikis) e = Math.min(e, Math.max(0, toplamUs - zamanUs) / (float) cikis);
+        if (p.kisma) {
+            float k = 1f;
+            for (long[] a : kisma) {
+                float u;
+                if (zamanUs >= a[0] && zamanUs <= a[1]) u = 1f;
+                else if (zamanUs < a[0]) u = Math.max(0f, 1f - (a[0] - zamanUs) / (float) KISMA_RAMPA_US);
+                else u = Math.max(0f, 1f - (zamanUs - a[1]) / (float) KISMA_RAMPA_US);
+                k = Math.min(k, 1f - (1f - KISMA_SEVIYESI) * u);
+            }
+            e *= k;
+        }
+        return Math.max(0f, Math.min(1f, e));
+    }
+
+    /** Müzik öğesi için ses zarfı: öğe videonun 'baslangicUs' anında başlar. */
+    static final class SesZarfi implements GainProvider {
+        private final Proje p;
+        private final long baslangicUs, toplamUs;
+        private final List<long[]> kisma;
+
+        SesZarfi(Proje p, long baslangicUs, long toplamUs) {
+            this.p = p;
+            this.baslangicUs = baslangicUs;
+            this.toplamUs = toplamUs;
+            this.kisma = kismaAraliklari(p);
+        }
+
+        @Override
+        public float getGainFactorAtSamplePosition(long ornek, int hz) {
+            long us = ornek * 1_000_000L / Math.max(1, hz);
+            return p.muzikSes * muzikZarfi(p, kisma, baslangicUs + us, toplamUs);
+        }
+
+        @Override
+        public long isUnityUntil(long ornek, int hz) {
+            return getGainFactorAtSamplePosition(ornek, hz) == 1f ? ornek + 1 : C.TIME_UNSET;
+        }
     }
 
     /** Video katmanlarının yerleşimi: önce resim içinde resimler, sonra ana video, en altta arka plan. */
@@ -245,7 +335,7 @@ final class Disari {
     }
 
     private static EditedMediaItem oge(Klip k, int en, int boy, boolean orijinalSes,
-                                       String gecis, boolean giris, boolean cikis) {
+                                       String girisGecisi, String cikisGecisi, long gecisUs) {
         MediaItem mi = kaynakOgesi(k);
         List<Effect> video = new ArrayList<>();
         if (k.dondur != 0) {
@@ -254,12 +344,13 @@ final class Disari {
                     .setRotationDegrees(360 - k.dondur)
                     .build());
         }
-        Effect filtre = filtre(k.filtre);
-        if (filtre != null) video.add(filtre);
+        Effect renk = Renk.efekt(k.renkMatrisi());
+        if (renk != null) video.add(renk);
         long kaynakUs = (k.sonMs - k.basMs) * 1000;
         video.addAll(Efektler.efekt(k.efekt, kaynakUs));
         video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
-        video.addAll(Efektler.gecis(gecis, giris, cikis, kaynakUs));
+        if (k.kadrajVar()) video.add(kadraj(k));
+        video.addAll(Efektler.gecis(girisGecisi, cikisGecisi, kaynakUs, gecisUs));
         if (k.yaziVar()) video.add(katmanlar(k, boy));
         float ses = orijinalSes ? k.sesSeviyesi() : 0f;
         EditedMediaItem.Builder b = new EditedMediaItem.Builder(mi)
@@ -267,6 +358,17 @@ final class Disari {
                 .setEffects(new Effects(ses > 0f ? sesAyari(ses) : Collections.emptyList(), video));
         hizUygula(k, b);
         return b.build();
+    }
+
+    /** ✂️ Kadraj: kareyi büyütüp kaydırır (çerçeve dışına taşmadan). */
+    static Effect kadraj(Klip k) {
+        float o = k.kadrajOlcek, x = k.kadrajX, y = k.kadrajY;
+        return (MatrixTransformation) t -> {
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.postScale(o, o);
+            m.postTranslate(x, y);
+            return m;
+        };
     }
 
     static Effect filtre(String ad) {
@@ -323,29 +425,31 @@ final class Disari {
         List<TextureOverlay> liste = new ArrayList<>();
         for (Katman y : k.katmanlar) {
             if (y.metin.trim().isEmpty()) continue;
-            StaticOverlaySettings ayar = new StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(Katman.sinir(y.x), Katman.sinir(y.y))
-                    .setOverlayFrameAnchor(0f, 0f)
-                    .build();
-            if (y.animVar()) liste.add(new AnimliYazi(y, boy, k.sureMs()));
-            else liste.add(TextOverlay.createStaticTextOverlay(katmanMetni(y, boy), ayar));
+            liste.add(new YaziKatmani(y, boy, k.sureMs()));
         }
         return new OverlayEffect(liste);
     }
 
-    /** ✨ Zamanlı ve animasyonlu yazı/çıkartma: görünme aralığı, giriş ve çıkış hareketi. */
-    static final class AnimliYazi extends TextOverlay {
+    /**
+     * 🔤 Yazı/çıkartma katmanı: YaziCizer'in çizdiği resim. Zamanlama, giriş/çıkış animasyonu,
+     * döndürme ve ana karelerle hareket burada uygulanır.
+     */
+    static final class YaziKatmani extends BitmapOverlay {
         private final Katman y;
         private final int boy;
         private final long klipSureMs;
+        private final float enBuyuk;   // ana karelerdeki en büyük boyut: büyütünce bulanmasın
         private final Efektler.Saat saat = new Efektler.Saat();
-        private SpannableString sonMetin;
+        private Bitmap son;
         private int sonHarf = -1;
 
-        AnimliYazi(Katman y, int boy, long klipSureMs) {
-            this.y = y;
+        YaziKatmani(Katman y, int boy, long klipSureMs) {
+            this.y = y.kopya();
             this.boy = boy;
             this.klipSureMs = klipSureMs;
+            float b = y.boyut;
+            for (Katman.AnaKare a : y.anaKareler) b = Math.max(b, a.boyut);
+            this.enBuyuk = b;
         }
 
         private long yerelMs(long t) {
@@ -353,31 +457,34 @@ final class Disari {
         }
 
         @Override
-        public SpannableString getText(long t) {
+        public Bitmap getBitmap(long t) {
             String m = y.metin.trim();
             int harf = m.length();
             if ("daktilo".equals(y.giris)) {
                 harf = Math.max(1, Math.round(m.length() * y.anim(yerelMs(t), klipSureMs)[3]));
             }
-            if (harf != sonHarf || sonMetin == null) {
-                Katman parca = y.kopya();
-                parca.metin = m.substring(0, Math.min(m.length(), harf));
-                sonMetin = katmanMetni(parca, boy);
+            if (son == null || harf != sonHarf) {
+                Katman olcekli = y.kopya();
+                olcekli.boyut = enBuyuk;
+                son = YaziCizer.ciz(y, m.substring(0, Math.min(m.length(), harf)), katmanPiksel(olcekli, boy));
                 sonHarf = harf;
             }
-            return sonMetin;
+            return son;
         }
 
         @Override
         public OverlaySettings getOverlaySettings(long t) {
             long yerel = yerelMs(t);
             float[] a = y.anim(yerel, klipSureMs);
+            float[] d = y.durum(yerel);
             boolean gorunur = y.gorunur(yerel, klipSureMs);
+            float olcek = Math.max(0.05f, a[1] * d[2] / enBuyuk);
             return new StaticOverlaySettings.Builder()
-                    .setBackgroundFrameAnchor(Katman.sinir(y.x), Math.max(-1f, Math.min(1f, Katman.sinir(y.y) + a[2])))
+                    .setBackgroundFrameAnchor(Katman.sinir(d[0]), Math.max(-1f, Math.min(1f, Katman.sinir(d[1]) + a[2])))
                     .setOverlayFrameAnchor(0f, 0f)
                     .setAlphaScale(gorunur ? Math.max(0f, Math.min(1f, a[0])) : 0f)
-                    .setScale(Math.max(0.05f, a[1]), Math.max(0.05f, a[1]))
+                    .setScale(olcek, olcek)
+                    .setRotationDegrees(-d[3])
                     .build();
         }
     }
