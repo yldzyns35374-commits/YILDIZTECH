@@ -221,4 +221,28 @@ class AnaEkranActivityTest {
         ShadowLooper.idleMainLooper()
         assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.goruntu_vazgecildi)))
     }
+
+    // --- Rehber ---
+
+    @Test
+    fun rehberdenYalnizcaCeviriciKabulEdilir() {
+        sesliYanit(Yanit.Yurut(Eylem.RehberdenAra("annemi"), "Rehberde bakıyorum…"), "annemi ara")
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.REHBER, acilan.intent.component?.className)
+        assertEquals("annemi", acilan.intent.getStringExtra(BoruAdresi.EK_REHBER_AD))
+        // Çevirici dışında bir eylem (ör. uygulama başlatma) reddedilir
+        val sahte = Intent().putExtras(bundle(Yanit.Yurut(Eylem.AyarEkraniAc(tech.yildiz.turkos.boru.komut.Ayar.WIFI), "x")))
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, sahte)
+        ShadowLooper.idleMainLooper()
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+
+        sesliYanit(Yanit.Yurut(Eylem.RehberdenAra("annemi"), "x"), "annemi ara")
+        val ikinci = sonucBekleyenBaslatma()
+        val iyi = Intent().putExtras(bundle(Yanit.Yurut(Eylem.NumaraCevir("05551112233"), "Annem: çeviricide hazır.")))
+        shadowOf(etkinlik).receiveResult(ikinci.intent, Activity.RESULT_OK, iyi)
+        ShadowLooper.idleMainLooper()
+        val cevirici = shadowOf(etkinlik).nextStartedActivity
+        assertEquals(Intent.ACTION_DIAL, cevirici.action)
+        assertEquals("tel:05551112233", cevirici.data.toString())
+    }
 }

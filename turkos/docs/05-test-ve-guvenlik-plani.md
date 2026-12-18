@@ -82,6 +82,14 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 6. `dumpsys package tech.yildiz.turkos.boru` → `android.permission.CAMERA` ve depolama izni YOK.
 7. 50 MP'lik bir fotoğraf seçilince uygulama çökmez (örnekleme ile küçültme).
 
+### İsimle arama elle kabul testleri (cihazda)
+
+1. "annemi ara" → BÖRÜ kişisel veri onayı; "Hayır" → rehber okunmaz ✔.
+2. Onay → Android rehber izni sorulur; reddedilirse numara söyleme önerilir ✔.
+3. Tek eşleşme → çevirici numarayla açılır, arama BAŞLAMAZ ✔.
+4. Aynı adlı iki kişi → seçim listesi; seçilen numara çeviricide ✔.
+5. BÖRÜ İzinleri → denetim kaydında "rehber ekranı" satırı ✔.
+
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 
 1. İmaj açılır; ilk açılışta sistem dili Türkçe, saat dilimi Europe/Istanbul.
@@ -103,6 +111,7 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 | Eylem yanıtı | Bozuk/sahte yanıtla istenmeyen eylem, `tel:` ile MMI/USSD kodu çalıştırma | `Protokol.coz()` doğrulaması, numara yalnızca rakam, ACTION_DIAL (CALL_PHONE yok) | V2 ✅ |
 | Mikrofon | Arka planda dinleme, sesin habersiz buluta gitmesi | Bas-konuş, ekran görünmezse iptal; ağ tanıma ayrı onay | V2 ✅ |
 | Bulut | Verinin habersiz gönderilmesi, önizlenenden farklı metnin gitmesi, sunucunun cihazda eylem yaptırması, anahtar sızıntısı | Varsayılan kapalı hassas yetki + her gönderimde önizleme; metin servisin kuyruğundan, tek kullanımlık kimlikle; yanıt yalnızca bilgi; internet izni yalnızca ayrı `BoruBulut` APK'sında; yalnızca https, yönlendirme yok. Sunucu şifresi şimdilik Keystore'suz özel depolamada ⏳ | V3 ✅ (Keystore ⏳) |
+| Rehber | Rehberin izinsiz okunması, toplu dışarı aktarılması, rehberdeki USSD kodunun çeviriciye gitmesi | KISISEL_VERI + Android READ_CONTACTS (ikisi de kullanıcı onayı), yalnızca ad+numara sütunu, bellekte eşleştirme, saklama/ağ yok, `*`/`#` elenir, yalnızca çevirici açılır | V3 ✅ |
 | Kamera / fotoğraflar | Görüntünün izinsiz alınması, saklanması; karekoddaki zararlı bağlantının açılması | BÖRÜ'de CAMERA/depolama izni yok: sistem kamera uygulaması ve seçici, kullanıcı başlatır; KAMERA/DOSYA yetkisi her seferinde denetlenir; görüntü yalnızca bellekte, dosya hemen silinir; karekod içeriği yalnızca metin, bağlantı açılmaz, Wi-Fi şifresi gösterilmez | V3 ✅ |
 | Sistem imajı | Kurcalanmış imaj/önyükleme | Android Verified Boot (AVB) kendi anahtarlarımızla, kilitli önyükleyici | V5 |
 | Güncellemeler | Sahte veya eski (downgrade) güncelleme | İmzalı OTA, A/B bölümler, geri alma koruması (rollback index) | V5 |

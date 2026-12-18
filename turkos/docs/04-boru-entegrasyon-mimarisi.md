@@ -111,7 +111,7 @@ Diğer savunmalar:
 | `ARAMA` | hayır | açık | "112'yi ara": yalnızca çevirici açılır, aramayı kullanıcı başlatır (V2) |
 | `MIKROFON` | **evet** | kapalı | sesli komut (V2) |
 | `KAMERA` | **evet** | kapalı | "karekodu oku", "kamerayla bak": sistem kamera uygulamasıyla çekilen görüntüyü incelemek (V3) |
-| `KISISEL_VERI` | **evet** | kapalı | "rehberimi göster" (V3) |
+| `KISISEL_VERI` | **evet** | kapalı | "annemi ara": rehberde isimle arama (V3); "rehberimi göster" |
 | `DOSYA` | **evet** | kapalı | "bu resimde ne var": kullanıcının seçicide seçtiği TEK fotoğrafı incelemek (V3) |
 | `AG_SES_TANIMA` | **evet** | kapalı | Cihaz üstü Türkçe tanıma yoksa sesin ağ tabanlı tanıyıcıya gitmesi (V2) |
 | `BULUT` | **evet** | kapalı | Anlaşılmayan soruyu kullanıcının kendi BÖRÜ sunucusuna sormak; her gönderimde ayrıca önizleme (V3) |
@@ -371,3 +371,19 @@ kendisi almaz:
   sınırlanır. Sonuç her zaman `Yanit.Bilgi`'dir. Launcher bu istekte eylem içeren bir sonucu
   reddeder (testli).
 - Renk adları kaba bir HSV eşlemesidir. Gerçek fotoğraflarda ışığa duyarlıdır, kalibre edilmedi.
+
+## 4.10 İsimle arama (V3) ✅ kodda, testli; cihazda doğrulanmadı
+
+"annemi ara", "Ahmet'i ara", "Zeynep Yılmaz'ı ara":
+
+1. Çekirdek `KISISEL_VERI` yetkisini ister (hassas, varsayılan kapalı). Onaylanınca Launcher,
+   BoruService'in `RehberActivity` ekranını açar. Yetki orada **yeniden** denetlenir ve kaydedilir.
+2. Android'in `READ_CONTACTS` izni **yalnızca bu ekranda** ve BÖRÜ onayından **sonra** istenir.
+   Rehbere yazma izni yoktur.
+3. Rehberden yalnızca **ad ve numara** sütunları okunur. Eşleştirme cihazda yapılır
+   (`RehberEslestirme`: Türkçe ekler çıkarılır, "ahmedi" → "ahmet", "zeynebi" → "zeynep").
+   Hiçbir şey saklanmaz, ağa gitmez.
+4. Tek eşleşmede çevirici numarayla açılır (`ACTION_DIAL`): **aramayı kullanıcı başlatır**.
+   Birden çok eşleşmede kullanıcı listeden seçer. Eşleşme yoksa bilgi verilir.
+5. `*` veya `#` içeren rehber numaraları (USSD/MMI) elenir. Uluslararası numaralar için
+   yalnızca baştaki `+` kabul edilir. Launcher bu ekrandan çevirici dışında bir eylem kabul etmez (testli).

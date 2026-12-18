@@ -32,6 +32,9 @@ object BoruAdresi {
     const val GORUNTU = "tech.yildiz.turkos.boru.servis.GoruntuActivity"
     const val EK_GORUNTU_KAYNAGI = "boru.goruntu_kaynagi"
     fun goruntu(kaynak: GoruntuKaynagi) = Intent().setClassName(PAKET, GORUNTU).putExtra(EK_GORUNTU_KAYNAGI, kaynak.kod)
+    const val REHBER = "tech.yildiz.turkos.boru.servis.RehberActivity"
+    const val EK_REHBER_AD = "boru.rehber_ad"
+    fun rehber(ad: String) = Intent().setClassName(PAKET, REHBER).putExtra(EK_REHBER_AD, ad)
     fun bulutOnizleme(kimlik: String) = Intent().setClassName(PAKET, BULUT_ONIZLEME).putExtra(EK_BULUT_KIMLIK, kimlik)
 }
 

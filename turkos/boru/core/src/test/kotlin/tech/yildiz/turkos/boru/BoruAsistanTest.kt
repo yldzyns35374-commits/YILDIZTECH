@@ -72,7 +72,7 @@ class BoruAsistanTest {
         val y = asistan.isle("0555 123 45 67'yi ara", emptyList()) as Yanit.Yurut
         assertEquals(Eylem.NumaraCevir("05551234567"), y.eylem)
         assertTrue("yeşil tuşa bas" in y.mesaj)
-        assertTrue("V3" in asistan.isle("annemi ara", emptyList()).mesaj)
+        assertTrue(asistan.isle("annemi ara", emptyList()) is Yanit.OnayGerekli) // isimle arama: rehber onayı
     }
 
     @Test
@@ -294,5 +294,13 @@ class BoruAsistanTest {
     fun genelAyarMesajiTekrarsiz() {
         assertEquals("Ayarlar açılıyor.", asistan.isle("ayarları aç", emptyList()).mesaj)
         assertEquals("Wi-Fi ayarları açılıyor.", asistan.isle("wifi", emptyList()).mesaj)
+    }
+
+    @Test
+    fun isimleAramaKisiselVeriOnayiIster() {
+        val y = asistan.isle("annemi ara", emptyList()) as Yanit.OnayGerekli
+        assertEquals(Yetki.KISISEL_VERI, y.yetki)
+        kapi.kullaniciOnayladi(Yetki.KISISEL_VERI)
+        assertEquals(Eylem.RehberdenAra("annemi"), (asistan.isle("annemi ara", emptyList()) as Yanit.Yurut).eylem)
     }
 }

@@ -53,6 +53,7 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Kullanıcı onaylı öğrenme (hafızadan soru yanıtlama, öğretilen kısayollar); öğrenilenleri görüntüleme/silme (BÖRÜ İzinleri ekranı)
 - [x] İsteğe bağlı bulut bağlantısı (varsayılan kapalı, her gönderimde önizleme, internet izni ayrı `BoruBulut` APK'sında, yanıt yalnızca bilgi) — **gerçek sunucu ve cihazla denenmedi; sunucu şifresi henüz Keystore'suz**
 - [x] Görüntü inceleme (ilk adım): kullanıcı başlatır, cihaz üstü karekod/barkod okuma ve renkler; BÖRÜ'de kamera/depolama izni yok — **cihazda denenmedi**
+- [x] İsimle arama (rehber; KISISEL_VERI + Android izni, yalnızca çevirici) — **cihazda denenmedi**
 - [ ] Nesne tanıma ve yazı okuma (OCR): cihaz üstü ML çalışma zamanı, referans cihazda ölçümle
 - **Çıkış ölçütü:** internet kapalıyken BÖRÜ temel sorulara cevap verir; özel hafızanın
   kimlik doğrulamasız okunamadığı testle gösterilir; model yanıt gecikmesi hedefi

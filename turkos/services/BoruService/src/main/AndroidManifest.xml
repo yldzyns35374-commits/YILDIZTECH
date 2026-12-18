@@ -26,6 +26,11 @@
 
     <!-- Özel hafızayı açarken parmak izi/yüz/PIN doğrulaması (normal izin) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!--
+      İsimle arama ("annemi ara"): yalnızca RehberActivity'de, BÖRÜ'nün KISISEL_VERI onayından
+      SONRA istenir; yalnızca ad + numara okunur. Rehbere yazma izni YOKTUR.
+    -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <queries>
         <!-- "WhatsApp'ı aç" için kurulu uygulamaların adlarını görmek -->
@@ -87,6 +92,13 @@
         -->
         <activity
             android:name=".GoruntuActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <activity
+            android:name=".RehberActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:permission="tech.yildiz.turkos.permission.BORU"

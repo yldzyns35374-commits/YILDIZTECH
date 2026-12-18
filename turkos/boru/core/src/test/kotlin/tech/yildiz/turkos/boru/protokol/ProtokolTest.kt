@@ -24,7 +24,19 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.MedyaKontrol(MedyaIslem.SES_AZALT), "medya"),
         Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.KAMERA), "kamera"),
         Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.GALERI), "galeri"),
+        Yanit.Yurut(Eylem.RehberdenAra("annemi"), "rehber"),
+        Yanit.Yurut(Eylem.NumaraCevir("+905551112233"), "uluslararası"),
     )
+
+    @Test
+    fun rehberAdiSinirliVeArtiYalnizcaBasta() {
+        val m = Protokol.kodla(Yanit.Yurut(Eylem.RehberdenAra("x"), "x")).toMutableMap()
+        m["ad"] = "a".repeat(61)
+        assertNull(Protokol.coz(m))
+        val n = Protokol.kodla(Yanit.Yurut(Eylem.NumaraCevir("112"), "x")).toMutableMap()
+        n["numara"] = "0555+123"
+        assertNull(Protokol.coz(n))
+    }
 
     @Test
     fun bilinmeyenGoruntuKaynagiReddedilir() {

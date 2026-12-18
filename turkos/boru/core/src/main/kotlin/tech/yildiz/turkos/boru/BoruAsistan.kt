@@ -42,6 +42,12 @@ sealed class Eylem {
     /** Sesli komut ekranını açar. Mikrofon izni o ekranda ayrıca denetlenir. */
     data object SesliDinlemeBaslat : Eylem()
 
+    /**
+     * BoruService'in rehber ekranını açar: eşleşme cihazda yapılır, tek kişi bulunursa çevirici
+     * numarayla açılır (aramayı kullanıcı başlatır), birden çoksa kullanıcı seçer.
+     */
+    data class RehberdenAra(val ad: String) : Eylem()
+
     /** BoruService'in görüntü ekranını açar; yetki orada yeniden denetlenir, sonuç yalnızca bilgidir. */
     data class GoruntuIncele(val kaynak: GoruntuKaynagi) : Eylem()
 }
@@ -192,9 +198,10 @@ class BoruAsistan(
                     if (k.kaynak == GoruntuKaynagi.KAMERA) "Kamerayla çek, bakayım." else "Bir fotoğraf seç, bakayım.",
                 )
             }
-            is Komut.IsimleArama -> Yanit.Bilgi(
-                "İsimle arama rehber izni gerektirir ve V3'te gelecek. Şimdilik numarayı söyleyebilirsin, ör. \"0555 123 45 67'yi ara\".",
-            )
+            // Rehber kişisel veridir: KISISEL_VERI onayı + (BoruService ekranında) Android rehber izni
+            is Komut.IsimleArama -> yetkiyle(Yetki.KISISEL_VERI, "$cagiran: rehberde arama") {
+                Yanit.Yurut(Eylem.RehberdenAra(k.ad.take(REHBER_AD_SINIRI)), "Rehberde bakıyorum…")
+            }
             Komut.AlarmSaatiEksik -> Yanit.Bilgi("Alarmı hangi saate kurayım? Örnek: \"7 30'a alarm kur\".")
             Komut.ZamanlayiciSuresiEksik -> Yanit.Bilgi("Ne kadarlık? Örnek: \"5 dakikalık zamanlayıcı kur\".")
             is Komut.UygulamaBulunamadi -> Yanit.Bilgi("\"${k.ad}\" adında bir uygulama bulamadım.")
@@ -276,6 +283,8 @@ class BoruAsistan(
     companion object {
         /** Kamera ile çekim KAMERA, galeriden seçim DOSYA yetkisi ister. */
         fun goruntuYetkisi(kaynak: GoruntuKaynagi) = if (kaynak == GoruntuKaynagi.KAMERA) Yetki.KAMERA else Yetki.DOSYA
+
+        const val REHBER_AD_SINIRI = 60
 
         /** Modele gönderilen kullanıcı metninin üst sınırı (karakter). */
         const val MODEL_GIRDI_SINIRI = 500

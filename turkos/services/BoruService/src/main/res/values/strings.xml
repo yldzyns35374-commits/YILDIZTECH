@@ -61,4 +61,11 @@
     <string name="goruntu_kamera_yok">Bu cihazda kamera uygulaması bulunamadı.</string>
     <string name="goruntu_secici_yok">Bu cihazda fotoğraf seçici bulunamadı.</string>
     <string name="goruntu_okunamadi">Görüntü okunamadı.</string>
+    <string name="rehber_bakiliyor">Rehberde bakılıyor… Rehber yalnızca bu cihazda okunur, saklanmaz.</string>
+    <string name="rehber_gecersiz">Arama isteği geçersiz.</string>
+    <string name="rehber_izin_kapali">Kişisel verilere erişim izni kapalı. BÖRÜ İzinleri ekranından açabilirsin.</string>
+    <string name="rehber_android_izni_yok">Rehber izni verilmedi; numarayı söyleyebilirsin, ör. "0555 123 45 67'yi ara".</string>
+    <string name="rehber_okunamadi">Rehber okunamadı.</string>
+    <string name="rehber_bulunamadi">Rehberde "%1$s" ile eşleşen biri bulamadım.</string>
+    <string name="rehber_sec">"%1$s" için kimi arayayım?</string>
 </resources>

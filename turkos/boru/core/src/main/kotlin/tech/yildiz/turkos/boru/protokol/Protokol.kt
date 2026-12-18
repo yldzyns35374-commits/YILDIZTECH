@@ -1,6 +1,7 @@
 package tech.yildiz.turkos.boru.protokol
 
 import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
+import tech.yildiz.turkos.boru.BoruAsistan
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.Yetki
@@ -51,6 +52,7 @@ object Protokol {
                     is Eylem.MedyaKontrol -> { m["eylem"] = "medya"; m["islem"] = e.islem.name }
                     Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
                     is Eylem.GoruntuIncele -> { m["eylem"] = "goruntu"; m["kaynak"] = e.kaynak.kod }
+                    is Eylem.RehberdenAra -> { m["eylem"] = "rehber"; m["ad"] = e.ad }
                 }
             }
         }
@@ -96,13 +98,14 @@ object Protokol {
             ?.let { Eylem.MedyaKontrol(it) }
         "dinle" -> Eylem.SesliDinlemeBaslat
         "goruntu" -> GoruntuKaynagi.kodla(m["kaynak"])?.let { Eylem.GoruntuIncele(it) }
+        "rehber" -> m["ad"]?.takeIf { it.isNotBlank() && it.length <= BoruAsistan.REHBER_AD_SINIRI }?.let { Eylem.RehberdenAra(it) }
         else -> null
     }
 
     private val PAKET = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
-    /** Yalnızca rakam: "tel:" URI'sine USSD/MMI kodu (*, #) sızmasını engeller. */
-    private val NUMARA = Regex("[0-9]{3,15}")
+    /** Yalnızca rakam (rehberden gelen uluslararası numara için baştaki "+" serbest): "tel:" URI'sine USSD/MMI kodu (*, #) sızmasını engeller. */
+    private val NUMARA = Regex("\\+?[0-9]{3,15}")
 
     /** Bulut isteği kimliği: 128 bit, küçük harf onaltılık. */
     private val KIMLIK = Regex("[0-9a-f]{32}")
