@@ -6,10 +6,20 @@ Sensör verilerinden örüntü çıkarır:
 - Hangi Wi-Fi'de ne yapıyorsun?
 """
 
+import re
 from collections import Counter
 from datetime import datetime
 
 from server.ai.core.sensor_log import get_recent
+
+# cihaz.wifi_bilgisi() çıktısı: "📶 WiFi: <ssid> | IP: ... | Hız: ..."
+_SSID = re.compile(r"WiFi:\s*([^|]+?)\s*(?:\||$)")
+
+
+def wifi_adi(info: str) -> str | None:
+    """Kayıttaki Wi-Fi bilgisinden ağ adını (SSID) çıkarır; yoksa None."""
+    m = _SSID.search(info or "")
+    return m.group(1) if m else None
 
 
 def analyze(hours: int = 24 * 7) -> dict:
@@ -32,11 +42,9 @@ def analyze(hours: int = 24 * 7) -> dict:
         by_day[ts.strftime("%A")] += 1
         by_type[rec.get("type", "?")] += 1
         if rec.get("type") == "wifi":
-            info = rec.get("data", {}).get("info", "")
-            for word in info.split():
-                if "SUPERBOX" in word or "Wi-Fi" in word or "wifi" in word.lower():
-                    by_wifi[word] += 1
-                    break
+            ssid = wifi_adi(rec.get("data", {}).get("info", ""))
+            if ssid:
+                by_wifi[ssid] += 1
 
     return {
         "total": len(records),

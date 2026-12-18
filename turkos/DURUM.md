@@ -13,7 +13,7 @@
 | APK izinleri (`aapt2`) | ✅ Launcher: yalnızca `BORU` (signature) + `SET_ALARM`, `REQUEST_DELETE_PACKAGES` (normal). BoruService: `RECORD_AUDIO`. Başka izin yok |
 | `link_turkos.sh` | ✅ 4 bağ (device, launcher, BoruService, boru) sahte AOSP ağacında kuruldu |
 | Betikler: `bash -n` + `shellcheck` | ✅ temiz |
-| Python BÖRÜ (`server/ai`) | ✅ 120/120 test (bu turda değişmedi) |
+| Python BÖRÜ (`server/ai`) | ✅ 141/141 test, kapsam %90,7 (eşik tekrar %90) |
 
 ## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 
@@ -60,7 +60,9 @@
   rakam döndürür ("7 buçukta"), ancak bu cihazda doğrulanmadı.
 - Launcher, BoruService'ten **önce** kurulursa BORU iznini alamaz; Launcher yeniden kurulmalı.
 
-## Python BÖRÜ (önceki turdan açık konu)
+## Python BÖRÜ
 
-Kapsam %71 (eşik geçici %70). Testsiz modüller: `cihaz.py`, `arac.py`, `habit.py`,
-`ses.py`, `sensor_log.py`, `sensor_daemon.py`.
+V6 modüllerine (`cihaz`, `ses`, `arac`, `sensor_log`, `habit`, `sensor_daemon`, `entities`)
+21 test eklendi; kapsam %71 → %90,7, eşik %90'a geri alındı. Testler `habit.py`'de
+gerçek bir hata buldu: Wi-Fi ağ adı yerine "WiFi:" etiketi sayılıyordu ve koda gömülü bir
+ağ adı aranıyordu; düzeltildi.

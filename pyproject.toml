@@ -48,9 +48,7 @@ omit = [
 ]
 
 [tool.coverage.report]
-# V6 cihaz modülleri (cihaz, arac, habit, ses, sensor_*) henüz test edilmedi.
-# Hedef tekrar %90; testler eklendikçe bu eşik yükseltilecek (bkz. DURUM.md).
-fail_under = 70
+fail_under = 90
 show_missing = true
 exclude_lines = ["pragma: no cover", "if __name__ == .__main__.:"]
 
