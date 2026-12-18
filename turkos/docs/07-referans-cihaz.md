@@ -82,3 +82,11 @@ ve cihaz ağacı araştırılır. Bu, V3 sonrasına kalır.
 ## 7.4 Ölçülen değerler
 
 Henüz ölçülmedi. `cihaz_bilgisi.sh` çıktısı buraya işlenecek.
+
+## 7.5 Referans dışı cihazlarda denemeler
+
+Bu denemeler destek iddiası değildir; yalnızca gözlemdir.
+
+| Cihaz | Tarih | Kurulum | Gözlem |
+|---|---|---|---|
+| Vivo V50 Lite (Android 15, stok) | 18.12.2026 | Debug APK'lar, kilit açmadan | Kurulum sorunsuz, genel izlenim olumlu (kullanıcı bildirimi). Ayrıntılı test sonuçları bekleniyor |

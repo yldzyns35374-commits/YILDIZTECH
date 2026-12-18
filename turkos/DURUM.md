@@ -32,6 +32,12 @@
 
 | **Görüntü inceleme** | ✅ Kullanıcı başlatır; sistem kamera uygulaması / fotoğraf seçici (BÖRÜ'de kamera ve depolama izni yok). Gerçek karekod PNG'si dosyadan ve seçiciden okunup çözüldü; bağlantı açılmıyor, Wi-Fi şifresi gösterilmiyor, dosya inceleme sonrası siliniyor, KAMERA onayı galeriyi açmıyor. Testler gerçek bir hata buldu (her görüntü "okunamadı" oluyordu), düzeltildi. **Nesne tanıma ve OCR yok** |
 
+## Gerçek cihazda ilk deneme
+
+| Cihaz | Ne yapıldı | Sonuç |
+|---|---|---|
+| Vivo V50 Lite (Android 15, stok yazılım; referans cihaz DEĞİL) | Debug APK'lar kullanıcının kendi telefonuna kuruldu (18 Aralık 2026) | Kullanıcı bildirimi: kurulum sorunsuz, "iyi gibi duruyor". **Hangi kabul testlerinin yapıldığı henüz kaydedilmedi.** Ayrıntılı sonuçlar gelene kadar hiçbir özellik "cihazda doğrulandı" sayılmaz |
+
 ## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 
 | Ne | Neden |
