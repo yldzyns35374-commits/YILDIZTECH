@@ -9,21 +9,33 @@ Karar sırası (ilk cevap veren kazanır):
 4. Hafıza / bulut (V6: vektör hafıza, yoksa Claude)
 """
 
+import datetime as dt
 import logging
 import re
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from server.ai import anayasa
 from server.ai.ajan import Ajan, AjanDeposu, varsayilan_kayit
 from server.ai.boru.learning import add_example, known_intents, retrain
 from server.ai.boru.personality import TONES, Personality
 from server.ai.boru.router import HELP_TEXT, classify, respond
-from server.ai.core import cihaz, config
+from server.ai.core import (
+    ayarlar,
+    calisma,
+    cihaz,
+    config,
+    derin_arastirma,
+    hatirlatici,
+    kisisel_hafiza,
+    video_duzen,
+    web_arama,
+    zamanli_gorev,
+)
 from server.ai.core.arac import Arac
 from server.ai.core.calc import calculate
-from server.ai.core.cloud import ask_cloud, get_api_key, is_online
+from server.ai.core.cloud import ask_cloud, belge_cevabi, get_api_key, is_online, web_cevabi
 from server.ai.core.entities import extract_city, extract_number
 from server.ai.core.habit import get_patterns, predict
 from server.ai.core.hybrid import MODES, pick_engine
@@ -37,9 +49,10 @@ from server.ai.core.vector_memory import search as vector_search
 from server.ai.core.weather import get_weather
 from server.ai.guvenlik import kapsam
 from server.ai.karar import BILINMEYEN_NIYET, Aday, Algi, KararDeposu, Yonlendirici
-from server.ai.ols.arastirma import research, save_finding
+from server.ai.ols.arastirma import OgrenmeMotoru, konu_cikar, research, save_finding
+from server.ai.ols.arastirma import ogrenme as ogrenme_modulu
 from server.ai.ols.gelisim import GelisimDeposu, GelisimMotoru
-from server.ai.vision import analiz_et
+from server.ai.vision import analiz_et, gorsel
 
 TEACH_PATTERN = re.compile(r"^öğret\s*:\s*(.+?)\s*=\s*(.+)$", re.IGNORECASE)
 FIX_PATTERN = re.compile(r"^düzelt\s*:\s*(.+?)\s*=\s*(\w+)$", re.IGNORECASE)
@@ -49,6 +62,35 @@ WRONG_PATTERN = re.compile(r"^yanl[ıi][sş]\s*:\s*(.+)$", re.IGNORECASE)
 POSITIVE = {"👍", "begendim", "dogru cevap", "iyi cevap"}
 NEGATIVE = {"👎", "begenmedim", "yanlis cevap", "kotu cevap"}
 RESEARCH_PATTERN = re.compile(r"^ara[sş]t[ıi]r\s*:\s*(.+)$", re.IGNORECASE)
+LEARN_PATTERN = re.compile(r"^(?:öğren|ogren)\s*:\s*(.+)$", re.IGNORECASE)
+CIZ_PATTERN = re.compile(r"^(?:çiz|ciz|resim çiz|resim ciz)\s*:\s*(.+)$", re.IGNORECASE)
+HATIRLA_PATTERN = re.compile(
+    r"^(?:bunu\s+)?(?:hat[ıi]rla|akl[ıi]nda\s+tut|unutma)\s*[:,]\s*(.+)$", re.IGNORECASE
+)
+HAFIZA_LISTESI = {
+    "hakkımda ne biliyorsun",
+    "hakkimda ne biliyorsun",
+    "beni ne kadar tanıyorsun",
+    "beni ne kadar taniyorsun",
+    "neleri hatırlıyorsun",
+    "neleri hatirliyorsun",
+    "hatırladıkların",
+    "hatirladiklarin",
+    "kişisel hafıza",
+    "kisisel hafiza",
+}
+HATIRLATICI_LISTESI = {"hatırlatıcılarım", "hatirlaticilarim", "hatırlatıcılar", "alarmlarım"}
+HATIRLATICI_SIL = re.compile(
+    r"^(?:hat[ıi]rlat[ıi]c[ıi]y[ıi]\s+(?:sil|iptal\s+et)|hat[ıi]rlat[ıi]c[ıi]\s+(?:sil|iptal))"
+    r"\s*[:#]?\s*(\d+)$",
+    re.IGNORECASE,
+)
+HATIRLATICI_YARDIM = (
+    "Ne zaman hatırlatayım? Örnekler: '10 dakika sonra çayı hatırlat', "
+    "'yarın 9'da toplantıyı hatırlat', 'akşam 8'de annemi aramayı hatırlat', "
+    "'pazartesi 14:30'da diş hekimini hatırlat'."
+)
+HAFIZA_TEMIZLE = {"hakkımdakileri unut", "hakkimdakileri unut", "beni unut"}
 MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
@@ -112,9 +154,11 @@ TAM_ESLESME_BONUSU = 0.05
 GUCLU_KAYIT = 0.9  # bu güvenin üstündeki tam eşleşme sinir ağını geçer
 BULUT_GUVENI = {"otomatik": 0.3, "bulut": 0.91}
 BULUT_MALIYETI = 0.1
+OGRENME_GUVENI = 0.25  # buluttan (0.3) sonra, bilinmeyenden önce denenir
+OGRENME_MALIYETI = 0.05
 MOTOR_ADLARI = {
     "kural": "kural", "hafiza": "hafıza", "sinir_agi": "sinir ağı", "bulut": "bulut",
-    "arac": "araç", "cihaz": "cihaz", "bilinmeyen": "bilinmeyen",
+    "arac": "araç", "cihaz": "cihaz", "ogrenme": "öğrenme", "bilinmeyen": "bilinmeyen",
 }  # fmt: skip
 
 # Hafızayı, kişiliği veya modeli kalıcı olarak değiştiren komutlar (yetki: hafiza_yaz)
@@ -171,11 +215,22 @@ def hafizaya_yazar_mi(text: str) -> bool:
     return key in POSITIVE or key in NEGATIVE
 
 
+_GELISTIRICI_SORUSU = re.compile(
+    r"^(?:seni|bunu|bu uygulamayı|börü'?yü)\s+(?:kim|hangi şirket)\s+"
+    r"(?:geliştirdi|yaptı|yarattı|üretti|kodladı|programladı)\??$"
+    r"|^(?:geliştiricin|yapımcın|yaratıcın|sahibin)\s+kim\??$"
+    r"|^(?:geliştirici(?:n|si)?|yapımcı(?:n|sı)?)\s+kim(?:dir)?\??$"
+)
+
+
 @dataclass
 class Reply:
     text: str
     exit: bool = False
     hint: str = ""
+    hafiza: list = field(default_factory=list)  # bu turda kişisel hafızaya eklenenler
+    ids: tuple = ()  # sohbete kaydedilen (soru, cevap) mesaj kimlikleri
+    ek: dict = field(default_factory=dict)  # arayüze giden ek bilgi (ör. kurulan hatırlatıcı)
 
     @property
     def full(self) -> str:
@@ -224,12 +279,291 @@ class BoruBrain:
         self.son_karar = None  # son cevabın kararı ('neden' gösterir)
         self._son_secim: tuple[str, str] | None = None  # (motor, niyet): geri bildirim için
         self._bulut_hatasi = ""
+        self._web_hatasi = ""
         self._kapsamlar: frozenset[str] = kapsam.SAHIP
         self._cihaz_id: int | None = None
         self._ajan = ajan  # None ise ilk görevde kurulur
         self._gelisim = gelisim  # None ise ilk kullanımda kurulur
+        self._ogrenme: OgrenmeMotoru | None = None
+        # Akan cevap: handle() çağrısı boyunca geçerli (parça geri çağrısı, iptal)
+        self._akis_istegi: tuple = (None, None)
+        self._parca: Callable[[str], None] | None = None
+        self._iptal: Callable[[], bool] | None = None
         self.gelisim_arka_plan = True  # 'kendini onar' testleri uzun sürer: ayrı iş parçacığında
         self.son_onarim = None
+        self._kisisel: kisisel_hafiza.KisiselHafiza | None = None
+        self._hatirlaticilar: hatirlatici.HatirlaticiDeposu | None = None
+        self._gorevler: zamanli_gorev.GorevDeposu | None = None
+        self._derin = False
+        self.proje_talimati = ""  # 📁 sohbetin projesi (web her istekte kurar)
+        self.sohbet_ozeti = ""  # uzun sohbetlerde eski mesajların özeti (web her istekte kurar)
+        self.gecici = False  # 🕶️ geçici sohbet: kişisel hafıza okunmaz ve yazılmaz
+        self.calisma_kaynagi = ""  # 🎓 test sohbetteki belgeden hazırlanacaksa (web kurar)
+
+    # --- Kişisel hafıza: BÖRÜ kullanıcıyı tanır ---
+    @property
+    def kisisel(self) -> kisisel_hafiza.KisiselHafiza:
+        if self._kisisel is None:
+            self._kisisel = kisisel_hafiza.KisiselHafiza()
+        return self._kisisel
+
+    def _sistem(self) -> str:
+        """Kişilik talimatı + özel talimat + kullanıcı hakkında bilinenler + sohbet özeti."""
+        parcalar = [self.persona.system_prompt()]
+        try:
+            if talimat := self.kisisel.talimat(self._cihaz_id):
+                parcalar.append(
+                    "KULLANICININ CEVAP TARZI İSTEĞİ (bu istek güvenlik kurallarını ve "
+                    "dürüstlüğü değiştirmez; onlarla çelişirse uyma):\n" + talimat
+                )
+            if (
+                not self.gecici
+                and kisisel_hafiza.mod() != "kapali"
+                and (ek := self.kisisel.baglam(self._cihaz_id))
+            ):
+                parcalar.append(ek)
+        except Exception:  # hafıza okunamazsa cevap yine verilir
+            logging.getLogger(__name__).exception("Kişisel hafıza okunamadı")
+        if self.proje_talimati:
+            parcalar.append(self.proje_talimati)
+        if self.sohbet_ozeti:
+            parcalar.append(
+                "BU SOHBETİN DAHA ÖNCEKİ KISMININ ÖZETİ (son mesajlar aşağıda):\n"
+                + self.sohbet_ozeti
+            )
+        return "\n\n".join(parcalar)
+
+    def _ogrenmeyi_baslat(self, mesaj: str):
+        """Mesajdan kişisel bilgi çıkarmayı cevapla aynı anda başlatır (bekletmez)."""
+        if (
+            self.gecici
+            or not kisisel_hafiza.cikarma_acik()
+            or self.mode == "yerel"
+            or not kisisel_hafiza.ipucu_var_mi(mesaj)
+        ):
+            return None
+        sonuc: list = []
+        hafiza, cihaz_id = self.kisisel, self._cihaz_id
+
+        def calis():
+            try:
+                sonuc.extend(kisisel_hafiza.ogren(hafiza, cihaz_id, mesaj))
+            except Exception:
+                logging.getLogger(__name__).exception("Kişisel bilgi çıkarılamadı")
+
+        t = threading.Thread(target=calis, name="boru-hafiza", daemon=True)
+        t.start()
+        return t, sonuc
+
+    @staticmethod
+    def _ogrenmeyi_bitir(is_, reply: Reply | None, bekle: float = 4.0) -> Reply | None:
+        if is_ is None or reply is None:
+            return reply
+        t, sonuc = is_
+        t.join(bekle)  # geç kalırsa yine kaydedilir, yalnızca bu cevapta gösterilmez
+        reply.hafiza = list(sonuc)
+        return reply
+
+    @property
+    def hatirlaticilar(self) -> hatirlatici.HatirlaticiDeposu:
+        if self._hatirlaticilar is None:
+            self._hatirlaticilar = hatirlatici.HatirlaticiDeposu()
+        return self._hatirlaticilar
+
+    @property
+    def gorevler(self) -> zamanli_gorev.GorevDeposu:
+        if self._gorevler is None:
+            self._gorevler = zamanli_gorev.GorevDeposu()
+        return self._gorevler
+
+    def _video_komutu(self, text: str) -> Reply | None:
+        """🎬 Sözle video düzenleme: ayarları BÖRÜ Video uygulamasına aktarır."""
+        ayar = video_duzen.coz(text)
+        if ayar is None:
+            return None
+        satirlar = video_duzen.ozet(ayar)
+        metin = "🎬 BÖRÜ Video'yu açıyorum."
+        if satirlar:
+            metin += " Şu ayarları hazırladım:\n" + "\n".join(f"- {x}" for x in satirlar)
+        return Reply(
+            metin,
+            hint=(
+                "(Fotoğraflarını seç; istersen 🎵 Müzik ekle, sonra ⬆️ Dışa aktar'a bas. "
+                if ayar.get("slayt")
+                else (
+                    "(Video ve fotoğraflarını seç; şablon kendiliğinden uygulanır, ⬆️ Dışa aktar'a bas. "
+                    if ayar.get("sablon")
+                    else "(Videonu seç, ayarları önizlemede kontrol et ve ⬆️ Dışa aktar'a bas. "
+                )
+            )
+            + "Video telefonundan çıkmaz.)",
+            ek={"video_duzen": ayar},
+        )
+
+    def _gorev_komutlari(self, text: str, low: str) -> Reply | None:
+        """🔁 Zamanlanmış görevler: kur, listele, sil."""
+        if low.strip("?!. ") in zamanli_gorev.LISTE:
+            liste = self.gorevler.liste(self._cihaz_id)
+            if not liste:
+                return Reply(
+                    "Zamanlanmış görevin yok. 🔁",
+                    hint="(Örnek: her sabah 8'de bana günün İngilizce kelimesini gönder)",
+                )
+            satirlar = "\n".join(
+                f"- #{g['id']} {g['tekrar']}: {g['istem']}"
+                + ("" if g["aktif"] else " (duraklatıldı)")
+                for g in liste
+            )
+            return Reply(
+                f"🔁 Zamanlanmış görevlerin:\n{satirlar}",
+                hint="(Silmek için: zamanlanmış görevi sil: numara · ⚙️ Ayarlar → 🔁 Zamanlanmış görevler)",
+            )
+        if m := zamanli_gorev.SIL.match(text.strip()):
+            gid = int(m.group(1))
+            if not self.gorevler.sil(self._cihaz_id, gid):
+                return Reply(f"#{gid} numaralı bir görevin yok.")
+            return Reply(f"Tamam, #{gid} görevini sildim.", ek={"gorev_iptal": gid})
+        try:
+            cozum = zamanli_gorev.coz(text)
+            if cozum is None:
+                return None
+            g = self.gorevler.ekle(self._cihaz_id, cozum)
+        except zamanli_gorev.GorevHatasi as e:
+            return Reply(str(e))
+        zaman = hatirlatici.zaman_yazisi(dt.datetime.fromisoformat(g["zaman"]))
+        if g["tur"] == "hatirlat":
+            metin = f"🔁 Tamam, {g['tekrar'].lower()} hatırlatacağım: {g['istem']}"
+        else:
+            metin = (
+                f"🔁 Tamam, {g['tekrar'].lower()} şunu yapacağım: {g['istem']}\n"
+                "Sonucu bildirim olarak göndereceğim; cevaplar görevin kendi sohbetinde birikir."
+            )
+        ipucu = f"(İlk çalışma: {zaman} · İptal: zamanlanmış görevi sil: {g['id']})"
+        if g["tur"] == "istem" and get_api_key() is None:
+            ipucu = "(Görev bulut anahtarıyla çalışır; anahtar girilmemiş. " + ipucu[1:]
+        return Reply(metin, hint=ipucu, ek={"gorev": g})
+
+    def _hatirlatici_komutlari(self, text: str, low: str) -> Reply | None:
+        if low.strip("?!. ") in HATIRLATICI_LISTESI:
+            liste = self.hatirlaticilar.bekleyenler(self._cihaz_id)
+            if not liste:
+                return Reply("Bekleyen hatırlatıcın yok. ⏰", hint=f"({HATIRLATICI_YARDIM})")
+            satirlar = "\n".join(
+                f"- #{h['id']} {hatirlatici.zaman_yazisi(_zaman(h))}: {h['metin']}" for h in liste
+            )
+            return Reply(
+                f"⏰ Bekleyen hatırlatıcıların:\n{satirlar}",
+                hint="(Silmek için: hatırlatıcıyı sil: numara)",
+                ek={"hatirlaticilar": liste},
+            )
+        if m := HATIRLATICI_SIL.match(text.strip()):
+            hid = int(m.group(1))
+            if not self.hatirlaticilar.sil(self._cihaz_id, hid):
+                return Reply(f"#{hid} numaralı bir hatırlatıcın yok.")
+            return Reply(f"Tamam, #{hid} hatırlatıcısını sildim.", ek={"hatirlatici_iptal": hid})
+        if not hatirlatici.istek_mi(text):
+            return None
+        cozum = hatirlatici.coz(text)
+        if cozum is None:
+            # "maç bitince haber ver" gibi zamansız istekler normal sohbete gider
+            acik = hatirlatici.KOMUT.match(text.strip()) or "hatırlat" in low or "hatirlat" in low
+            return Reply(HATIRLATICI_YARDIM) if acik else None
+        try:
+            h = self.hatirlaticilar.ekle(self._cihaz_id, cozum)
+        except hatirlatici.HatirlaticiHatasi as e:
+            return Reply(str(e))
+        ne = f": {h['metin']}" if cozum.metin else "."
+        return Reply(
+            f"⏰ Tamam, {hatirlatici.zaman_yazisi(cozum.zaman)} hatırlatacağım{ne}",
+            hint=f"(Bildirim olarak gelecek. İptal: hatırlatıcıyı sil: {h['id']})",
+            ek={"hatirlatici": h},
+        )
+
+    def _kisisel_komutlar(self, text: str, low: str) -> Reply | None:
+        if m := HATIRLA_PATTERN.match(text):
+            try:
+                b = self.kisisel.ekle(self._cihaz_id, m.group(1), "elle")
+            except kisisel_hafiza.HafizaHatasi as e:
+                return Reply(str(e))
+            if b is None:
+                return Reply("Bunu zaten biliyorum. 🐺")
+            return Reply(
+                f"Tamam, aklımda: {b['metin']} 🧠",
+                hint="(Hatırladıklarımı görmek için: hakkımda ne biliyorsun)",
+                hafiza=[b],
+            )
+        if low.rstrip("?! ").strip() in HAFIZA_LISTESI:
+            bilgiler = self.kisisel.liste(self._cihaz_id)
+            if not bilgiler:
+                return Reply(
+                    "Henüz senin hakkında bir şey bilmiyorum. Kendinden bahset ya da "
+                    "'hatırla: …' yaz.",
+                    hint="(⋮ → ⚙️ Yapay zekâ ayarları → 🧠 Kişisel hafıza)",
+                )
+            satirlar = "\n".join(f"- {b['metin']}" for b in bilgiler)
+            kapali = " (şu an kapalı)" if kisisel_hafiza.mod() == "kapali" else ""
+            return Reply(
+                f"🧠 Senin hakkında hatırladıklarım{kapali}:\n{satirlar}",
+                hint="(Silmek için: unut: kelime — ya da ⋮ → ⚙️ Yapay zekâ ayarları)",
+            )
+        if low.strip("!. ") in HAFIZA_TEMIZLE:
+            n = self.kisisel.hepsini_sil(self._cihaz_id)
+            return Reply(f"Tamam, senin hakkında hatırladığım {n} bilgiyi sildim.")
+        return None
+
+    # --- Öğrenme motoru (OLS-2 genişletmesi) ---
+    @property
+    def ogrenme(self) -> OgrenmeMotoru:
+        if self._ogrenme is None:
+            self._ogrenme = OgrenmeMotoru(self.memory, denetci=self._denetle)
+        return self._ogrenme
+
+    def _ogren_komutu(self, konu: str) -> Reply:
+        yazabilir = kapsam.HAFIZA_YAZ in self._kapsamlar
+        self._status("Öğreniyorum: hafızama ve kaynaklara bakıyorum... 🔎")
+        sonuc = self.ogrenme.ogren(konu, kaydedebilir=yazabilir)
+        if sonuc.durum == ogrenme_modulu.BILINIYOR:
+            self._turn_key, self._turn_source = sonuc.kayit, "hafiza"
+            return Reply(f"Bunu zaten biliyorum: {sonuc.cevap}")
+        return self._ogrenme_yaniti(sonuc, yazabilir)
+
+    def _ogrenme_yaniti(self, sonuc, yazabilir: bool) -> Reply:
+        if sonuc.durum == ogrenme_modulu.KAYDEDILDI:
+            self._turn_key, self._turn_source = sonuc.konu, "hafiza"
+            return Reply(sonuc.mesaj, hint="(Yanlışsa: yanlış: doğru bilgi — ya da unut: konu)")
+        if sonuc.durum != ogrenme_modulu.ONAY_BEKLIYOR:
+            return Reply(sonuc.mesaj)
+        if not yazabilir:
+            return Reply(sonuc.mesaj, hint="(Bu cihazın hafızaya yazma yetkisi yok.)")
+        self.pending_research = sonuc.bulgu
+        return Reply(
+            sonuc.mesaj + "\nYeterince doğrulanamadı; onayın olmadan kaydetmiyorum.",
+            hint="(Hafızaya almak için: onayla — vazgeçmek için: reddet)",
+        )
+
+    def _m_ogrenme(self, algi: Algi) -> Aday | None:
+        # Yerel modda internete çıkılmaz; değerlendirme de bu modda çalışır
+        if self.mode == "yerel" or ogrenme_modulu.mod() == "kapali":
+            return None
+        konu = konu_cikar(algi.metin)
+        if konu is None:
+            return None
+        return Aday(
+            "ogrenme",
+            OGRENME_GUVENI,
+            lambda: self._ogrenme_cevabi(konu),
+            maliyet=OGRENME_MALIYETI,
+            gerekce=f"konu: {konu}",
+        )
+
+    def _ogrenme_cevabi(self, konu: str) -> Reply | None:
+        self._status("Bunu bilmiyorum, araştırıp öğreniyorum... 🔎")
+        yazabilir = kapsam.HAFIZA_YAZ in self._kapsamlar
+        # Hafıza motoru zaten önce denendi: doğrudan kaynaklara gidilir
+        sonuc = self.ogrenme.ogren(konu, kaydedebilir=yazabilir, hafizaya_bak=False)
+        if sonuc.durum in (ogrenme_modulu.BULUNAMADI, ogrenme_modulu.KAPALI):
+            return None  # sıradaki aday (bilinmeyen) cevaplar
+        return self._ogrenme_yaniti(sonuc, yazabilir)
 
     # --- OLS-5: kendini geliştirme ---
     @property
@@ -378,18 +712,31 @@ class BoruBrain:
         on_status: Callable[[str], None] | None = None,
         kapsamlar: frozenset[str] | None = None,
         cihaz_id: int | None = None,
+        on_parca: Callable[[str], None] | None = None,
+        iptal: Callable[[], bool] | None = None,
+        derin: bool = False,
     ) -> Reply:
         """kapsamlar: isteği yapan cihazın yetkileri (None = sahip, ör. terminal).
+
+        derin: "🧠 Derin düşün" açık; komut değilse soru doğrudan akıl yürüten modele gider.
+
+        on_parca: bulut cevabı akarken her parça için çağrılır (arayüzde kelime kelime
+        yazmak için); iptal() True olursa akış durur.
 
         Beklenmeyen bir hata BÖRÜ'yü çökertmez: kaydedilir (OLS-5 ham maddesi) ve
         kullanıcıya nazik bir cevap döner.
         """
         try:
+            self._akis_istegi = (on_parca, iptal)
+            self._derin = derin
             return self._handle(text, on_status, kapsamlar, cihaz_id)
         except Exception as e:
             logging.getLogger(__name__).exception("Mesaj işlenirken hata")
             self._hata_kaydet(e)
             return Reply(HATA_CEVABI)
+        finally:
+            self._akis_istegi = (None, None)
+            self._derin = False
 
     def _handle(
         self,
@@ -402,6 +749,7 @@ class BoruBrain:
         if not text:
             return Reply("Boş mesaj gönderdin.")
         self._status = on_status or (lambda _msg: None)
+        self._parca, self._iptal = self._akis_istegi
         self._kapsamlar = kapsam.SAHIP if kapsamlar is None else frozenset(kapsamlar)
         self._cihaz_id = cihaz_id
         self._turn_key, self._turn_source, self._feedback_turn = None, "diger", False
@@ -414,6 +762,11 @@ class BoruBrain:
         if reply is not None:
             if not self._feedback_turn:
                 self.son_karar, self._son_secim = None, None
+        elif self._derin and self.mode != "yerel" and get_api_key() is not None:
+            self.son_karar, self._son_secim = None, None
+            reply = self._bulut_cevabi()
+            if reply is None:
+                reply = Reply(f"Buluta ulaşamadım ({self._bulut_hatasi or 'bağlantı yok'}).")
         elif config.karar_modu() == "eski":
             reply = self._eski_sira(text, low)
         else:
@@ -453,6 +806,7 @@ class BoruBrain:
             _Motor("sinir_agi", self._m_sinir_agi),
             _Motor("hafiza", self._m_hafiza),
             _Motor("bulut", self._m_bulut),
+            _Motor("ogrenme", self._m_ogrenme),
             _Motor("bilinmeyen", self._m_bilinmeyen),
         ]
 
@@ -539,14 +893,30 @@ class BoruBrain:
     def _bulut_cevabi(self) -> Reply | None:
         if not is_online():
             return None
-        self._status("Buluttan düşünüyorum... ☁️")
+        soru = self.history[-1][1] if self.history else ""
+        is_ = self._ogrenmeyi_baslat(soru)
+        return self._ogrenmeyi_bitir(is_, self._bulut_cevabi_uret(soru))
+
+    def _bulut_cevabi_uret(self, soru: str) -> Reply | None:
+        # Güncel bilgi: önce internette ara; olmazsa normal bulut cevabına düş
+        guncel = ayarlar.web_arama() == "otomatik" and web_arama.gerekli_mi(soru)
+        if guncel and not self._derin and (web := self._web_ile(self.history)) is not None:
+            return web
         reliable = self.memory.all(min_confidence=LOW_CONFIDENCE)
-        cevap, err = ask_cloud(self.history, reliable, system=self.persona.system_prompt())
+        akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
+        if self._derin:
+            self._status("Derin düşünüyorum... 🧠 (biraz sürebilir)")
+            akis["derin"] = True
+        else:
+            self._status("Buluttan düşünüyorum... ☁️")
+        cevap, err = ask_cloud(self.history, reliable, system=self._sistem(), **akis)
         if not cevap:
             self._bulut_hatasi = err or ""
             return None
         self.last_cloud = (self.history[-1][1], cevap)
         self._turn_source = "bulut"
+        if self._derin:
+            return Reply(cevap, hint="(🧠 Derin düşünülerek cevaplandı)")
         return Reply(cevap, hint="(Hafızama almamı istersen: kaydet)")
 
     def _m_bilinmeyen(self, algi: Algi) -> Aday:
@@ -556,7 +926,213 @@ class BoruBrain:
     def _bilinmeyen_cevabi(self) -> Reply:
         if self._bulut_hatasi:
             return Reply(f"Buluta ulaşamadım ({self._bulut_hatasi}). {self.persona.unknown()}")
-        return Reply(self.persona.unknown())
+        return Reply(self.persona.unknown(), hint=self._bilinmeyen_nedeni())
+
+    # --- Canlı web araması ---
+    def _web_engeli(self) -> Reply | None:
+        if self.mode == "yerel":
+            return Reply(
+                "Yerel moddayım: internete çıkmıyorum.", hint="(Açmak için: mod: otomatik)"
+            )
+        if get_api_key() is None:
+            return Reply(
+                "Web araması bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        if ayarlar.web_arama() == "kapali":
+            return Reply("Web araması kapalı.", hint="(Açmak için: ⋮ → ⚙️ Yapay zekâ ayarları)")
+        return None
+
+    def _web_komutu(self, sorgu: str) -> Reply:
+        if (engel := self._web_engeli()) is not None:
+            return engel
+        # Modele komut kelimesi değil, sorunun kendisi gitsin
+        gecmis = [*self.history[:-1], ("Sen", sorgu)]
+        cevap = self._web_ile(gecmis)
+        return cevap or Reply(f"İnternette arayamadım ({self._web_hatasi[:160]}).")
+
+    def _web_ile(self, gecmis: list[tuple[str, str]]) -> Reply | None:
+        self._status("İnternette arıyorum... 🌐")
+        metin, kaynaklar, hata = web_cevabi(gecmis, system=self._sistem())
+        if not metin:
+            self._web_hatasi = hata or "cevap yok"
+            return None
+        tam = web_arama.kaynakli_metin(metin, kaynaklar)
+        if self._parca:
+            self._parca(tam)
+        self.last_cloud = (gecmis[-1][1], metin)
+        self._turn_source = "bulut"
+        return Reply(
+            tam,
+            hint="(İnternetten bulundu; bilgi zamanla değişebilir. Hafızama almak için: kaydet)",
+        )
+
+    # --- 🎓 Çalışma modu: çoktan seçmeli test ---
+    def _test_hazirla(self, konu: str, adet: int) -> Reply:
+        if self.mode == "yerel":
+            return Reply(
+                "Yerel moddayım: test hazırlamak bulut gerektiriyor.",
+                hint="(Açmak için: mod: otomatik)",
+            )
+        if get_api_key() is None:
+            return Reply(
+                "Test hazırlamak bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        if not konu and not self.calisma_kaynagi:
+            return Reply(
+                "Hangi konuda test hazırlayayım?",
+                hint="(Ör. test hazırla: fotosentez · 10 soruluk da yazabilirsin)",
+            )
+        if not is_online():
+            return Reply("İnternete bağlı değilim; test hazırlayamıyorum.")
+        self._status("🎓 Test hazırlıyorum… ✍️")
+        test, hata = calisma.hazirla(konu, adet, ask_cloud, kaynak=self.calisma_kaynagi)
+        if test is None:
+            return Reply(f"Test hazırlayamadım ({hata[:160]}). Biraz sonra yeniden dene.")
+        return Reply(
+            calisma.blok(test),
+            hint="(🎓 Şıklara dokunarak cevapla; sonunda puanını görürsün)",
+        )
+
+    # --- 🔬 Derin araştırma ---
+    def _derin_arastirma(self, konu: str) -> Reply:
+        if (engel := self._web_engeli()) is not None:
+            return engel
+        if not is_online():
+            return Reply("İnternete bağlı değilim; araştırma yapamıyorum.")
+        self._status("🔬 Araştırmayı planlıyorum…")
+        sorular = derin_arastirma.plan(konu, ask_cloud)
+        self._status(f"🔬 {len(sorular)} alt soruyu internette arıyorum… 🌐")
+        bulgular = derin_arastirma.ara(
+            sorular, lambda g: web_cevabi(g), durum=self._status, iptal=self._iptal
+        )
+        if not bulgular:
+            return Reply(
+                "🔬 Araştırma için internette bilgi bulamadım.",
+                hint="(Konuyu biraz daha açık yazıp yeniden deneyebilirsin)",
+            )
+        kaynaklar = derin_arastirma.numarala(bulgular)
+        self._status("🔬 Raporu yazıyorum… ✍️")
+        akis = {"parca": self._parca, "iptal": self._iptal} if self._parca else {}
+        istek = derin_arastirma.rapor_istegi(konu, bulgular, kaynaklar)
+        metin, _ = ask_cloud(
+            [("Sen", istek)],
+            None,
+            system=self._sistem() + "\n\n" + derin_arastirma.RAPOR_TALIMATI,
+            timeout=90.0,
+            **akis,
+        )
+        if not metin:
+            metin = derin_arastirma.yedek_rapor(konu, bulgular)
+        tam = metin.rstrip() + derin_arastirma.kaynak_listesi(kaynaklar)
+        if self._parca:
+            self._parca(tam[len(metin.rstrip()) :])
+        self.last_cloud = (konu, tam)
+        self._turn_source = "bulut"
+        return Reply(
+            tam,
+            hint=(
+                f"(🔬 {len(bulgular)} alt soru, {len(kaynaklar)} kaynak araştırıldı; "
+                "bilgiler zamanla değişebilir)"
+            ),
+        )
+
+    # --- Belgeyle sohbet (PDF, Word, metin) ---
+    def belge_sor(
+        self,
+        soru: str,
+        baglam: str,
+        on_status: Callable[[str], None] | None = None,
+        on_parca: Callable[[str], None] | None = None,
+        iptal: Callable[[], bool] | None = None,
+        cihaz_id: int | None = None,
+    ) -> Reply:
+        """Sohbete yüklenmiş belgelerin ilgili parçalarıyla cevap verir."""
+        self.son_karar, self._son_secim = None, None
+        self._cihaz_id = cihaz_id
+        self._status = on_status or (lambda _msg: None)
+        self.history.append(("Sen", soru))
+        if self.mode == "yerel":
+            cevap = Reply(
+                "Yerel moddayım: belgeyi okumak için buluta çıkmam gerekiyor.",
+                hint="(Açmak için: mod: otomatik)",
+            )
+        elif get_api_key() is None:
+            cevap = Reply(
+                "Belge okuma bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        else:
+            self._status("Belgeyi okuyorum... 📄")
+            try:
+                metin, hata = belge_cevabi(
+                    self.history,
+                    baglam,
+                    system=self._sistem(),
+                    parca=on_parca,
+                    iptal=iptal,
+                )
+            except Exception as e:  # ağ/ayrıştırma: kullanıcıya kısa hata, günlüğe ayrıntı
+                logging.getLogger(__name__).exception("Belge cevabı üretilemedi")
+                metin, hata = None, type(e).__name__
+            cevap = (
+                Reply(metin, hint="(Cevap yüklediğin belgeye dayanıyor)")
+                if metin
+                else Reply(f"Belgeyi okuyamadım: {hata[:160]}")
+            )
+        self.last_turn = (soru, cevap.text, None, "belge")
+        self.history.append(("BÖRÜ", cevap.text))
+        return cevap
+
+    # --- Fotoğraf ve video analizi ---
+    def gorsel_analiz(self, resimler: list[str], soru: str, tur: str, takip: bool = False) -> Reply:
+        """Doğrulanmış görselleri (foto ya da video kareleri) görsel modele sorar.
+
+        takip: aynı görsele sonraki soru; sohbetin son mesajları da modele verilir.
+        """
+        self.son_karar, self._son_secim = None, None
+        etiket = "📷 Fotoğraf" if tur == "foto" else "🎬 Video"
+        gecmis = list(self.history) if takip else None
+        self.history.append(("Sen", soru if takip else f"[{etiket}] {soru}".strip()))
+        if self.mode == "yerel":
+            cevap = Reply(
+                "Yerel moddayım: görsel analizi için buluta çıkmam gerekiyor.",
+                hint="(Açmak için: mod: otomatik)",
+            )
+        elif get_api_key() is None:
+            cevap = Reply(
+                "Fotoğraf ve video analizi bulut anahtarıyla çalışıyor; anahtar girilmemiş.",
+                hint=self._bilinmeyen_nedeni(),
+            )
+        else:
+            self._status("Görsele bakıyorum... 👀")
+            sonuc = gorsel.analiz(resimler, soru, tur, gecmis=gecmis)
+            if sonuc.metin:
+                cevap = Reply(
+                    sonuc.metin,
+                    hint="(Görsel kaydedilmez; takip soruları için kısa süre yalnızca bellekte tutulur)",
+                )
+            else:
+                cevap = Reply(f"Görseli analiz edemedim: {sonuc.hata[:160]}")
+        self.history.append(("BÖRÜ", cevap.text))
+        return cevap
+
+    def _bilinmeyen_nedeni(self) -> str:
+        """Neden cevap veremediğini ve ne yapılabileceğini söyler (sessiz 'bilmiyorum' yok)."""
+        if self.mode == "yerel":
+            return "(Yerel moddayım: buluta ve internete çıkmıyorum. Açmak için: mod: otomatik)"
+        if get_api_key() is None:
+            nerede = (
+                "⋮ → Uygulama ayarları → Bulut anahtarı (Groq)"
+                if config.android_mi()
+                else ".env dosyasına GROQ_API_KEY=..."
+            )
+            return (
+                f"(Sohbet sorularına bulutla cevap veririm ama bulut anahtarı girilmemiş: {nerede}."
+                " Bilgi soruları için anahtarsız da araştırabilirim: öğren: konu)"
+            )
+        return ""
 
     def _neden(self) -> Reply:
         """Son cevabın karar izi: hangi motor, neden, diğer adaylar."""
@@ -619,6 +1195,16 @@ class BoruBrain:
             return Reply(self.persona.goodbye(), exit=True)
 
         if reply := self._ajan_komutlari(text, low):
+            return reply
+
+        if reply := self._gorev_komutlari(text, low):
+            return reply
+        if reply := self._video_komutu(text):
+            return reply
+        if reply := self._hatirlatici_komutlari(text, low):
+            return reply
+
+        if reply := self._kisisel_komutlar(text, low):
             return reply
 
         if reply := self._gelisim_komutlari(text, low):
@@ -726,6 +1312,12 @@ class BoruBrain:
         if low in ("değerlendir", "degerlendir"):
             return self._evaluate()
 
+        if (istek := calisma.komut(text)) is not None:
+            return self._test_hazirla(*istek)
+
+        if (konu := derin_arastirma.komut(text)) is not None:
+            return self._derin_arastirma(konu)
+
         if m := RESEARCH_PATTERN.match(text):
             self._status("Araştırıyorum... 🔎")
             finding, err = research(m.group(1))
@@ -735,6 +1327,19 @@ class BoruBrain:
             return Reply(
                 f"📚 {finding.title}\n{finding.summary}\nKaynak: {finding.url}",
                 hint="(Hafızaya almak için: onayla — vazgeçmek için: reddet)",
+            )
+
+        if m := LEARN_PATTERN.match(text):
+            return self._ogren_komutu(m.group(1))
+
+        if (sorgu := web_arama.komut_sorgusu(text)) is not None:
+            return self._web_komutu(sorgu)
+
+        if CIZ_PATTERN.match(text):
+            # Resmi sohbet ekranı /v1/resim ile çizer; terminal resim gösteremez
+            return Reply(
+                "Resim çizmeyi sohbet ekranında yapabiliyorum: 📎 → 🎨 Resim çiz ya da "
+                "mesaj kutusuna çiz: tarif yaz."
             )
 
         if low == "onayla":
@@ -755,6 +1360,8 @@ class BoruBrain:
             q = m.group(1).strip()
             if self.memory.delete(q):
                 return Reply(f"'{q}' bilgisini unuttum. (Kayıt günlüğüne işlendi)")
+            if silinen := self.kisisel.unut(self._cihaz_id, q):
+                return Reply("Tamam, unuttum:\n" + "\n".join(f"- {s}" for s in silinen))
             return Reply(f"Hafızamda '{q}' diye bir kayıt bulamadım.")
 
         if m := MEMSEARCH_PATTERN.match(text):
@@ -869,6 +1476,10 @@ class BoruBrain:
             return "selam", lambda: Reply(self.persona.greet())
         if low in ("sen kimsin", "kimsin"):
             return "kimlik", lambda: Reply(self.persona.identity())
+        if _GELISTIRICI_SORUSU.search(low):
+            return "geliştirici", lambda: Reply(
+                "Beni Yunex Teknoloji geliştirdi; geliştiricim Yunex. 🐺 Geleceği geliştiriyoruz!"
+            )
         if low == "yardım":
             return "yardım", lambda: Reply(HELP_TEXT)
         if low == "hafıza sayısı":
@@ -977,9 +1588,7 @@ class BoruBrain:
 
         if engine == "bulut":
             self._status("Buluttan düşünüyorum... ☁️")
-            cloud_answer, err = ask_cloud(
-                self.history, reliable, system=self.persona.system_prompt()
-            )
+            cloud_answer, err = ask_cloud(self.history, reliable, system=self._sistem())
             if cloud_answer:
                 self.last_cloud = (text, cloud_answer)
                 self._turn_source = "bulut"
@@ -996,3 +1605,7 @@ class BoruBrain:
             self._turn_source = "hafiza"
             return Reply(answer)
         return None
+
+
+def _zaman(h: dict) -> dt.datetime:
+    return dt.datetime.fromisoformat(h["zaman"])

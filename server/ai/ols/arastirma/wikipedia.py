@@ -15,10 +15,10 @@ from server.ai.core.http import NETWORK_ERRORS, get_json
 
 USER_AGENT = "BORU-AI/0.8 (kisisel asistan; https://github.com/)"
 SEARCH_URL = (
-    "https://tr.wikipedia.org/w/api.php?action=query&list=search&srsearch={q}"
+    "https://{lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch={q}"
     "&srlimit=1&format=json"
 )
-SUMMARY_URL = "https://tr.wikipedia.org/api/rest_v1/page/summary/{title}"
+SUMMARY_URL = "https://{lang}.wikipedia.org/api/rest_v1/page/summary/{title}"
 MAX_SUMMARY = 600
 CONFIDENCE = 0.6
 
@@ -29,6 +29,8 @@ class Finding:
     title: str
     summary: str
     url: str
+    guven: float = CONFIDENCE  # çapraz doğrulamayla belirlenir (ogrenme.py)
+    ek_kaynaklar: tuple[str, ...] = ()  # bilgiyi destekleyen diğer kaynak adresleri
 
 
 def clean_text(text: str, limit: int = MAX_SUMMARY) -> str:
@@ -48,22 +50,28 @@ def is_valid_source(url: str) -> bool:
     except ValueError:
         return False
     host = p.hostname or ""
-    return p.scheme == "https" and (host == "wikipedia.org" or host.endswith(".wikipedia.org"))
+    return p.scheme == "https" and (
+        host in ("wikipedia.org", "www.wikidata.org") or host.endswith(".wikipedia.org")
+    )
 
 
-def research(topic: str) -> tuple[Finding | None, str]:
+def research(topic: str, lang: str = "tr") -> tuple[Finding | None, str]:
     """(bulgu, hata) döndürür. Bulgu varsa hata boştur."""
     topic = topic.strip()
     if not topic:
         return None, "Neyi araştıracağımı yazmadın."
     try:
-        found = get_json(SEARCH_URL.format(q=urllib.parse.quote(topic)), user_agent=USER_AGENT)
+        found = get_json(
+            SEARCH_URL.format(lang=lang, q=urllib.parse.quote(topic)), user_agent=USER_AGENT
+        )
         hits = found["query"]["search"]
         if not hits:
             return None, f"'{topic}' için kaynak bulamadım."
         title = hits[0]["title"]
         page = get_json(
-            SUMMARY_URL.format(title=urllib.parse.quote(title.replace(" ", "_"), safe="")),
+            SUMMARY_URL.format(
+                lang=lang, title=urllib.parse.quote(title.replace(" ", "_"), safe="")
+            ),
             user_agent=USER_AGENT,
         )
     except NETWORK_ERRORS:
@@ -83,11 +91,12 @@ def save_finding(memory, finding: Finding) -> bool:
     if not is_valid_source(finding.url):
         raise ValueError("Kaynaksız bilgi hafızaya kaydedilmez.")
     existed = memory.get(finding.topic) is not None
+    kaynaklar = "; ".join((finding.url, *finding.ek_kaynaklar))
     memory.set(
         finding.topic,
-        f"{finding.summary} (Kaynak: {finding.url})",
+        f"{finding.summary} (Kaynak: {kaynaklar})",
         kind="bilgi",
         source="arastirma",
-        confidence=CONFIDENCE,
+        confidence=finding.guven,
     )
     return existed

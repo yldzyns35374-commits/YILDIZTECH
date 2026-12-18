@@ -1,6 +1,6 @@
 # BÖRÜ OLS — Hedef Tasarım
 
-OLS: BÖRÜ'nün **öğrenen, kendini sınayan ve onayla gelişen** katmanı. Sıfırdan yeni bir sistem değildir; çalışan YILDIZTECH çekirdeğinin üstüne **eklemeli** kurulur.
+OLS: BÖRÜ'nün **öğrenen, kendini sınayan ve onayla gelişen** katmanı. Sıfırdan yeni bir sistem değildir; çalışan BÖRÜ çekirdeğinin üstüne **eklemeli** kurulur.
 
 ## İlkeler
 1. **Çalışan sistemi bozma.** Her aşama eski testleri geçirerek eklenir; dosya taşıma/yeniden adlandırma yok.

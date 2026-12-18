@@ -356,6 +356,32 @@ BOŞLUK BUL ──► SORU ÜRET ──► KAYNAK TOPLA ──► DOĞRULA ─�
 haftalık olarak sinir ağının yeniden eğitimine, altın sete (OLS-4
 `--geri-bildirimden-ekle`) ve ileride yerel modelin ince ayar verisine (§13) akar.
 
+### Uygulama: öğrenme motoru (OLS-2 genişletmesi)
+
+`server/ai/ols/arastirma/` içinde; ayrı bir paket açılmadı, mevcut `Finding`,
+`research` ve `save_finding` yeniden kullanıldı.
+
+| Dosya | Görev |
+|---|---|
+| `kaynaklar.py` | Vikipedi (tr), Wikipedia (en), Vikiveri; paralel, anahtarsız, yalnızca https kaynak |
+| `dogrulama.py` | Talimat/kod benzeri cümleleri atar (anayasa 5); yıl, sayı ve özel adları karşılaştırır; güven ve çelişki üretir |
+| `ogrenme.py` | Hafıza → kaynaklar → doğrulama → kayıt/onay akışı (`OgrenmeMotoru.ogren`) |
+
+- **Tetikleme:** `öğren: konu` komutu ya da hafızada olmayan bilgi sorusu ("X nedir/kimdir/
+  neresidir/ne demek", "X hakkında bilgi ver"). Karar çekirdeğinde `ogrenme` motoru güven
+  0.25 ile buluttan sonra, "bilmiyorum"dan önce denenir; bulamazsa sıra "bilmiyorum"a geçer.
+- **Doğrulama:** Tek kaynak 0.5; birincil özetteki bir olguyu (konunun kendi adı hariç)
+  paylaşan her kaynak +0.15 (en çok 0.85); çelişki −0.2; atılan talimat −0.1.
+- **Kayıt (BORU_OGRENME=hibrit, varsayılan):** En az iki kaynak uyuşuyor, çelişki ve
+  talimat yoksa bilgi kaynak adresleriyle `source=arastirma` olarak kaydedilir ve denetim
+  kaydına `ogrenme_kayit` yazılır. Aksi hâlde gösterilir, `onayla`/`reddet` beklenir.
+  Bu, yukarıdaki "onaysız girmez" ilkesinden bilinçli bir sapmadır (sahibin isteği);
+  `BORU_OGRENME=onayli` her kaydı onaya bağlar, `kapali` internetten öğrenmeyi kapatır.
+- **Sınırlar:** `yerel` modda ağa çıkılmaz (değerlendirme bu modda çalışır). Hafızaya yazma
+  yetkisi olmayan cihazda bilgi gösterilir, kaydedilmez. Araştırma metni hiçbir zaman komut,
+  kod veya araç çağrısı olarak yorumlanmaz.
+- **Henüz yok:** boşluk bulma, onay kuyruğu (`bulgular`), bütçe ve zamanlayıcı (OLS-6).
+
 ---
 
 ## 8. 🧪 Test, hata tespiti ve düzeltme

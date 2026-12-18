@@ -1,4 +1,8 @@
-# 🐺 YILDIZTECH AI — BÖRÜ
+# 🐺 BÖRÜ AI — Yunex Teknoloji
+
+**Geliştirici:** Yunex Teknoloji
+
+*Geleceği geliştiriyoruz.*
 
 Türkçe konuşan, kullandıkça öğrenen, **yerel + bulut hibrit** yapay zeka asistanı.
 İnternet yokken kendi sinir ağı ve hafızasıyla çalışır; internet ve API anahtarı varsa Claude'la desteklenir.
@@ -14,6 +18,8 @@ Termux (Android), Linux ve Docker üzerinde çalışır (Python 3.10+).
 | **Öğrenme** | `düzelt: cümle = niyet` ve `yeniden eğit` ile model kullanıcıdan öğrenir |
 | **Hibrit zekâ (V4)** | Önce yerel; cevap yoksa ve internet/anahtar varsa Claude. `kaydet` ile bulut cevabı hafızaya alınır |
 | **Karakter** | Samimi/resmi ton, kullanıcı adını hatırlama, saate göre selam |
+| **Sohbet** | Akan cevap ve ⏹ durdur, Markdown + kod kopyalama, sohbet geçmişi (✎ yeni sohbet, ⋮ → 💬 Sohbetler), 📎 fotoğraf/video analizi |
+| **Yetenekler** | `ara:` canlı web araması (kaynaklı), 📄 PDF/Word ile sohbet, 🔊 sesli cevap, `çiz:` resim üretme, ⚙️ uygulamadan model seçimi |
 | **Arayüzler** | Terminal (`boru`), web/PWA + sesli giriş (`boru-web`), REST API |
 
 ## Hızlı başlangıç
@@ -51,6 +57,8 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 | `onayla <no>` / `reddet <no>` | Onay bekleyen görev adımı (dış etkili işler her zaman onay ister) |
 | `görevler` | Son görevler ve durumları |
 | `ekran: <metin>` | Ekran/OCR metnini çözümler: düğmeler, alanlar, varlıklar; hassas bilgiyi maskeler |
+| 📎 Fotoğraf / Video ekle | BÖRÜ ne gördüğünü anlatır (Groq görsel model; videodan 3 kare, ses yok). Yazdığın metin soruya dönüşür |
+| `öğren: konu` | Hafızaya bakar, yoksa Vikipedi (tr/en) ve Vikiveri'yi karşılaştırır; doğrulananı kaynağıyla kaydeder, kalanını onaya sunar (`BORU_OGRENME=hibrit/onayli/kapali`) |
 | `kendini onar` / `neden çalışmıyorsun` | Kodunu tarar, güvenli hataları test edip düzeltir, kritik olanları önerir (yönetim yetkisi; bkz. docs/GELISIM.md) |
 | `öneriler` / `öneri onayla N` / `geri al N` | Kod değişikliği önerileri, onay ve geri alma |
 | `dur` | Acil durdurma: ajan ve otonom işler durur (`boru-guvenlik devam` ile kalkar) |
@@ -62,6 +70,9 @@ Termux için adım adım: [docs/TERMUX.md](docs/TERMUX.md). Docker için aşağ�
 |---|---|---|
 | `GROQ_API_KEY` | — | Boşsa bulut kapalı |
 | `BORU_CLOUD_MODEL` | `openai/gpt-oss-120b` | Bulut modeli |
+| `BORU_MAX_TOKENS` | `2048` | Bulut cevabının en uzun hâli (token) |
+| `BORU_RESIM_ANAHTARI` | — | Pollinations anahtarı (enter.pollinations.ai, ücretsiz). Boşsa anahtarsız uç nokta denenir, o da düşerse AI Horde |
+| `BORU_HORDE_ANAHTARI` | anonim | AI Horde anahtarı (isteğe bağlı; anonim sıra yavaştır) |
 | `BORU_USER` / `BORU_PASS` | `yunus` / — | Web girişi. **`BORU_PASS` zorunlu**: yoksa `boru-web` açılmaz (en az 8 karakter önerilir) |
 | `BORU_DATA_DIR` | `database/` | Veri klasörü (hafıza, profil, model) |
 | `BORU_HOST` | `127.0.0.1` | Web adresi. `0.0.0.0` ağa açar |
@@ -80,6 +91,24 @@ curl -X POST localhost:8000/ask -H 'content-type: application/json' -d '{"q":"sa
 # {"answer":"Şu an saat 21:52."}
 curl localhost:8000/health        # parolasız: yalnızca {"status":"ok"}
 ```
+
+Akan cevap ve sohbet geçmişi:
+
+```bash
+curl -N -X POST localhost:8000/ask/akis -H 'content-type: application/json' -d '{"q":"bir şiir yaz","sohbet":null}'
+# {"tur":"parca","metin":"..."}  … satır satır …  {"tur":"son","reply":"...","sohbet":3}
+curl localhost:8000/v1/sohbetler            # sohbet listesi; GET/DELETE /v1/sohbetler/3
+```
+
+Belge, resim ve ayarlar:
+
+```bash
+curl -X POST localhost:8000/v1/belge -d '{"ad":"rapor.pdf","veri":"<base64>","soru":"özetle","sohbet":null}' -H 'content-type: application/json'
+curl -X POST localhost:8000/v1/resim -d '{"tarif":"karlı dağda bir kurt"}' -H 'content-type: application/json'   # {"resim":"data:image/jpeg;base64,..."}
+curl localhost:8000/v1/ayarlar                                     # model listesi; POST {"model":"...","web_arama":"otomatik|komutla|kapali"} (yalnızca sahip)
+```
+
+`sohbet` alanı yoksa eski davranış (kayıt yok); `null` yeni sohbet açar; bir numara o sohbete ekler (yalnızca kendi cihazının sohbeti).
 
 `400` boş mesaj · `401` giriş yok · `403` yetki yok · `413` çok uzun · `429` hız sınırı.
 

@@ -305,4 +305,6 @@ def test_yeni_arayuz_varliklari_yerel(ortam):
         manifest = r.get_json()
     # Dış sitelere istek yok: simgeler BÖRÜ'nün kendisinden gelir
     assert all(i["src"].startswith("/static/") for i in manifest["icons"])
-    assert "http" not in sahip.replace("http-equiv", "")
+    # Sayfa dış siteden kaynak yüklemez (cevaplardaki bağlantıları tanıyan desen hariç)
+    for dis in ('src="http', "src='http", 'href="http', "href='http", "url(http", "@import"):
+        assert dis not in sahip

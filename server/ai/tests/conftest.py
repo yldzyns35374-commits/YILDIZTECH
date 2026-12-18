@@ -17,6 +17,11 @@ _TMP_DATA = Path(tempfile.mkdtemp(prefix="boru-test-data-"))
 
 # Modüller veri yolunu çalışma anında okur; içe aktarmadan önce ayarlamak yeterli
 os.environ["BORU_DATA_DIR"] = str(_TMP_DATA)
+# Testler internete çıkmaz: öğrenme motoru testleri bunu kendi içinde açar (ağ taklit edilir)
+os.environ["BORU_OGRENME"] = "kapali"
+# Kişisel hafızanın otomatik çıkarması da (dil modeline istek) testlerde kapalı
+os.environ["BORU_KISISEL_CIKARMA"] = "kapali"
+os.environ["BORU_ARKA_PLAN"] = "kapali"  # otomatik başlık ve sohbet özeti
 
 
 def _snapshot() -> dict[str, str]:

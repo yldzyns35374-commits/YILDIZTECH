@@ -60,9 +60,14 @@ Gerekenler: JDK 17+, Android SDK (platform 35, build-tools 35), Python 3.13
 ```bash
 cd android
 echo "sdk.dir=$ANDROID_HOME" > local.properties
-./gradlew assembleRelease
-# çıktı: app/build/outputs/apk/release/app-release.apk
+./gradlew assembleTamRelease
+# çıktı: app/build/outputs/apk/tam/release/app-tam-release.apk (kendi telefonun: her şey açık)
+./gradlew bundlePlayRelease
+# çıktı: app/build/outputs/bundle/playRelease/app-play-release.aab (Google Play; bkz. docs/PLAY_YAYIN.md)
 ```
+
+İki sürüm var: `tam` (sunucu modu, kendini geliştirme) ve `play` (Play kuralları gereği
+kod değiştirme ve sunucu modu yok, yalnızca internet izni). Hedef SDK 36.
 
 Sürüm `pyproject.toml`'dan okunur (0.10.0 → versionCode 1000). Yeni bir APK'nın
 eskisinin üzerine kurulabilmesi için **sürümü artır**.

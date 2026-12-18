@@ -263,6 +263,8 @@ class GelisimMotoru:
 
     # ------------------------------------------------------------ sahip işlemleri
     def onayla(self, oneri_id: int, kod: str | None = None, onaylayan: str = "sahip") -> str:
+        if self.mod == pl.KAPALI:
+            return "Kendini geliştirme kapalı: bu sürümde kod değişikliği uygulanmaz."
         oneri = self.depo.oneri(oneri_id)
         if oneri is None or oneri["durum"] != dp.ONAY_BEKLIYOR:
             return f"Onay bekleyen {oneri_id} numaralı öneri yok."

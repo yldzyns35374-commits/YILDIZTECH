@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Google Play sürümü: sunucu modu (ön plan servisi), açılışta sunucuyu başlatma ve pil
+  istisnası yok. Bu izinler Play'de ayrıca gerekçe ister; kişisel kullanım için "tam" sürüm var.
+  Bildirim izni ve açılış yayını kalır: hatırlatıcılar ve zamanlanmış görevler bildirim
+  gösterir, telefon yeniden açılınca alarmlarını yeniden kurar.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+
+    <application>
+        <service android:name=".SunucuServisi" tools:node="remove" />
+        <receiver android:name=".AcilisAlicisi" tools:node="remove" />
+    </application>
+</manifest>

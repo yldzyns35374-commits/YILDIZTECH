@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- İnternet izni yok: video telefondan çıkmaz. Videolar sistem dosya seçicisiyle açılır,
+         sonuç MediaStore'a (Filmler) yazılır. Android 9 ve altında Filmler klasörüne yazmak için
+         depolama izni gerekir. Mikrofon yalnızca Seslendir'e dokununca sorulur. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+
+    <application
+        android:label="BÖRÜ Video"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Tema"
+        android:enableOnBackInvokedCallback="false"
+        android:allowBackup="false">
+
+        <activity
+            android:name=".AnaEkran"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- BÖRÜ'den sözle düzenleme: ayarlar "ayar" (JSON) ile gelir -->
+            <intent-filter>
+                <action android:name="tech.yildiz.boru.video.DUZENLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <!-- Galeriden "Paylaş" / "Düzenle" -->
+            <intent-filter android:label="BÖRÜ Video ile düzenle">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter android:label="BÖRÜ Video ile düzenle">
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+        <!-- Altyazı için çıkarılan sesler: dışa kapalı, yalnızca BÖRÜ'ye geçici okuma izniyle verilir -->
+        <provider
+            android:name=".SesSaglayici"
+            android:authorities="tech.yildiz.boru.video.ses"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+
+    <!-- Android 11+: BÖRÜ yüklü mü (altyazı) bakabilmek için -->
+    <queries>
+        <package android:name="tech.yildiz.boru" />
+        <!-- 🗣️ Yazıyı seslendir: telefonun metin okuma motoruna bağlanmak için -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+</manifest>
