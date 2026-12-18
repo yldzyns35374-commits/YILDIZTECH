@@ -28,6 +28,9 @@ final class Proje {
     final List<SesKlibi> sesler = new ArrayList<>();    // seslendirme ve ses efektleri
     final List<UstKatman> ustler = new ArrayList<>();   // resim içinde resim
     long gecisMs = 400;         // geçiş süresi
+    long[] vuruslar;            // 🥁 müziğin vuruşları (müzik dosyasının başından, ms)
+    String vurusKaynagi;        // vuruşların ait olduğu müzik (değişince geçersiz)
+    int bpm;
     long muzikGirisMs, muzikCikisMs;   // müziğin yumuşak başlayıp bitmesi (0 = yok)
     boolean kisma = true;       // seslendirme sırasında müziği kendiliğinden kıs
     int kareHizi;               // dışa aktarma: 0 = kaynağınki, 24 / 30
@@ -56,6 +59,9 @@ final class Proje {
         p.kisma = kisma;
         p.kareHizi = kareHizi;
         p.yuksekKalite = yuksekKalite;
+        p.vuruslar = vuruslar;
+        p.vurusKaynagi = vurusKaynagi;
+        p.bpm = bpm;
         for (SesKlibi x : sesler) p.sesler.add(x.kopya());
         for (UstKatman x : ustler) p.ustler.add(x.kopya());
         return p;
@@ -83,6 +89,9 @@ final class Proje {
         kisma = p.kisma;
         kareHizi = p.kareHizi;
         yuksekKalite = p.yuksekKalite;
+        vuruslar = p.vuruslar;
+        vurusKaynagi = p.vurusKaynagi;
+        bpm = p.bpm;
         sesler.clear();
         sesler.addAll(p.sesler);
         ustler.clear();
@@ -112,6 +121,11 @@ final class Proje {
         if (muzik != null) {
             j.put("muzik", muzik.toString()).put("muzikAdi", muzikAdi)
                     .put("muzikBas", muzikBasMs).put("muzikBitis", muzikBitisMs).put("muzikSure", muzikSureMs);
+            if (vuruslar != null && muzik.toString().equals(vurusKaynagi)) {
+                JSONArray v = new JSONArray();
+                for (long b : vuruslar) v.put(b);
+                j.put("vuruslar", v).put("bpm", bpm);
+            }
         }
         return j;
     }
@@ -137,6 +151,17 @@ final class Proje {
         kisma = j.optBoolean("kisma", true);
         kareHizi = j.optInt("kareHizi", 0);
         yuksekKalite = j.optBoolean("yuksekKalite", false);
+        JSONArray v = j.optJSONArray("vuruslar");
+        if (v != null && muzik != null) {
+            vuruslar = new long[Math.min(v.length(), 5000)];
+            for (int i = 0; i < vuruslar.length; i++) vuruslar[i] = v.optLong(i);
+            vurusKaynagi = muzik.toString();
+            bpm = j.optInt("bpm", 0);
+        } else {
+            vuruslar = null;
+            vurusKaynagi = null;
+            bpm = 0;
+        }
         sesler.clear();
         JSONArray s = j.optJSONArray("sesler");
         if (s != null) for (int i = 0; i < s.length(); i++) {

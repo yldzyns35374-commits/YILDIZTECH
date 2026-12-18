@@ -11,7 +11,7 @@ import re
 
 # İstek "video" kelimesini ve bir düzenleme fiilini birlikte içermeli; soru değil, emir olmalı.
 _VIDEO = re.compile(
-    r"(?<!\w)(?:videoyu|videonun|videomu|videomun|videodaki|videoda|videoya|klibi|klibin|kliplerin|klipler\s+aras\w*|"
+    r"(?<!\w)(?:videoyu|videonun|videomu|videomun|videodaki|videoda|videoya|klibi|klibin|kliplerin|klipleri|klipler\s+aras\w*|"
     r"(?:bu|şu|son)\s+video\w*)(?!\w)"
 )
 _ACIK_KOMUT = re.compile(
@@ -74,7 +74,7 @@ _BULANIK = re.compile(
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
-    r"iyileştir|düzelt|güzelleştir|karart)(?!\w)"
+    r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -193,6 +193,12 @@ AYAR_ADLARI = {
     "sicaklik": "sıcaklık",
     "vinyet": "vinyet",
 }
+_RITIM = re.compile(
+    r"(?:müziğin\s+|şarkının\s+)?(?:ritm\w*|vuruş\w*|beat\w*|tempo\w*)\s+"
+    r"(?:göre|uygun|uyarak|oturt\w*|senkron\w*|eşle\w*)(?:\s+(?:kes|böl|ayarla|düzenle|yap)\w*)?"
+    r"|müzi(?:ğe|kle)\s+(?:senkron\w*|eşle\w*|uyumlu\s+kes\w*)"
+    r"|(?:her|iki|2|dört|4)\s+vuruşta(?:\s+bir)?\s+(?:kes|geç|değiş)\w*"
+)
 _VINYET = re.compile(
     r"vinyet\w*(?:\s+(?:ekle|yap|ver|koy)\w*)?|kenarlar(?:ı|ını)\s+(?:biraz\s+)?(?:karart|koyulaştır)\w*"
 )
@@ -327,6 +333,16 @@ def coz(metin: str) -> dict | None:
             if re.search(r"(?<!\w)(?:" + kalip + r")", low):
                 ayar["sablon"] = ad
                 break
+
+    # 🥁 ritme göre kes: "müziğin ritmine göre kes", "her vuruşta", "4 vuruşta bir"
+    if m := _RITIM.search(low):
+        if re.search(r"(?<!\w)(?:dört|4)\s+vuruş|ölçü", low):
+            ayar["ritim"] = 4
+        elif re.search(r"her\s+vuruş|hızlı\s+kes", low):
+            ayar["ritim"] = 1
+        else:
+            ayar["ritim"] = 2
+        low = low.replace(m.group(0), " ")
 
     egri_var = False
     for ad, kalip in EGRILER.items():
@@ -526,6 +542,9 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "ritim" in ayar:
+        adim = {1: "her vuruşta", 2: "2 vuruşta bir", 4: "4 vuruşta bir"}[ayar["ritim"]]
+        s.append(f"🥁 Klipler müziğin ritmine göre kesilecek ({adim})")
     if "muzik_giris_sn" in ayar or "muzik_cikis_sn" in ayar:
         yon = [
             a

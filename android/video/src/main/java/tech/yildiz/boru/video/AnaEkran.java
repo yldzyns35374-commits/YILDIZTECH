@@ -809,6 +809,15 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         if (a.has("muzik_cikis_sn")) proje.muzikCikisMs = sinirla((long) (a.optDouble("muzik_cikis_sn") * 1000), 0, 10000);
         if (a.has("kare_hizi")) proje.kareHizi = a.optInt("kare_hizi", 0);
         if (a.has("sablon")) bekleyenSablon = a.optString("sablon");
+        if (a.has("ritim")) {
+            int adim = Math.max(1, Math.min(4, a.optInt("ritim", 1)));
+            if (proje.muzik != null) ana.postDelayed(() -> ritmeGoreKes(adim), 800);
+            else {
+                bekleyenRitim = adim;
+                Toast.makeText(this, "🥁 Ritme göre kesmek için bir müzik seç", Toast.LENGTH_LONG).show();
+                ana.postDelayed(this::muzikSec, 1200);
+            }
+        }
         Toast.makeText(this, "BÖRÜ'nün hazırladığı ayarlar uygulandı. Önizlemeden kontrol edebilirsin.", Toast.LENGTH_LONG).show();
     }
 
@@ -890,6 +899,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             projeDegisti();
             aracGoster("muzik");
             Toast.makeText(this, "Müzik eklendi. Hangi bölümünü kullanacağını aşağıdan seçebilirsin.", Toast.LENGTH_LONG).show();
+            // 🥁 vuruşlar arka planda bulunur (çizelgede görünür, mıknatıs kullanır)
+            int r = bekleyenRitim;
+            bekleyenRitim = 0;
+            ana.postDelayed(() -> ritmiBul(r > 0 ? () -> ritmeGoreKes(r) : null), 1500);
         }
     }
 
@@ -1235,6 +1248,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     @Override public long konum() { return u.konumMs; }
                     @Override public void konum(long ms) { u.konumMs = ms; }
                     @Override public void tik() { seciliUst = sira; aracGoster("ust"); seridiCiz(); }
+                    @Override public long uzunluk() { return u.sureMs(); }
+                    @Override public Object nesne() { return u; }
                 }));
                 cizelge.addView(c, yer(kenar + px(u.konumMs), y, Math.max(dp(28), px(u.sureMs())), dp(SATIR_DP)));
             }
@@ -1256,6 +1271,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     @Override public long konum() { return x.konumMs; }
                     @Override public void konum(long ms) { x.konumMs = ms; }
                     @Override public void tik() { seciliSes = sira; aracGoster("sesklibi"); seridiCiz(); }
+                    @Override public long uzunluk() { return x.sureMs; }
+                    @Override public Object nesne() { return x; }
                 }));
                 cizelge.addView(c, yer(kenar + px(x.konumMs), y, Math.max(dp(28), px(x.sureMs)), dp(SATIR_DP)));
             }
@@ -1266,6 +1283,11 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             LinearLayout m = parca("🎵 " + kisalt(proje.muzikAdi, 28), 0xFF2F8CFF, "muzik".equals(aracAdi));
             m.setOnClickListener(v -> aracSecildi("muzik"));
             cizelge.addView(m, yer(kenar, y, Math.max(dp(60), px(toplam)), dp(SATIR_DP)));
+            long[] vur = Ritim.videoVuruslari(proje, toplam);
+            if (vur.length > 0) {
+                VurusCizgileri vc = new VurusCizgileri(this, vur, pxSaniye, dp(1));
+                cizelge.addView(vc, yer(kenar, y, Math.max(dp(60), px(toplam)), dp(SATIR_DP)));
+            }
         } else {
             LinearLayout m = parca("＋ Müzik ekle", 0x332F8CFF, false);
             m.setOnClickListener(v -> muzikSec());
@@ -1273,6 +1295,37 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         }
         y += dp(SATIR_DP) + dp(4);
         cizelgeBoyu(genislik, y);
+    }
+
+    /** 🥁 Müzik satırındaki vuruş çizgileri (her 4. vuruş, ölçü başı, daha uzun). */
+    static final class VurusCizgileri extends View {
+        private final long[] vurus;
+        private final float pxSaniye;
+        private final android.graphics.Paint kalem = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+        VurusCizgileri(android.content.Context c, long[] vurus, float pxSaniye, int kalinlik) {
+            super(c);
+            this.vurus = vurus;
+            this.pxSaniye = pxSaniye;
+            kalem.setStrokeWidth(Math.max(1, kalinlik));
+            kalem.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            setClickable(false);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            float h = getHeight();
+            float aralik = vurus.length > 1 ? (vurus[1] - vurus[0]) * pxSaniye / 1000f : 99;
+            boolean hepsi = aralik >= kalem.getStrokeWidth() * 4;   // sıkışınca yalnız ölçü başları
+            for (int i = 0; i < vurus.length; i++) {
+                boolean olcu = i % 4 == 0;
+                if (!olcu && !hepsi) continue;
+                float x = vurus[i] * pxSaniye / 1000f;
+                kalem.setColor(olcu ? 0xE6FFFFFF : 0x80FFFFFF);
+                c.drawLine(x, olcu ? h * 0.55f : h * 0.72f, x, h - kalem.getStrokeWidth() * 2, kalem);
+            }
+        }
     }
 
     private static FrameLayout.LayoutParams yer(int sol, int ust, int en, int boy) {
@@ -1325,7 +1378,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         private final int sira;
         private final View kart, solT, sagT;
         private float x0;
-        private long bas0, son0, sure0;
+        private long bas0, son0, sure0, cekilen = -1;
+        private long[] hedefler;
         private int sol0;
         private boolean basladi;
 
@@ -1348,6 +1402,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     bas0 = k.basMs;
                     son0 = k.sonMs;
                     sure0 = k.sureMs();
+                    hedefler = miknatisHedefleri(k);
+                    cekilen = -1;
                     sol0 = ((FrameLayout.LayoutParams) kart.getLayoutParams()).leftMargin;
                     basladi = false;
                     if (onizleyici.oynuyor()) onizleyici.durdur();
@@ -1360,6 +1416,20 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     long dk = (long) (dx / pxSaniye * 1000 * oran);
                     if (sol) k.basMs = sinirla(bas0 + dk, 0, son0 - 300);
                     else k.sonMs = sinirla(son0 + dk, k.basMs + 300, k.kaynakSureMs);
+                    boolean cekti = false;
+                    if (!sol) {
+                        // 🧲 klibin bitişi vuruşa / oynatma çizgisine çekilir
+                        long basla = proje.baslangicMs(sira);
+                        long bitis = basla + k.sureMs();
+                        long c = Ritim.miknatis(bitis, hedefler, miknatisEsigi());
+                        if (c != bitis && c - basla > 300) {
+                            long uzun = Math.round((c - basla) * oran);
+                            long yeniSon = sinirla(k.basMs + uzun, k.basMs + 300, k.kaynakSureMs);
+                            if (yeniSon != k.sonMs) { k.sonMs = yeniSon; cekti = true; }
+                        }
+                        if (cekti && c != cekilen) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                        cekilen = cekti ? c : -1;
+                    }
                     long yeni = k.sureMs();
                     FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) kart.getLayoutParams();
                     if (sol) lp.leftMargin = sol0 + px(sure0 - yeni);
@@ -1369,7 +1439,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     if (kart instanceof FrameLayout && ((FrameLayout) kart).getChildAt(0) != null) ((FrameLayout) kart).getChildAt(0).invalidate();
                     if (solT != null) solT.setX(lp.leftMargin - dp(14));
                     sagT.setX(lp.leftMargin + lp.width);
-                    kirpEtiketi.setText((sol ? "Başlangıç " + sureOndalik(k.basMs) : "Bitiş " + sureOndalik(k.sonMs))
+                    kirpEtiketi.setText((cekti ? "🧲 " : "") + (sol ? "Başlangıç " + sureOndalik(k.basMs) : "Bitiş " + sureOndalik(k.sonMs))
                             + " · " + sureOndalik(yeni));
                     kirpEtiketi.setVisibility(View.VISIBLE);
                     return true;
@@ -1399,11 +1469,14 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             long konum();
             void konum(long ms);
             void tik();
+            long uzunluk();
+            Object nesne();
         }
 
         private final Hedef hedef;
         private float x0, vx0;
-        private long k0;
+        private long k0, cekilen = -1;
+        private long[] hedefler;
         private boolean aktif, tasindi;
         private View gorunum;
         private final Runnable uzunBasma = () -> {
@@ -1423,6 +1496,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     x0 = e.getRawX();
                     vx0 = v.getX();
                     k0 = hedef.konum();
+                    hedefler = miknatisHedefleri(hedef.nesne());
+                    cekilen = -1;
                     aktif = false;
                     tasindi = false;
                     ana.postDelayed(uzunBasma, 300);
@@ -1435,9 +1510,21 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     }
                     if (!tasindi) { tasindi = true; gecmiseKaydet(); }
                     long yeni = Math.max(0, Math.min(proje.toplamSureMs() - 100, k0 + (long) (dx / pxSaniye * 1000)));
+                    // 🧲 baş ya da son, yakındaki hedefe çekilir
+                    long esik = miknatisEsigi(), uz = hedef.uzunluk();
+                    long bas = Ritim.miknatis(yeni, hedefler, esik);
+                    long hedefNokta = -1;
+                    if (bas != yeni) hedefNokta = bas;
+                    else {
+                        long son = Ritim.miknatis(yeni + uz, hedefler, esik);
+                        if (son != yeni + uz && son - uz >= 0) { hedefNokta = son; bas = son - uz; }
+                    }
+                    yeni = bas;
+                    if (hedefNokta >= 0 && hedefNokta != cekilen) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    cekilen = hedefNokta;
                     hedef.konum(yeni);
                     v.setX(vx0 + px(yeni - k0));
-                    kirpEtiketi.setText(sureOndalik(yeni));
+                    kirpEtiketi.setText((hedefNokta >= 0 ? "🧲 " : "") + sureOndalik(yeni));
                     kirpEtiketi.setVisibility(View.VISIBLE);
                     return true;
                 }
@@ -2548,6 +2635,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         aracIcerik.addView(internet);
         if (proje.muzik != null) {
             muzikBolumu();
+            ritimBolumu();
             LinearLayout ms = satir();
             ms.setPadding(0, dp(6), 0, 0);
             ms.addView(yazi("Müzik sesi", 12, SOLUK, false), new LinearLayout.LayoutParams(dp(76), -2));
@@ -2578,7 +2666,109 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         not("Seçtiğin bölüm video boyunca tekrarlanır.");
     }
 
-    static String yumusakAdi(long ms) {
+    // ------------------------------------------------------------ 🥁 ritim
+
+    private boolean ritimCozuluyor;
+    private int bekleyenRitim;      // BÖRÜ "ritme göre kes" dedi ama müzik yoktu
+
+    private boolean vurusVar() {
+        return proje.muzik != null && proje.vuruslar != null && proje.vuruslar.length > 0
+                && proje.muzik.toString().equals(proje.vurusKaynagi);
+    }
+
+    /** Müzik panelinde ritim: bul, ritme göre kes, mıknatıs. */
+    private void ritimBolumu() {
+        TextView b = yazi("🥁 Ritim" + (vurusVar() ? " · ≈ " + proje.bpm + " BPM · " + proje.vuruslar.length + " vuruş" : ""),
+                12, Color.WHITE, true);
+        b.setPadding(0, dp(10), 0, dp(2));
+        aracIcerik.addView(b);
+        if (!vurusVar()) {
+            Button bul = hapDugme(ritimCozuluyor ? "Ritim dinleniyor…" : "🥁 Ritmi bul", !ritimCozuluyor);
+            bul.setEnabled(!ritimCozuluyor);
+            bul.setOnClickListener(v -> ritmiBul(null));
+            aracIcerik.addView(bul);
+            not("Müziği telefonda dinleyip vuruşlarını bulur (internet gerekmez). Sonra klipleri tek dokunuşla vuruşlara oturtabilirsin.");
+            return;
+        }
+        aracIcerik.addView(yazi("Ritme göre kes", 11, SOLUK, false));
+        secenekler(new String[]{"Her vuruşta", "2 vuruşta bir", "4 vuruşta bir"}, "", x ->
+                ritmeGoreKes(x.startsWith("2") ? 2 : x.startsWith("4") ? 4 : 1));
+        not("Çizelgedeki müzik satırında beyaz çizgiler vuruşları gösterir. Taşırken ve kırparken 🧲 mıknatıs "
+                + "parçaları vuruşlara, oynatma çizgisine ve klip sınırlarına çeker.");
+    }
+
+    /** Arka planda ritmi bulur; bitince sonra çalıştırır (null olabilir). */
+    private void ritmiBul(Runnable sonra) {
+        if (proje.muzik == null || ritimCozuluyor) return;
+        ritimCozuluyor = true;
+        if ("muzik".equals(aracAdi)) aracGoster("muzik");
+        Toast.makeText(this, "🥁 Ritim dinleniyor…", Toast.LENGTH_SHORT).show();
+        Uri m = proje.muzik;
+        new Thread(() -> {
+            Ritim.Sonuc r = null;
+            String hata = null;
+            try {
+                r = Ritim.coz(this, m, 0, 0);
+            } catch (Exception e) {
+                Log.w(ETIKET, "ritim bulunamadı", e);
+                hata = e.getMessage();
+            }
+            Ritim.Sonuc sonuc = r;
+            String h = hata;
+            ana.post(() -> {
+                ritimCozuluyor = false;
+                if (sonuc == null || sonuc.vuruslar.length < 4) {
+                    Toast.makeText(this, "Bu müzikte belirgin bir ritim bulunamadı" + (h == null ? "" : " (" + h + ")"),
+                            Toast.LENGTH_LONG).show();
+                } else if (m.equals(proje.muzik)) {
+                    proje.vuruslar = sonuc.vuruslar;
+                    proje.vurusKaynagi = m.toString();
+                    proje.bpm = sonuc.bpm;
+                    Toast.makeText(this, "🥁 ≈ " + sonuc.bpm + " BPM, " + sonuc.vuruslar.length + " vuruş bulundu",
+                            Toast.LENGTH_SHORT).show();
+                    if (sonra != null) sonra.run();
+                }
+                projeDegisti();
+                if ("muzik".equals(aracAdi)) aracGoster("muzik");
+            });
+        }).start();
+    }
+
+    private void ritmeGoreKes(int adim) {
+        if (!vurusVar()) { ritmiBul(() -> ritmeGoreKes(adim)); return; }
+        gecmiseKaydet();
+        long[] v = Ritim.videoVuruslari(proje, Math.max(proje.toplamSureMs(), 1) * 4);
+        int n = Ritim.ritmeGoreKes(proje, v, adim, adim == 1 ? 400 : 300);
+        projeDegisti();
+        Toast.makeText(this, n == 0 ? "Klipler zaten ritimde" : "🥁 " + n + " klip ritme oturtuldu", Toast.LENGTH_SHORT).show();
+    }
+
+    // ------------------------------------------------------------ 🧲 mıknatıs
+
+    /** Mıknatıs hedefleri: oynatma çizgisi, klip sınırları, vuruşlar, diğer parçaların uçları. */
+    private long[] miknatisHedefleri(Object haric) {
+        List<Long> h = new ArrayList<>();
+        h.add(onizleyici.konumMs());
+        long t = 0;
+        h.add(0L);
+        for (Klip k : proje.klipler) {
+            if (k == haric) break;            // kırpılan klipten sonraki sınırlar kırptıkça kayar
+            t += k.sureMs();
+            h.add(t);
+        }
+        for (SesKlibi x : proje.sesler) if (x != haric) { h.add(x.konumMs); h.add(x.bitisMs()); }
+        for (UstKatman u : proje.ustler) if (u != haric) { h.add(u.konumMs); h.add(u.bitisMs()); }
+        for (long b : Ritim.videoVuruslari(proje, proje.toplamSureMs() * 2 + 60_000)) h.add(b);
+        long[] r = new long[h.size()];
+        for (int i = 0; i < r.length; i++) r[i] = h.get(i);
+        return r;
+    }
+
+    private long miknatisEsigi() {
+        return Math.max(40, (long) (dp(10) / pxSaniye * 1000));
+    }
+
+        static String yumusakAdi(long ms) {
         if (ms <= 0) return "Yok";
         if (ms % 1000 == 0) return (ms / 1000) + " sn";
         return String.valueOf(ms / 1000f).replace('.', ',') + " sn";

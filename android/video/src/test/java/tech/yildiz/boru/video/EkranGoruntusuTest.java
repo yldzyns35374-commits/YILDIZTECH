@@ -195,6 +195,15 @@ public class EkranGoruntusuTest {
         kayit.girisMs = 500;
         cagir(a, "aracGoster", new Class<?>[]{String.class}, "sesklibi");
         kaydet(a, "28-ses-yumusak");
+        // 0.8.0: ritim (vuruşlar çizelgede), ritme göre kes
+        long[] vur = new long[160];
+        for (int i = 0; i < vur.length; i++) vur[i] = 120 + i * 469L;   // ≈128 BPM
+        p.vuruslar = vur;
+        p.vurusKaynagi = p.muzik.toString();
+        p.bpm = 128;
+        cagir(a, "projeDegisti", new Class<?>[]{});
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "muzik");
+        kaydet(a, "29-ritim");
         Taslaklar.kaydet(a, p);
         Proje p2 = new Proje();
         p2.klipler.add(new Klip(Uri.parse("content://x/4"), 0, 1080, 1350, false, kare(0xFFF7971E, 0xFFFFD200), true));

@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.8.0 (Android sürüm 42)
+
+- 🥁 Ritim: müzik eklenince vuruşlar telefonda bulunur (internet yok); tempo (BPM) gösterilir, vuruşlar çizelgedeki müzik satırında çizgi olarak görünür.
+- 🥁 Ritme göre kes: her vuruşta / 2 vuruşta bir / 4 vuruşta bir; fotoğraf ve video klipler vuruşlara oturur (videolar kaynakta yer olduğu kadar).
+- 🧲 Mıknatıs: ses ve üst video parçalarını taşırken, klip bitişini kırparken vuruşlara, oynatma çizgisine, klip sınırlarına ve diğer parçaların uçlarına çeker; çekince hafif titreşim.
+- BÖRÜ sözle "müziğin ritmine göre kes", "her vuruşta kes", "4 vuruşta bir değiştir", "müzikle senkronla" isteklerini anlar.
+
 ## Yayınlanmamış — BÖRÜ Video 0.7.0 (Android sürüm 41)
 
 - 🟩 Yeşil perde (chroma key): üst videoda yeşil, mavi, beyaz ya da siyah fonu saydam yapar; hassasiyet ayarı ve yeşil taşma bastırma. BÖRÜ Video'nun kendi GPU gölgelendiricisiyle (Golge.java) yapılır.
