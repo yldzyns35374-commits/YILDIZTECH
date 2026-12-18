@@ -6,12 +6,12 @@
 
 | Ne | Sonuç |
 |---|---|
-| `boru-core` birim testleri | ✅ **100/100** (BoruAsistan 28, KomutCozumleyici 12, Öğrenme 7, IzinKapisi 6, DosyaDenetimDeposu 6, Hafıza 6, Bulut 5, SesTanima 5, SayiKelimeleri 4, HafizaKomutlari 4, KisitliJson 4, AracSozlesmesi 4, Protokol 4, Sağlamlık 3, Komut derlemi 2) |
-| **Türkçe komut derlemi** (V2 çıkış ölçütünün metin → komut adımı) | ✅ Ana derlem 85/85 (hafıza ve kısayol komutları dahil). İlk ölçüm 62/74 (%83,8) idi: yazıyla sayılar ("yedide", "yarım saat"), rakama yapışık ekler ("7de", "112yi"), "önceki şarkıya geç" düzeltildi. **Ayrılmış küme** (çözümleyici ona bakılarak ayarlanmadı) ilk ölçümde **39/40 (%97,5)**. Not: iki derlemi de aynı geliştirici yazdı; gerçek kullanıcı cümleleri ve gerçek konuşma tanıma çıktısıyla ölçüm referans cihazda yapılacak |
+| `boru-core` birim testleri | ✅ **106/106** (BoruAsistan 28, NiyetModeli 6, KomutCozumleyici 12, Öğrenme 7, IzinKapisi 6, DosyaDenetimDeposu 6, Hafıza 6, Bulut 5, SesTanima 5, SayiKelimeleri 4, HafizaKomutlari 4, KisitliJson 4, AracSozlesmesi 4, Protokol 4, Sağlamlık 3, Komut derlemi 2) |
+| **Türkçe komut derlemi** (V2 çıkış ölçütünün metin → komut adımı) | ✅ Ana derlem 87/87 (hafıza ve kısayol komutları dahil). İlk ölçüm 62/74 (%83,8) idi: yazıyla sayılar ("yedide", "yarım saat"), rakama yapışık ekler ("7de", "112yi"), "önceki şarkıya geç" düzeltildi. **Ayrılmış küme** (çözümleyici ona bakılarak ayarlanmadı) ilk ölçümde **39/40 (%97,5)**. Not: iki derlemi de aynı geliştirici yazdı; gerçek kullanıcı cümleleri ve gerçek konuşma tanıma çıktısıyla ölçüm referans cihazda yapılacak |
 | Bulanık sağlamlık testi | ✅ 5.000 rastgele girdi (sabit tohum): çökme yok, deterministik, protokolden bozulmadan geçer, onaysız hassas yetki verilmez. **İlk çalıştırmada gerçek bir çökme buldu** (Int'e sığmayan sayı), düzeltildi |
 | GitHub CI (`CI` + `TÜRKOS` iş akışları) | ✅ push'larda yeşil (Python testleri, Gradle test/lint/APK, betik kontrolleri) |
 | Launcher birim testleri (`UygulamaFiltresi`) | ✅ 5/5 |
-| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **61/61**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), hafıza servisi 7, bulut önizleme 7, BoruBulut istemci 7 (yerel sahte HTTP sunucusu) + servis 4, Launcher yürütücüsü 12, asistan paneli 7. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
+| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **62/62**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), hafıza servisi 7, bulut önizleme 7, binder üzerinden niyet modeli 1, BoruBulut istemci 7 (yerel sahte HTTP sunucusu) + servis 4, Launcher yürütücüsü 12, asistan paneli 7. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
 | APK'larda androidx yok | ✅ dex taramasıyla doğrulandı (AndroidX yalnızca test bağımlılığı; AOSP `Android.bp` ile aynı kaynaklar derlenir) |
 | `assembleDebug` | ✅ `BoruService`, `BoruBulut` ve `TurkosLauncher` debug APK'ları |
 | `lintDebug` (üç uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
@@ -28,6 +28,8 @@
 
 | **İsteğe bağlı bulut** | ✅ Varsayılan kapalı yetki + her gönderimde önizleme; önizlenen metin = gönderilen metin (servis kuyruğundan, tek kullanımlık kimlik); yetki gönderimde yeniden denetleniyor; sunucu yanıtı asla eyleme dönüşmüyor (Launcher'da sahte eylem yanıtıyla test edildi); istemci yalnızca https, yönlendirme izlemez, 401/429/3xx doğru eşleniyor. Lint gerçek bir hata buldu (API 33 gerektiren `readNBytes`), düzeltildi |
 
+| **Türkçe niyet modeli** | ✅ Saf Kotlin Naive Bayes, APK içindeki ~260 cümleden ilk kullanımda eğitilir. Parametreler çapraz doğrulamayla seçildi. **Ayrılmış küme** (model yazılmadan önce yazıldı): yalnız kurallar 37/66 → kurallar+model 57/66; alan dışı 15 soruda yanlış eylem 0. Alan içinde 3 yanlış eylem (2× durdur→oynat). Yeni eklenen 10 cümlede 8/10. Ölçüm bir kural hatası buldu ("buçuğa" → 19:00), düzeltildi. 5.000 rastgele girdide çıktı hep geçerli JSON |
+
 ## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 
 | Ne | Neden |
@@ -38,6 +40,8 @@
 | SELinux taslağı (`aosp/device/turkos/common/sepolicy`) | Derlenmedi; bilinçli olarak etkin değil |
 | Özel hafızanın Keystore anahtarı, BiometricPrompt akışı, FLAG_SECURE'un gerçek etkisi | Robolectric Keystore'u taklit etmez; cihaz gerekli. Elle testler: `docs/05` "Özel hafıza elle kabul testleri" |
 | Bulut: gerçek sunucuyla TLS bağlantısı, imza izninin iki APK arasında uygulanması | Ağ ve cihaz gerekli; istemci yerel sahte sunucuyla sınandı. Elle testler: `docs/05` "Bulut elle kabul testleri". Sunucu şifresi Keystore ile şifrelenmiyor (bilinen eksik) |
+| Niyet modelinin gerçek kullanıcı cümleleri ve konuşma tanıma çıktısıyla doğruluğu, cihazda ilk eğitim süresi | Cihaz ve gerçek kullanıcılar gerekli; iki derlemi de aynı geliştirici yazdı |
+| **Referans cihaz: Redmi Note 12 Pro 5G** | Seçildi; özellikleri henüz cihazdan okunmadı. İlk adım (risksiz): `aosp/scripts/cihaz_bilgisi.sh` + stok yazılımda APK testleri, bkz. `docs/07` |
 | Asistan paneli: güç/ana ekran uzun basmasının paneli açması, `config_defaultAssistant` katmanı | Cihaz/AOSP gerekli. Panel mantığı ve `ACTION_ASSIST` yönlendirmesi Robolectric ile sınandı |
 
 ## V2'de oluşturulan / değişen dosyalar
@@ -63,10 +67,10 @@
 ## Henüz tamamlanmayan özellikler
 
 - **V2'den kalanlar:** UI Automator testleri (bulanık test ve Robolectric bileşen testleri yapıldı),
-  SELinux alanının etkinleştirilmesi, fiziksel referans cihaz
+  SELinux alanının etkinleştirilmesi, referans cihazda (Redmi Note 12 Pro 5G) ölçüm, `arm64` GSI hedefi
 - **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da ayrı uygulama çekmecesi, simge paketleri yok
   (arama kutusu ve uzun basma menüsü eklendi)
-- **V3:** yerel model (sözleşme hazır), kişisel veri erişimi, isimle arama, görüntü algılama, tamamen yerel (Vosk/whisper) ses tanıma, bulut şifresinin Keystore'a taşınması
+- **V3:** büyük yerel dil modeli (sözleşme ve küçük niyet modeli hazır), kişisel veri erişimi, isimle arama, görüntü algılama, tamamen yerel (Vosk/whisper) ses tanıma, bulut şifresinin Keystore'a taşınması
 - **V4–V5:** uygulama kapatma, doğrudan Wi-Fi kontrolü, SystemUI, OTA, doğrulanmış önyükleme
 
 ## Bilinen kısıtlar

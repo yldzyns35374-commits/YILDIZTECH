@@ -38,14 +38,16 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Robolectric ile Android bileşen testleri (servis, onay, ses akışı, yürütücü, asistan paneli — 33 test)
 - [ ] UI Automator testleri (emülatör/cihaz gerekli)
 - [x] Türkçe komut derlemi ve doğruluk testi (ana 75 cümle; ayarlanmamış ayrılmış küme ilk ölçümde %97,5) — gerçek konuşma tanıma çıktısıyla ölçüm cihazda yapılacak
-- [ ] Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
+- [x] Fiziksel referans cihaz seçimi: **Redmi Note 12 Pro 5G** (bkz. `07-referans-cihaz.md`)
+- [ ] Aşama 1: stok yazılımda APK'larla elle kabul testleri (kilit açmadan)
+- [ ] Aşama 3: TÜRKOS GSI (arm64) ile ilk açılış
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
   penceresi olmadan hiçbir hassas işlem yapılamadığı testle gösterilir.
 
 ## V3 — Yapay zekâ sistemi (tahmini 4–6 ay)
 
 - Yerel çıkarım (llama.cpp veya ONNX Runtime) — referans cihazda ölçüme dayalı seçim
-- Niyet modelinin ONNX'e aktarılması (Python BÖRÜ'den)
+- [x] Cihaz üstü Türkçe niyet modeli (saf Kotlin Naive Bayes; ONNX yerine): ayrılmış kümede kurallar %56 → kurallar+model %86, alan dışında yanlış eylem 0/15 — **gerçek kullanıcı cümleleriyle ölçülmedi**
 - [x] Araç çağırma sözleşmesi ve şema doğrulaması (kısıtlı JSON, izin listesi, aynı izin kapısı; `YerelModel` arayüzü) — **gerçek model bağlanmadı**
 - [x] Genel + şifreli özel hafıza (BÖRÜ yalnızca yazabilir; Keystore + BiometricPrompt ile okuma) — **Keystore/biyometri kısmı cihazda doğrulanmadı**
 - [x] Kullanıcı onaylı öğrenme (hafızadan soru yanıtlama, öğretilen kısayollar); öğrenilenleri görüntüleme/silme (BÖRÜ İzinleri ekranı)

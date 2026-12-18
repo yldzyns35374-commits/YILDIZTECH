@@ -179,14 +179,14 @@ object KomutCozumleyici {
     }
 
     /** "7 30", "7 de", "aksam 8", "6 bucuk" → (saat, dakika). */
-    private fun alarmCoz(n: String, kelimeler: List<String>): Komut.AlarmKur? {
+    internal fun alarmCoz(n: String, kelimeler: List<String>): Komut.AlarmKur? {
         val i = kelimeler.indexOfFirst { it.sayi() in 0..23 }
         if (i < 0) return null
         var saat = kelimeler[i].sayi()!!
         val sonraki = kelimeler.getOrNull(i + 1)
         val dakika = when {
             sonraki != null && sonraki.length == 2 && (sonraki.sayi() ?: 60) < 60 -> sonraki.sayi()!!
-            sonraki?.startsWith("bucuk") == true -> 30
+            sonraki?.bucukMu() == true -> 30
             else -> 0
         }
         val ogledenSonra = "aksam" in n || "ogleden sonra" in n || ("gece" in n && saat in 6..11)
@@ -203,7 +203,7 @@ object KomutCozumleyici {
             when {
                 deger != null && k.length <= 5 -> sayi = deger.toDouble()
                 k.startsWith("yarim") -> sayi = 0.5
-                k.startsWith("bucuk") && sayi != null -> sayi += 0.5
+                k.bucukMu() && sayi != null -> sayi += 0.5
                 sayi != null && (k.startsWith("dakika") || k == "dk") -> { toplam += (sayi * 60).toLong(); sayi = null }
                 sayi != null && (k.startsWith("saniye") || k == "sn") -> { toplam += sayi.toLong(); sayi = null }
                 sayi != null && k.startsWith("saat") -> { toplam += (sayi * 3600).toLong(); sayi = null }
@@ -253,6 +253,9 @@ object KomutCozumleyici {
 
     /** Rakamlardan oluşan ve Int'e sığan sayı; değilse null (çok uzun sayı istisna fırlatmaz). */
     private fun String.sayi(): Int? = if (rakamMi()) toIntOrNull() else null
+
+    /** "buçuk", "buçukta", ünsüz yumuşamasıyla "buçuğa". */
+    private fun String.bucukMu() = startsWith("bucuk") || startsWith("bucug")
 
     private fun kelimeIceriyor(n: String, kelime: String) = n.split(' ').any { it.startsWith(kelime) }
 }

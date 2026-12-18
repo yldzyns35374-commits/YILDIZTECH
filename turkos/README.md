@@ -15,6 +15,7 @@ AOSP tabanlı, Türkçe öncelikli, BÖRÜ AI merkezli bir işletim sistemi. Pro
 4. [BÖRÜ AI entegrasyon mimarisi](docs/04-boru-entegrasyon-mimarisi.md)
 5. [Test ve güvenlik planı](docs/05-test-ve-guvenlik-plani.md)
 6. [Sürüm yol haritası](docs/06-yol-haritasi.md)
+7. [Referans cihaz: Redmi Note 12 Pro 5G](docs/07-referans-cihaz.md)
 
 ## Çalışan prototip: TÜRKOS Launcher + BoruService
 

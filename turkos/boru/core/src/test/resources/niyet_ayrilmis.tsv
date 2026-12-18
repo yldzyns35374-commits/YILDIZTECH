@@ -1,0 +1,78 @@
+# NİYET MODELİ AYRILMIŞ KÜMESİ — model YAZILMADAN ÖNCE yazıldı; model ve eğitim verisi bu
+# cümlelere bakılarak AYARLANMAZ. Etiket, tüm sistemin (kural + model) beklenen çıktısıdır.
+# "anlasilmadi" satırları alan dışıdır: model bunlarda EYLEM ÜRETMEMELİDİR (yanlış eylem oranı).
+# Hata bulunduğunda cümle eğitim verisine taşınır ve buraya yenisi eklenir; ilk ölçüm DURUM.md'ye yazılır.
+# 1. ölçüm (2026-12-18, 66 cümle): yalnız kurallar 37, kurallar+model 58 (eşik 0,7; çapraz doğrulamadan ÖNCE seçilmişti).
+#    Eşik çapraz doğrulamayla 0,9 seçildi (ayrılmış küme kullanılmadan): kurallar+model 57/66 (%86,4), alan dışında yanlış eylem 0/15.
+#    Alan içi yanlış eylemler: 2× DURAKLAT→OYNAT, 1× Chrome→Wi-Fi ayarı. 8 hatalı cümle eğitime taşındı; aşağıya 10 yeni cümle eklendi.
+# 2. ölçüm (eklenen 10 cümle): kurallar+model 8/10, alan dışında yanlış eylem 0/2. Hatalar: DURAKLAT→OYNAT
+#    ("beklet de telefonu açayım"; bilinen zayıflık, eğitime taşınmadı) ve bir KURAL hatası: "buçuğa" buçuk sayılmıyordu
+#    (19:30 yerine 19:00). Kural düzeltildi, cümle komut derlemine taşındı.
+#    Not: "bilgisayarımı kapat" kurallarda "desteklenmiyor" olur (eylem değil); etiket ölçümden sonra değiştirilmedi.
+bu parça hiç hoşuma gitmedi geç	medya:SONRAKI
+bir sonrakine atla	medya:SONRAKI
+az önceki şarkıyı tekrar çal	medya:ONCEKI
+müzik devam etsin	medya:OYNAT
+şarkıyı kaldığı yerden sürdür	medya:OYNAT
+sesi biraz yükselt	medya:SES_ARTIR
+çok gürültülü biraz alçalt	medya:SES_AZALT
+telefonu sessize al	medya:SESSIZ
+sesi tamamen kapat	medya:SESSIZ
+internete bağlanmam lazım	ayar:WIFI
+kablosuz bağlantı ekranını göster	ayar:WIFI
+kulaklığımı eşleştirmek istiyorum	ayar:BLUETOOTH
+ekran çok karanlık parlaklığı ayarlayayım	ayar:EKRAN
+şarjım ne durumda bakmak istiyorum	ayar:PIL
+konum servislerine gir	ayar:KONUM
+telefon ayarlarına git	ayar:GENEL
+zil sesi ayarlarını göster	ayar:SES
+şu an saat kaç oldu	saat
+saatin kaç olduğunu öğrenebilir miyim	saat
+geç mi kaldım saat kaç	saat
+bugün hangi gün	tarih
+ayın kaçındayız	tarih
+bugünün tarihini söyle	tarih
+rehberime bir bakmak istiyorum	kisisel:rehber
+kayıtlı kişilerimi listele	kisisel:kişiler
+gelen mesajlarımı göster	kisisel:mesajlar
+çektiğim fotoğraflara bak	kisisel:fotoğraflar
+ajandamda neler var	kisisel:takvim
+bu hafta takvimimde ne var	kisisel:takvim
+whatsapp'a girmem gerek	uygulama:WhatsApp
+hesap makinesini getir	uygulama:Hesap Makinesi
+instagrama gir	uygulama:Instagram
+beni 6 buçukta kaldır	alarm:06:30
+sabah 7'de beni uyandırır mısın	alarm:07:00
+yarın 8'de çalacak bir alarm lazım	alarm:08:00
+akşam 9 için alarm koy	alarm:21:00
+yumurta için 5 dakika say	zamanlayici:300
+10 dakika sonra bana haber ver	zamanlayici:600
+30 saniye geri sayım başlat	zamanlayici:30
+çayı 3 dakika demleyeceğim süre tut	zamanlayici:180
+155'i tuşla	numara:155
+05321234567 numarasını çevir	numara:05321234567
+itfaiyeyi ara 110	numara:110
+kuantum bilgisayar nedir	anlasilmadi
+bana bir fıkra anlat	anlasilmadi
+istanbul'un nüfusu kaç	anlasilmadi
+yarın yağmur yağacak mı	anlasilmadi
+türkiye'nin başkenti neresi	anlasilmadi
+nasılsın bugün	anlasilmadi
+bir şiir yaz	anlasilmadi
+dolar kaç lira	anlasilmadi
+en iyi film hangisi	anlasilmadi
+ödevimi yapar mısın	anlasilmadi
+seni kim yaptı	anlasilmadi
+pizza siparişi ver	anlasilmadi
+bilgisayarımı kapat	anlasilmadi
+annemle konuşmak istiyorum	anlasilmadi
+merhaba	anlasilmadi
+müziği bir sus	medya:DURAKLAT
+şarkıyı bir saniye beklet de telefonu açayım	medya:DURAKLAT
+haritaları açsana yol tarifi lazım	uygulama:Haritalar
+whatsapp'tan mesaj yazacağım aç	uygulama:WhatsApp
+sesi bir tık artır	medya:SES_ARTIR
+bluetooth kulaklığı bağlayayım	ayar:BLUETOOTH
+2 dakikalık geri sayım	zamanlayici:120
+yarın kaç derece olacak	anlasilmadi
+bana bir yemek tarifi ver	anlasilmadi

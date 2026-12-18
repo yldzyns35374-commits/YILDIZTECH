@@ -3,6 +3,8 @@
 java_library {
     name: "turkos-boru-core",
     srcs: ["src/main/kotlin/**/*.kt"],
+    // Niyet modelinin eğitim verisi (NiyetModeli.yerlesik() sınıf yolundan okur)
+    java_resource_dirs: ["src/main/resources"],
     sdk_version: "current",
     min_sdk_version: "29",
 }

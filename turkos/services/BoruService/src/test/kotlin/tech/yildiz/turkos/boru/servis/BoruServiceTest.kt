@@ -11,6 +11,7 @@ import org.robolectric.Shadows.shadowOf
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.IBoruService
 import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.protokol.Protokol
 
@@ -75,5 +76,17 @@ class BoruServiceTest {
         BoruCekirdegi.testIcinSifirla() // süreç yeniden başlamış gibi
         val kayitlar = BoruCekirdegi.kapi(uygulama).denetimKaydi()
         assertTrue(kayitlar.any { it.yetki == Yetki.KISISEL_VERI })
+    }
+
+    @Test
+    fun kuralDisiCumleCihazUstuModelleAnlasilir() {
+        shadowOf(uygulama).grantPermissions(BoruCekirdegi.IZIN_BORU)
+        val boru = baglan()
+        // Kural çözümleyici bunu anlamaz; APK içindeki veriden eğitilen niyet modeli anlar
+        val y = boru.isle("müziğe bir mola versene").yanit() as Yanit.Yurut
+        assertEquals(Eylem.MedyaKontrol(MedyaIslem.DURAKLAT), y.eylem)
+        assertTrue(boru.denetimKaydi(10).last().contains("(model)"))
+        // Alan dışı soru eyleme dönüşmez
+        assertTrue(boru.isle("kuantum fiziği nedir").yanit() is Yanit.Bilgi)
     }
 }

@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import java.io.File
 import tech.yildiz.turkos.boru.BoruAsistan
+import tech.yildiz.turkos.boru.model.ModelYok
+import tech.yildiz.turkos.boru.model.NiyetModeli
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.DosyaDenetimDeposu
 import tech.yildiz.turkos.boru.hafiza.DosyaGenelHafiza
@@ -43,6 +45,8 @@ object BoruCekirdegi {
     fun asistan(context: Context): BoruAsistan =
         asistanOrnegi ?: BoruAsistan(
             kapi(context),
+            // Cihaz üstü niyet modeli: APK'daki veriden ilk kullanımda eğitilir; yoksa yalnızca kurallar
+            model = NiyetModeli.yerlesik() ?: ModelYok,
             hafiza = hafiza(context),
             // BÖRÜ'ye özel hafızanın yalnızca YAZMA yüzü verilir
             ozelHafiza = ozelHafiza(context),

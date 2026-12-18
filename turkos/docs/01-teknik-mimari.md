@@ -109,7 +109,8 @@ flowchart TB
    CI'da çalıştırılabilir. Hedef: `turkos_cf_x86_64`.
 2. **Aşama B (V2–V3): Tek fiziksel referans cihaz.** Seçim ölçütleri: kilidi açılabilir
    önyükleyici, AOSP/GSI desteği, güncel çekirdek kaynakları, yedek parça bulunabilirliği.
-   Seçenekler (karar verilmedi, sırayla değerlendirilecek):
+   **Karar (Aralık 2026): Redmi Note 12 Pro 5G** (arm64, MediaTek). Plan ve doğrulanacak
+   özellikler: `07-referans-cihaz.md`. Seçenekler:
    - Project Treble uyumlu bir cihazda **TÜRKOS GSI** (Generic System Image) — en geniş
      donanım yelpazesi, üretici sürücüleri değiştirilmeden kullanılır.
    - AOSP cihaz ağacı yayımlanan bir cihaz (2025'ten itibaren Google'ın Pixel cihaz

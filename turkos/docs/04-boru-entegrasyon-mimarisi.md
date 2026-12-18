@@ -133,8 +133,28 @@ eylemidir; izin kapısından geçmez.
   (4-bit) olarak. Çıkarım altyapısı adayları: **llama.cpp** (GGUF) veya **ONNX Runtime**
   (GenAI). Seçim, referans cihazda ölçülen gecikme, bellek ve pil tüketimine göre
   yapılacak; şu an hiçbir model doğrulanmadı.
-- **Niyet modeli:** Python tarafındaki niyet sınıflandırıcısının yeniden eğitilip ONNX'e
-  aktarılmış hali; kural çözümleyicisinden sonra, dil modelinden önce çalışır (hızlı, ucuz).
+- **Niyet modeli** ✅ *(kodda, testli; cihazda ölçülmedi)*: `boru/core/.../model/NiyetModeli.kt`.
+  Plandan sapma: ONNX yerine **saf Kotlin çok terimli Naive Bayes** (kelime + kelime içi harf
+  üçlüleri). Gerekçe: yerel çalışma zamanı gerektirmez, ikili model dosyası yoktur, eğitim
+  verisi (`niyet_egitim.tsv`, ~260 cümle) okunabilir ve APK'nın içindedir. Model ilk
+  kullanımda milisaniyeler içinde eğitilir. `YerelModel` arayüzüyle bağlanır, yani çıktısı
+  aynı araç sözleşmesinden ve izin kapısından geçer.
+  - Model **yalnızca niyeti** seçer. Saat, süre ve numara kuralla çıkarılır; çıkarılamazsa
+    eylem yoktur (model sayı uyduramaz). Uygulama adı cümleden alınır ve yalnızca kurulu
+    uygulamalarla eşlenir.
+  - Üç kapı: eğitilmiş "anlamadım" sınıfı; olasılık eşiği (0,9); kelimelerin en az yarısı
+    tanınmalı. Parametreler yalnızca eğitim verisinde **5 katlı çapraz doğrulamayla** seçildi:
+    alan dışında yanlış eylemi en aza indiren ayar (doğruluk %59, alan dışında yanlış eylem
+    4/40).
+  - **Ayrılmış küme** (model yazılmadan önce yazıldı, 66 cümle): yalnız kurallar 37 (%56) →
+    kurallar + model 57 (%86); alan dışı 15 soruda yanlış eylem **0**. Alan içinde 3 yanlış
+    eylem: 2× "durdur" → "oynat", 1× Chrome → Wi-Fi ayarı. Hatalı cümleler eğitime taşındı,
+    yerlerine 10 yeni cümle eklendi; bunların ilk ölçümü 8/10, alan dışında yanlış eylem 0/2.
+    Bu ölçüm bir kural hatasını da buldu ("buçuğa"), düzeltildi.
+  - **Sınırlar:** iki küme de aynı geliştirici tarafından yazıldı; gerçek kullanıcı cümleleriyle
+    ölçülmedi. "Duraklat/oynat" karışması bilinen zayıflıktır. Modelin yanlış eylemi en kötü
+    ihtimalle zararsız bir eylemdir (yanlış ayar ekranı, müzik çalma). Hassas işlemler yine
+    onay ister; numara ve saat cümlede yoksa üretilemez.
 - **Araç çağırma sözleşmesi** ✅ *(kodda, testli; gerçek model henüz yok)*: model serbest
   metin eylem üretemez; yalnızca `{"arac": "<izin listesindeki ad>", "parametreler": {...}}`
   biçiminde bir seçim yapar (`boru/core/.../model/AracSozlesmesi.kt`). Çıktı kısıtlı bir JSON

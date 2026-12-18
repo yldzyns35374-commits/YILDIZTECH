@@ -1,0 +1,268 @@
+# BÖRÜ Türkçe niyet modeli eğitim verisi. Biçim: etiket<TAB>cümle
+# uygulama satırlarında uygulama adı [köşeli parantez] içindedir; ad özellik olarak kullanılmaz.
+# alarm/zamanlayici/numara için sayılar kuralla çıkarılır; model yalnızca niyeti seçer.
+# anlamadim: BÖRÜ'nün cihazda yapamayacağı istekler ve genel sorular. Model bunlarda eylem ÜRETMEMELİ.
+# Ayrılmış ölçüm kümesi (test/resources/niyet_ayrilmis.tsv) buraya KOPYALANMAZ.
+medya:DURAKLAT	müziği bir dakika durdursana
+medya:DURAKLAT	şarkıyı kes
+medya:DURAKLAT	müzik dursun
+medya:DURAKLAT	çalan şeyi durdur
+medya:DURAKLAT	videoyu durdurur musun
+medya:DURAKLAT	müziği beklet
+medya:DURAKLAT	şarkıya mola ver
+medya:DURAKLAT	müziği sustur
+medya:DURAKLAT	müzik çalmasın artık
+medya:DURAKLAT	podcasti durdur
+medya:OYNAT	müziği başlat
+medya:OYNAT	bir şarkı çal
+medya:OYNAT	müzik çalsın
+medya:OYNAT	kaldığın yerden devam et
+medya:OYNAT	müziğe devam
+medya:OYNAT	şarkıyı yeniden başlat
+medya:OYNAT	biraz müzik açar mısın
+medya:OYNAT	çalmaya devam etsin
+medya:OYNAT	podcaste devam et
+medya:SONRAKI	sonraki parçaya geç
+medya:SONRAKI	bu şarkıyı atla
+medya:SONRAKI	başka bir şarkı çal
+medya:SONRAKI	bunu sevmedim değiştir
+medya:SONRAKI	sıradaki şarkı
+medya:SONRAKI	ileri sar sonraki parça
+medya:SONRAKI	bir sonraki şarkıya atla
+medya:SONRAKI	şarkıyı değiştir
+medya:SONRAKI	geç bunu
+medya:ONCEKI	önceki şarkıyı çal
+medya:ONCEKI	bir önceki parçaya dön
+medya:ONCEKI	geri dön önceki şarkı
+medya:ONCEKI	az önce çalanı tekrar aç
+medya:ONCEKI	bir önceki şarkıya git
+medya:ONCEKI	geçen şarkıyı yeniden çal
+medya:ONCEKI	önceki parça
+medya:SES_ARTIR	sesi aç biraz
+medya:SES_ARTIR	sesi artır
+medya:SES_ARTIR	daha yüksek sesle
+medya:SES_ARTIR	ses çok kısık
+medya:SES_ARTIR	sesi yükselt lütfen
+medya:SES_ARTIR	duyulmuyor sesi aç
+medya:SES_ARTIR	biraz daha yüksek
+medya:SES_ARTIR	ses düzeyini artır
+medya:SES_AZALT	sesi kıs
+medya:SES_AZALT	ses çok yüksek
+medya:SES_AZALT	biraz daha alçak sesle
+medya:SES_AZALT	sesi düşür
+medya:SES_AZALT	kulağım ağrıdı sesi azalt
+medya:SES_AZALT	gürültü fazla kıs biraz
+medya:SES_AZALT	ses düzeyini azalt
+medya:SES_AZALT	daha sessiz olsun
+medya:SESSIZ	sessiz moda geç
+medya:SESSIZ	sesi kapat
+medya:SESSIZ	telefonu sustur
+medya:SESSIZ	hiç ses çıkmasın
+medya:SESSIZ	sessize al telefonu
+medya:SESSIZ	toplantıdayım sessiz yap
+medya:SESSIZ	sesi sıfırla
+ayar:WIFI	wifi ayarlarını aç
+ayar:WIFI	kablosuz ağa bağlan
+ayar:WIFI	internet ayarları
+ayar:WIFI	wi fi ekranına git
+ayar:WIFI	internet çalışmıyor ağ ayarlarına bak
+ayar:WIFI	bir ağa bağlanmak istiyorum
+ayar:WIFI	modeme bağlanayım
+ayar:WIFI	kablosuz internet ayarı
+ayar:BLUETOOTH	bluetooth ayarlarını aç
+ayar:BLUETOOTH	bluetooth ekranı
+ayar:BLUETOOTH	kulaklık bağla
+ayar:BLUETOOTH	hoparlörü eşleştir
+ayar:BLUETOOTH	saatimi telefona bağlamak istiyorum
+ayar:BLUETOOTH	cihaz eşleştirme
+ayar:BLUETOOTH	arabaya bluetooth ile bağlan
+ayar:EKRAN	ekran ayarları
+ayar:EKRAN	parlaklığı ayarla
+ayar:EKRAN	ekran çok parlak
+ayar:EKRAN	ekranı karart
+ayar:EKRAN	gece modunu aç ekran
+ayar:EKRAN	yazı boyutunu büyüt
+ayar:EKRAN	ekran zaman aşımı ayarı
+ayar:SES	ses ayarları
+ayar:SES	zil sesini değiştir
+ayar:SES	bildirim sesi ayarı
+ayar:SES	titreşim ayarlarını aç
+ayar:SES	melodi ayarlarına git
+ayar:SES	zil sesi seçmek istiyorum
+ayar:PIL	pil ayarları
+ayar:PIL	batarya durumu
+ayar:PIL	şarj ne kadar kaldı
+ayar:PIL	pil tasarrufunu aç
+ayar:PIL	telefon çabuk bitiyor pil ayarına bak
+ayar:PIL	şarj yüzdesini göster
+ayar:PIL	batarya kullanımına bak
+ayar:KONUM	konum ayarları
+ayar:KONUM	gps aç
+ayar:KONUM	konumu aç
+ayar:KONUM	konum izni ayarına git
+ayar:KONUM	konum servisi ayarı
+ayar:KONUM	yer bilgisi ayarları
+ayar:GENEL	ayarları aç
+ayar:GENEL	ayarlar menüsüne gir
+ayar:GENEL	sistem ayarları
+ayar:GENEL	telefonun ayarlarını göster
+ayar:GENEL	ayarlara gitmek istiyorum
+ayar:GENEL	genel ayarlar
+saat	saat kaç
+saat	saati söyle
+saat	saat kaç acaba
+saat	şu an saat kaç
+saat	saati öğrenmek istiyorum
+saat	saat kaçı gösteriyor
+saat	saat ne
+saat	kaç saat olmuş şimdi
+saat	saati bilmiyorum söyler misin
+saat	saat kaç oldu acaba
+tarih	bugün ayın kaçı
+tarih	tarih ne
+tarih	bugünün tarihi
+tarih	bugün günlerden ne
+tarih	hangi gündeyiz
+tarih	bugün ne günü
+tarih	tarihi söyle
+tarih	bugün hangi tarih
+tarih	ayın kaçı bugün
+tarih	hangi aydayız
+kisisel:rehber	rehberi aç
+kisisel:rehber	rehberimi göster
+kisisel:rehber	telefon rehberine bak
+kisisel:rehber	rehberden bir numara bulmam lazım
+kisisel:rehber	rehberde ara
+kisisel:rehber	adres defterimi göster
+kisisel:kişiler	kişilerimi göster
+kisisel:kişiler	kişi listesini aç
+kisisel:kişiler	kayıtlı kişiler
+kisisel:kişiler	kişilerime bak
+kisisel:kişiler	kişi listemi listele
+kisisel:mesajlar	mesajlarımı oku
+kisisel:mesajlar	son mesajlarım neler
+kisisel:mesajlar	sms leri göster
+kisisel:mesajlar	gelen kutusundaki mesajlar
+kisisel:mesajlar	okunmamış mesajlarım var mı
+kisisel:mesajlar	mesajlarıma bak
+kisisel:fotoğraflar	fotoğraflarımı göster
+kisisel:fotoğraflar	son çektiğim resimler
+kisisel:fotoğraflar	resimlerime bak
+kisisel:fotoğraflar	dünkü fotoğrafları aç
+kisisel:fotoğraflar	fotoğraflarımı listele
+kisisel:fotoğraflar	çektiğim videoları göster
+kisisel:takvim	takvimimi göster
+kisisel:takvim	bugün randevum var mı
+kisisel:takvim	takvimde ne var
+kisisel:takvim	yarınki toplantılarım
+kisisel:takvim	etkinliklerimi listele
+kisisel:takvim	programımda ne var
+kisisel:takvim	ajandamı aç
+uygulama	[whatsapp] aç
+uygulama	[instagram] açar mısın
+uygulama	[spotify] uygulamasını başlat
+uygulama	[youtube] a gir
+uygulama	[kamera] yı aç
+uygulama	[galeri] yi göster
+uygulama	[chrome] u çalıştır
+uygulama	[haritalar] ı aç yol bakacağım
+uygulama	[hesap makinesi] lazım
+uygulama	[saat] uygulamasına git
+uygulama	[mesajlar] uygulamasını aç
+uygulama	[telefon] uygulamasını getir
+uygulama	[whatsapp] a girmek istiyorum
+uygulama	[spotify] da müzik dinleyeceğim aç
+uygulama	[youtube] uygulamasını açsana
+uygulama	[instagram] a bakayım
+uygulama	[kamera] yı başlat
+uygulama	[chrome] tarayıcısını aç
+uygulama	[galeri] uygulamasına gir
+uygulama	bana [haritalar] ı aç
+uygulama	[telegram] ı aç
+uygulama	[netflix] i başlat
+uygulama	[twitter] a gir
+uygulama	[gmail] uygulamasını çalıştır
+uygulama	[takvim] uygulamasını aç
+uygulama	[notlar] ı getir
+alarm	7 de alarm kur
+alarm	beni sabah 6 da uyandır
+alarm	saat 8 için alarm
+alarm	yarın 7 buçukta kaldır beni
+alarm	sabah 9 da çalsın
+alarm	akşam 8 e alarm ayarla
+alarm	6 30 da uyandırır mısın
+alarm	alarmı 5 e kur
+alarm	sabah 7 için uyandırma
+alarm	beni 8 de kaldırır mısın
+alarm	saat 10 da çalacak alarm
+alarm	gece 11 de alarm
+zamanlayici	5 dakikalık zamanlayıcı
+zamanlayici	10 dakika say
+zamanlayici	3 dakika sonra haber ver
+zamanlayici	30 saniyelik sayaç
+zamanlayici	1 saatlik geri sayım
+zamanlayici	makarna için 8 dakika tut
+zamanlayici	20 dakika sonra hatırlat
+zamanlayici	15 dakika süre başlat
+zamanlayici	45 saniye geri say
+zamanlayici	2 dakika sonra uyar beni
+zamanlayici	kek için 40 dakika say
+numara	112 yi ara
+numara	155 i çevir
+numara	05551234567 yi ara
+numara	acil 112 arar mısın
+numara	polisi ara 155
+numara	bu numarayı tuşla 05321112233
+numara	444 1 444 ü çevir
+numara	ambulans çağır 112
+numara	110 numarasını ara
+numara	05001234567 numarasını tuşla
+anlamadim	yapay zeka nedir
+anlamadim	bana bir hikaye anlat
+anlamadim	ankara nın nüfusu ne kadar
+anlamadim	hava nasıl olacak
+anlamadim	bugün hava güzel mi
+anlamadim	fransa nın başkenti ne
+anlamadim	naber
+anlamadim	nasılsın
+anlamadim	iyi misin
+anlamadim	bir şarkı sözü yaz
+anlamadim	euro ne kadar
+anlamadim	borsa bugün nasıl
+anlamadim	en güzel kitap hangisi
+anlamadim	matematik ödevime yardım et
+anlamadim	sen kimsin
+anlamadim	adın ne
+anlamadim	yemek sipariş et
+anlamadim	taksi çağır
+anlamadim	bilgisayarı yeniden başlat
+anlamadim	televizyonu aç
+anlamadim	ışıkları kapat
+anlamadim	babamla görüşmek istiyorum
+anlamadim	selam
+anlamadim	günaydın
+anlamadim	teşekkür ederim
+anlamadim	bir espri yap
+anlamadim	maç kaç kaç bitti
+anlamadim	fenerbahçe kazandı mı
+anlamadim	atatürk ne zaman doğdu
+anlamadim	elmanın faydaları neler
+anlamadim	ingilizce bilir misin
+anlamadim	hello how are you
+anlamadim	bir mektup yaz
+anlamadim	bana tavsiye ver
+anlamadim	sıkıldım
+anlamadim	uçak bileti al
+anlamadim	e posta gönder
+anlamadim	dünya ne kadar büyük
+anlamadim	neden gökyüzü mavi
+anlamadim	kaç yaşındasın
+# Ayrılmış kümenin 1. ölçümünde hatalı çıkan, oradan TAŞINAN cümleler (2026-12-18)
+medya:DURAKLAT	şu çalan şarkıyı bir susturur musun
+medya:DURAKLAT	müziğe biraz ara ver
+medya:SES_ARTIR	duyamıyorum daha yüksek olsun
+uygulama	[spotify] ı bir açıver
+uygulama	[youtube] da video izlemek istiyorum
+uygulama	[kamera] yı çalıştır fotoğraf çekeceğim
+uygulama	[galeri] yi göster bakalım
+uygulama	[chrome] da internette gezineyim
