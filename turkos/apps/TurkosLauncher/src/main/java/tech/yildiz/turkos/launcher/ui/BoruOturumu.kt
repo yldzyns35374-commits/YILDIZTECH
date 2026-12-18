@@ -1,0 +1,216 @@
+package tech.yildiz.turkos.launcher.ui
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.media.AudioManager
+import android.net.Uri
+import android.provider.AlarmClock
+import android.provider.Settings
+import android.view.KeyEvent
+import tech.yildiz.turkos.boru.Eylem
+import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.MedyaIslem
+import tech.yildiz.turkos.launcher.R
+import tech.yildiz.turkos.launcher.boru.BoruAdresi
+import tech.yildiz.turkos.launcher.boru.BoruIstemcisi
+import tech.yildiz.turkos.launcher.boru.Seslendirici
+import tech.yildiz.turkos.launcher.boru.boruYanit
+
+/**
+ * Bir ekranın BÖRÜ ile konuşmasını yönetir. Ana ekran ve asistan paneli aynı sınıfı
+ * kullanır; böylece güvenlik davranışı (onay akışı, bozuk yanıtta eylemsizlik, ön planda
+ * yürütme) tek yerde tanımlıdır.
+ *
+ *  - metni BoruService'e gönderir, sesli komut ekranını açar,
+ *  - onay gerekiyorsa BoruService'in onay ekranını açar (onayı kendisi VEREMEZ),
+ *  - servisin önerdiği eylemi ön planda, kullanıcı görürken yürütür.
+ *
+ * Etkinlik, onActivityResult'u [sonucIsle]'ye iletmelidir.
+ */
+class BoruOturumu(
+    private val etkinlik: Activity,
+    private val dinleyici: Dinleyici,
+) {
+    /** Oturumun etkinliğe bildirdiği olaylar. */
+    interface Dinleyici {
+        /** Yanıt alanında gösterilecek metin. */
+        fun goster(metin: String)
+
+        /** Başka bir ekran başlatan bir eylem yürütüldü (ör. panel kapanabilir). */
+        fun eylemBaslatildi() = Unit
+
+        /** Kullanıcı sesli komut ekranını iptal etti. */
+        fun sesliIptal() = Unit
+    }
+
+    private val boru = BoruIstemcisi(etkinlik)
+    private val seslendirici = Seslendirici(etkinlik)
+
+    /** Onay bekleyen komut: onay gelince yeniden gönderilir. */
+    private var bekleyenMetin: String? = null
+    private var bekleyenSesli = false
+
+    /** Son sesli komutta tanınan cümle; kullanıcı BÖRÜ'nün ne duyduğunu görsün. */
+    private var sonSesliMetin: String? = null
+
+    /** false: BoruService kurulu değil veya bu uygulamanın BÖRÜ izni yok. */
+    fun baglan(): Boolean = boru.baglan()
+
+    fun kapat() {
+        boru.kapat()
+        seslendirici.kapat()
+    }
+
+    fun sus() = seslendirici.sus()
+
+    fun gonder(metin: String, sesli: Boolean) {
+        if (!boru.bagli) {
+            dinleyici.goster(etkinlik.getString(R.string.servis_yok))
+            return
+        }
+        boru.isle(metin) { yanit -> isle(yanit, metin, sesli) }
+    }
+
+    fun sesliKomutBaslat() {
+        seslendirici.sus()
+        baslatSonuclu(BoruAdresi.sesliKomut(), ISTEK_SES)
+    }
+
+    /** true: istek bu oturuma aitti ve işlendi. */
+    fun sonucIsle(istek: Int, sonuc: Int, veri: Intent?): Boolean {
+        when (istek) {
+            ISTEK_ONAY -> {
+                val metin = bekleyenMetin
+                bekleyenMetin = null
+                if (sonuc == Activity.RESULT_OK && metin != null) {
+                    gonder(metin, bekleyenSesli)
+                } else {
+                    goster(etkinlik.getString(R.string.izin_reddedildi), bekleyenSesli)
+                }
+            }
+            ISTEK_SES -> {
+                if (sonuc != Activity.RESULT_OK || veri == null) {
+                    dinleyici.sesliIptal()
+                    return true
+                }
+                val metin = veri.getStringExtra(BoruAdresi.EK_METIN)
+                sonSesliMetin = metin
+                isle(veri.extras?.boruYanit(), metin ?: "", sesli = true)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    private fun isle(yanit: Yanit?, metin: String, sesli: Boolean) {
+        when (yanit) {
+            null -> goster(etkinlik.getString(R.string.yanit_bozuk), sesli)
+            is Yanit.Bilgi -> goster(yanit.mesaj, sesli)
+            is Yanit.Yurut -> {
+                goster(yanit.mesaj, sesli && yanit.eylem != Eylem.SesliDinlemeBaslat)
+                yurut(yanit.eylem)
+            }
+            is Yanit.OnayGerekli -> {
+                bekleyenMetin = metin
+                bekleyenSesli = sesli
+                goster(yanit.mesaj, sesli)
+                baslatSonuclu(BoruAdresi.izinOnay(yanit.yetki.name), ISTEK_ONAY)
+            }
+        }
+    }
+
+    private fun goster(mesaj: String, sesli: Boolean) {
+        val duyulan = sonSesliMetin
+        dinleyici.goster(if (sesli && !duyulan.isNullOrBlank()) "“$duyulan”\n$mesaj" else mesaj)
+        if (!sesli) sonSesliMetin = null
+        if (sesli) seslendirici.konus(mesaj)
+    }
+
+    private fun baslatSonuclu(niyet: Intent, istek: Int) {
+        try {
+            etkinlik.startActivityForResult(niyet, istek)
+        } catch (e: ActivityNotFoundException) {
+            dinleyici.goster(etkinlik.getString(R.string.servis_yok))
+        } catch (e: SecurityException) {
+            dinleyici.goster(etkinlik.getString(R.string.servis_yok))
+        }
+    }
+
+    // --- Eylem yürütme (ön planda, kullanıcı görürken) ---
+
+    fun yurut(eylem: Eylem) {
+        if (eylem == Eylem.SesliDinlemeBaslat) {
+            sesliKomutBaslat()
+            return
+        }
+        if (eylem is Eylem.MedyaKontrol) {
+            medya(eylem.islem)
+            return
+        }
+        val niyet: Intent? = when (eylem) {
+            is Eylem.UygulamaBaslat -> etkinlik.packageManager.getLaunchIntentForPackage(eylem.uygulama.paket)
+            is Eylem.AyarEkraniAc -> Intent(ayarEylemi(eylem.ayar))
+            // EXTRA_SKIP_UI=false: saat uygulaması açılır, kullanıcı alarmı görür.
+            is Eylem.AlarmKur -> Intent(AlarmClock.ACTION_SET_ALARM)
+                .putExtra(AlarmClock.EXTRA_HOUR, eylem.saat)
+                .putExtra(AlarmClock.EXTRA_MINUTES, eylem.dakika)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "BÖRÜ")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            is Eylem.ZamanlayiciKur -> Intent(AlarmClock.ACTION_SET_TIMER)
+                .putExtra(AlarmClock.EXTRA_LENGTH, eylem.saniye)
+                .putExtra(AlarmClock.EXTRA_MESSAGE, "BÖRÜ")
+                .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+            // ACTION_DIAL: yalnızca numara yazılır, aramayı kullanıcı başlatır. CALL_PHONE izni yok.
+            is Eylem.NumaraCevir -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", eylem.numara, null))
+            Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol -> null
+        }
+        try {
+            if (niyet == null) throw ActivityNotFoundException()
+            etkinlik.startActivity(niyet.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            dinleyici.eylemBaslatildi()
+        } catch (e: ActivityNotFoundException) {
+            dinleyici.goster(etkinlik.getString(R.string.acilamadi))
+        }
+    }
+
+    /** Medya tuşu olayı ve ses düzeyi: izin gerektirmez, sistem ses arayüzünü gösterir. */
+    private fun medya(islem: MedyaIslem) {
+        val ses = etkinlik.getSystemService(AudioManager::class.java) ?: return
+        fun tus(kod: Int) {
+            ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, kod))
+            ses.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, kod))
+        }
+        fun duzey(yon: Int) = try {
+            ses.adjustStreamVolume(AudioManager.STREAM_MUSIC, yon, AudioManager.FLAG_SHOW_UI)
+        } catch (e: SecurityException) {
+            // Rahatsız Etmeyin açıkken bazı cihazlar sessize almayı reddeder
+            dinleyici.goster(etkinlik.getString(R.string.acilamadi))
+        }
+        when (islem) {
+            MedyaIslem.OYNAT -> tus(KeyEvent.KEYCODE_MEDIA_PLAY)
+            MedyaIslem.DURAKLAT -> tus(KeyEvent.KEYCODE_MEDIA_PAUSE)
+            MedyaIslem.SONRAKI -> tus(KeyEvent.KEYCODE_MEDIA_NEXT)
+            MedyaIslem.ONCEKI -> tus(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            MedyaIslem.SES_ARTIR -> duzey(AudioManager.ADJUST_RAISE)
+            MedyaIslem.SES_AZALT -> duzey(AudioManager.ADJUST_LOWER)
+            MedyaIslem.SESSIZ -> duzey(AudioManager.ADJUST_MUTE)
+        }
+    }
+
+    private fun ayarEylemi(ayar: Ayar): String = when (ayar) {
+        Ayar.WIFI -> Settings.ACTION_WIFI_SETTINGS
+        Ayar.BLUETOOTH -> Settings.ACTION_BLUETOOTH_SETTINGS
+        Ayar.EKRAN -> Settings.ACTION_DISPLAY_SETTINGS
+        Ayar.SES -> Settings.ACTION_SOUND_SETTINGS
+        Ayar.PIL -> Settings.ACTION_BATTERY_SAVER_SETTINGS
+        Ayar.KONUM -> Settings.ACTION_LOCATION_SOURCE_SETTINGS
+        Ayar.GENEL -> Settings.ACTION_SETTINGS
+    }
+
+    companion object {
+        const val ISTEK_ONAY = 10
+        const val ISTEK_SES = 11
+    }
+}

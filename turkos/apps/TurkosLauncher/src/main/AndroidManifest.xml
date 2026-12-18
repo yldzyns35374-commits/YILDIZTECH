@@ -43,5 +43,32 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Asistan paneli. ACTION_ASSIST: Android, bu etkinliği sunan uygulamayı "Dijital asistan"
+          olarak seçilebilir kılar; seçilince güç/ana ekran tuşuna uzun basma paneli açar.
+          VoiceInteractionService KULLANILMADI: o yol bir RecognitionService de ister ve sistemin
+          varsayılan konuşma tanıyıcısını BÖRÜ'ye devreder (BÖRÜ'nün kendi tanıması dahil
+          herkesin tanıması bozulurdu). Bkz. docs/04.
+          Dışa açık olduğu için panel mikrofonu KENDİLİĞİNDEN AÇMAZ: dinleme yalnızca kullanıcı
+          mikrofona dokununca başlar (başka bir uygulama paneli açıp dinletemez).
+        -->
+        <activity
+            android:name=".ui.AsistanPaneliActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:theme="@style/AsistanPaneli">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

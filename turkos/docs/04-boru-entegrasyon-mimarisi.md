@@ -194,3 +194,35 @@ flowchart TD
   `tr-TR` olarak okur. Cihazda Türkçe ses yoksa yalnızca yazılı yanıt gösterilir.
 - **Kapsam dışı (V3+):** "Hey BÖRÜ" gibi sürekli dinleme; açık kaynak Türkçe modelle
   (Vosk / whisper.cpp) tamamen yerel tanıma (cihaz üstü hizmeti olmayan cihazlar için).
+
+## 4.8 Asistan paneli (V2) ✅ uygulandı, cihazda doğrulanmadı
+
+Güç veya ana ekran tuşuna uzun basınca ekranın altında BÖRÜ paneli açılır
+(`TurkosLauncher` → `AsistanPaneliActivity`). Kulaklık düğmesine uzun basma
+(`VOICE_COMMAND`) da aynı paneli açar.
+
+**Neden `ACTION_ASSIST`, neden `VoiceInteractionService` değil:** Android'in tam asistan API'si
+(`VoiceInteractionService`), meta verisinde bir `recognitionService` de zorunlu tutar (AOSP
+`VoiceInteractionServiceInfo`: "No recognitionService specified"). Kullanıcı bu asistanı
+seçince sistemin varsayılan konuşma tanıyıcısı da o hizmete geçer. BÖRÜ'nün kendi tanıması
+dahil, `SpeechRecognizer` kullanan her uygulama BÖRÜ'nün tanıyıcısına yönlenirdi. Bunun
+için tam bir tanıma motoru (V3, yerel model) gerekir. Android'in asistan rolü,
+`ACTION_ASSIST` etkinliği sunan uygulamaları da kabul eder. Bu yol V2'nin ihtiyacını ek
+karmaşıklık olmadan karşılar. Ekran içeriğini okuma ("bu ekranda ne var?") bilinçli olarak
+YOKTUR. Bu, ancak ayrı bir onay modeliyle V3'te ele alınabilir.
+
+**Güvenlik:**
+- Etkinlik dışa açıktır; herhangi bir uygulama paneli açabilir. Bu yüzden panel **mikrofonu
+  kendiliğinden açmaz**. Dinleme yalnızca kullanıcı mikrofon düğmesine dokununca başlar
+  (düğme `filterTouchesWhenObscured` ile korunur). Ardından BoruService'in olağan onay ve
+  izin akışı işler.
+- Komutun sonucu paneli başlatan uygulamaya dönmez. Panel eylemi kendisi, kullanıcının
+  gözü önünde yürütür.
+- Ana ekran ve panel aynı `BoruOturumu` sınıfını kullanır. Onay akışı, bozuk yanıtta
+  eylemsizlik ve ön planda yürütme tek yerde tanımlıdır.
+
+**Varsayılan:** TÜRKOS imajında `config_defaultAssistant` katmanıyla varsayılan asistan
+olarak ayarlanır (`aosp/device/turkos/common/overlay`). Kullanıcı Ayarlar → Varsayılan
+uygulamalar → Dijital asistan bölümünden değiştirebilir. Standart Android'de TÜRKOS
+Launcher kuruluysa aynı menüden elle seçilebilir. **Uzun basma davranışı cihaz ve sürüm
+ayarlarına bağlıdır; cihazda denenmedi.**

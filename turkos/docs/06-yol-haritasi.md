@@ -30,12 +30,12 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Komutlar: uygulama aç, ayar ekranları, alarm, zamanlayıcı, çeviricide numara
 - [x] İzinleri görme/geri alma ekranı ve denetim kaydı
 - [ ] Cihazda/emülatörde elle kabul testleri (bkz. 05, "V2 elle kabul testleri")
-- [ ] Asistan yüzeyi (güç tuşuna uzun basma ile açılan panel — `VoiceInteractionService`)
+- [x] Asistan paneli (güç/ana ekran tuşuna uzun basma — `ACTION_ASSIST`; neden `VoiceInteractionService` değil: bkz. 04 §4.8) — **cihazda denenmedi**
 - [x] Medya kontrolü (oynat/duraklat/sonraki/önceki, ses aç/kıs/sessiz)
 - [ ] BoruService SELinux alanının etkinleştirilmesi (AOSP derlemesi gerekli)
 - [x] Denetim kaydının kalıcı saklanması (özel dizinde dosya, son 500 kayıt)
 - [x] Komut çözümleyici bulanık testi (5.000 rastgele girdi; bir çökme buldu, düzeltildi)
-- [x] Robolectric ile Android bileşen testleri (servis, onay, ses akışı, yürütücü — 26 test)
+- [x] Robolectric ile Android bileşen testleri (servis, onay, ses akışı, yürütücü, asistan paneli — 33 test)
 - [ ] UI Automator testleri (emülatör/cihaz gerekli)
 - [ ] Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin

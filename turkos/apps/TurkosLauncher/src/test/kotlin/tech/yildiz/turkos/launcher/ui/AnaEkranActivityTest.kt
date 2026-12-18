@@ -55,7 +55,7 @@ class AnaEkranActivityTest {
         val acilan = sonucBekleyenBaslatma()
         assertEquals(BoruAdresi.SESLI_KOMUT, acilan.intent.component?.className)
         assertEquals(BoruAdresi.PAKET, acilan.intent.component?.packageName)
-        assertEquals(AnaEkranActivity.ISTEK_SES, acilan.requestCode)
+        assertEquals(BoruOturumu.ISTEK_SES, acilan.requestCode)
         shadowOf(etkinlik).receiveResult(acilan.intent, sonuc, veri)
         ShadowLooper.idleMainLooper()
     }
@@ -100,7 +100,7 @@ class AnaEkranActivityTest {
         val onay = sonucBekleyenBaslatma()
         assertEquals(BoruAdresi.IZIN_ONAY, onay.intent.component?.className)
         assertEquals("KISISEL_VERI", onay.intent.getStringExtra(BoruAdresi.EK_YETKI))
-        assertEquals(AnaEkranActivity.ISTEK_ONAY, onay.requestCode)
+        assertEquals(BoruOturumu.ISTEK_ONAY, onay.requestCode)
 
         shadowOf(etkinlik).receiveResult(onay.intent, Activity.RESULT_CANCELED, null)
         ShadowLooper.idleMainLooper()

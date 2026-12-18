@@ -13,4 +13,13 @@
         <item name="android:statusBarColor">@color/arka_plan</item>
         <item name="android:navigationBarColor">@color/arka_plan</item>
     </style>
+
+    <!-- Asistan paneli: altta, yarı saydam arka planlı küçük pencere -->
+    <style name="AsistanPaneli" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:colorAccent">@color/vurgu</item>
+        <item name="android:textColor">@color/metin</item>
+    </style>
 </resources>

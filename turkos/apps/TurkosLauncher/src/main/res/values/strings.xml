@@ -12,4 +12,7 @@
     <string name="yanit_bozuk">BÖRÜ\'den anlaşılmayan bir yanıt geldi; hiçbir şey yapmadım.</string>
     <string name="izin_reddedildi">Tamam, izin vermedin. Hiçbir şey yapmadım.</string>
     <string name="acilamadi">Açılamadı. Bu cihazda desteklenmiyor olabilir.</string>
+    <string name="asistan_adi">BÖRÜ</string>
+    <string name="panel_ipucu">Mikrofona dokun ve konuş.</string>
+    <string name="kapat">Kapat</string>
 </resources>

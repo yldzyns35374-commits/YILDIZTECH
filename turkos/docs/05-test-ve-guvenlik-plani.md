@@ -8,7 +8,7 @@
 | Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 141 test, kapsam %90 |
 | Kabuk betikleri | `bash -n`, shellcheck | `turkos/aosp/scripts` | her commit (CI) | ✅ V1'de var |
 | Android lint | `lintDebug` | Manifest, kaynaklar, API düzeyleri | her commit (CI) | ✅ V1'de var |
-| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt) | her commit (CI) | ✅ 26 test |
+| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt), asistan paneli (kendiliğinden dinlememe, ACTION_ASSIST yönlendirmesi) | her commit (CI) | ✅ 33 test |
 | Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı. Robolectric gerçek sistem servislerini, gerçek mikrofonu, imza doğrulamasını ve süreçler arası binder'ı **sınamaz** |
 | Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
 | Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |
@@ -32,6 +32,11 @@ davranış yine de elle denenmelidir.
 7. ✔ "7'de alarm kur" saat uygulamasını 07:00 alarmıyla açar; "112'yi ara" yalnızca çeviriciyi açar.
 8. "BÖRÜ İzinleri" ekranında mikrofon kapatılınca bir sonraki sesli komutta tekrar onay istenir.
 9. Sesli sorulan "saat kaç" yanıtı Türkçe okunur (cihazda tr-TR TTS sesi varsa).
+10. Ayarlar → Dijital asistan → TÜRKOS seçilir; güç/ana ekran tuşuna uzun basınca BÖRÜ paneli
+    açılır. Panel mikrofonu kendiliğinden açmaz ✔; "7'de alarm kur" saat uygulamasını açıp
+    paneli kapatır ✔.
+11. `adb shell am start -a android.intent.action.ASSIST` (başka uygulama taklidi) paneli açar
+    ama gizlilik göstergesi yanmaz (mikrofon açılmaz) ✔.
 
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 

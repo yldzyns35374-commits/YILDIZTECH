@@ -3,4 +3,11 @@
 <resources>
     <!-- 24 saat biçimi Türkiye'de standarttır -->
     <bool name="config_use24HourFormat" translatable="false">true</bool>
+
+    <!--
+      Varsayılan dijital asistan: TÜRKOS Launcher'ın asistan paneli (ACTION_ASSIST).
+      Kullanıcı Ayarlar > Uygulamalar > Varsayılan uygulamalar > Dijital asistan'dan
+      değiştirebilir. AOSP derlemesinde ve cihazda HENÜZ DOĞRULANMADI.
+    -->
+    <string name="config_defaultAssistant" translatable="false">tech.yildiz.turkos.launcher</string>
 </resources>
