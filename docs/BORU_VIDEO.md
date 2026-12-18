@@ -49,6 +49,7 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 
 - **✂️ Arkayı sil** (araç çubuğu; üst video panelinde de var). Arka plan seçenekleri: bulanık, siyah, beyaz, yeşil perde, mavi, fotoğraf; üst videoda bunlara ek olarak saydam. “👁️ Bu kareyi önizle” ile sonuç görülür. Etki dışa aktarılan videoda uygulanır.
 - **🎯 Otomatik kadraj** (Kadraj aracı): “🎯 Kişiyi takip et” videodaki kişiyi her 200 ms’de bulur ve kadrajı onu ortada tutacak biçimde yumuşakça kaydırır. Kamera ani kıpırtıları izlemez, çok hızlı da kaymaz. “📱 Akıllı dikey video” projeyi 9:16 yapar ve bunu tüm kliplere uygular. Telefonda, internetsiz çalışır; arka plan silmedeki kişi ayırma modeli kullanılır. BÖRÜ ile sözle: “videoyu akıllı dikey yap”, “videoda kişiyi takip et”, “beni ortada tut”.
+- **🎤 Karaoke altyazı** (Altyazı aracı): otomatik altyazıda Whisper’ın kelime zamanları da alınır. Üç tür var: “🎤 Vurgu” konuşulan kelimeyi sarıya boyar (yazı sarıysa yeşile). “🌈 Dolum” söylenen kelimeleri sırayla renklendirir. “💬 Tek kelime” yalnız o anki kelimeyi büyük gösterir. Elle yazılan ya da sonradan düzenlenen altyazılarda süre kelimelere harf sayısıyla paylaştırılır. BÖRÜ ile sözle: “videodaki altyazıyı karaoke yap”, “videoda altyazıyı tek kelime yap”.
 - **Nasıl çalışır:**
   - `ArkaSil` (Media3 GlEffect) her karede görüntüyü ≤256 px okur (glReadPixels).
   - `KisiAyirici` görüntüyü 256×256'ya ölçekler; `Sinir` (saf Java, çok çekirdekli) kişi olasılık maskesini çıkarır.

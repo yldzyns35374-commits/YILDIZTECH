@@ -45,6 +45,8 @@ final class Katman {
     String giris = "yok", cikis = "yok";
     String surekli = "yok";                // SUREKLILER   // animasyonlar (GIRISLER / CIKISLAR)
     boolean altyazi;                       // otomatik altyazıdan geldi
+    String karaoke = "yok";                // 🎤 Karaoke.TURLER
+    long[] kelimeler;                      // 🎤 kelime zamanları [bas, son, …] (ms, klibin çıktı zamanı)
     boolean sablon;                        // şablondan geldi (şablon değişince kaldırılır)
     String yaziTipi = "modern";            // YAZI_TIPLERI
     int kenar;                             // kenar çizgisi rengi (0 = yok)
@@ -241,6 +243,8 @@ final class Katman {
         k.surekli = surekli;
         k.cikis = cikis;
         k.altyazi = altyazi;
+        k.karaoke = karaoke;
+        k.kelimeler = kelimeler == null ? null : kelimeler.clone();
         k.sablon = sablon;
         k.yaziTipi = yaziTipi;
         k.kenar = kenar;
@@ -256,6 +260,12 @@ final class Katman {
                 .put("giris", giris).put("cikis", cikis).put("surekli", surekli).put("altyazi", altyazi).put("sablon", sablon)
                 .put("font", yaziTipi).put("kenar", kenar).put("golge", golge).put("aci", aci);
         if (!anaKareler.isEmpty()) j.put("anaKareler", anaKareJson(anaKareler));
+        if (!"yok".equals(karaoke)) j.put("karaoke", karaoke);
+        if (kelimeler != null) {
+            JSONArray z = new JSONArray();
+            for (long v : kelimeler) z.put(v);
+            j.put("kelimeler", z);
+        }
         return j;
     }
 
@@ -335,6 +345,12 @@ final class Katman {
         k.surekli = j.optString("surekli", "yok");
         k.cikis = j.optString("cikis", "yok");
         k.altyazi = j.optBoolean("altyazi", false);
+        k.karaoke = Karaoke.gecerli(j.optString("karaoke", "yok")) ? j.optString("karaoke") : "yok";
+        JSONArray kz = j.optJSONArray("kelimeler");
+        if (kz != null && kz.length() % 2 == 0) {
+            k.kelimeler = new long[kz.length()];
+            for (int i = 0; i < kz.length(); i++) k.kelimeler[i] = kz.optLong(i, 0);
+        }
         k.sablon = j.optBoolean("sablon", false);
         k.yaziTipi = j.optString("font", "modern");
         k.kenar = j.optInt("kenar", 0);

@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🎤 BÖRÜ Video 0.15.0 (17): karaoke altyazı (Android sürüm 54)
+
+- Otomatik altyazı artık **kelime zamanlarını** da alıyor (Whisper). Satırlar gerçek kelime zamanlarından bölünüyor, yani altyazı konuşmayla daha iyi örtüşüyor.
+- Altyazı aracında **🎤 Karaoke** seçenekleri:
+  - 🎤 **Vurgu:** konuşulan kelime renklenir.
+  - 🌈 **Dolum:** söylenen kelimeler sırayla renklenir.
+  - 💬 **Tek kelime:** yalnız o anki kelime büyük görünür (TikTok tarzı).
+  - Yeni otomatik altyazılarda varsayılan “Vurgu”. Önizlemede ve dışa aktarılan videoda görünür.
+- Elle yazılan ya da düzenlenen altyazılarda süre kelimelere harf sayısıyla paylaştırılır; eşleşmeyen kelimeler komşularından doldurulur.
+- BÖRÜ ile sözle: “videodaki altyazıyı karaoke yap”, “videoda konuşulan kelimeyi vurgula”, “videoda altyazıyı tek kelime yap”, “videoda karaoke altyazıyı kapat”.
+
 ## Yayınlanmamış — 🎯 BÖRÜ Video 0.14.0 (16): otomatik kadraj ve akıllı dikey video (Android sürüm 53)
 
 - Kadraj aracında **“🎯 Kişiyi takip et”**: videodaki kişi bulunur, kadraj onu her karede ortada tutacak biçimde yumuşakça kayar. Ani kıpırtılar süzülür, kamera hızı sınırlıdır. Kişinin kısa süre kaybolduğu yerler komşu karelerle dolar.

@@ -507,7 +507,8 @@ final class Disari {
         private final float enBuyuk;   // ana karelerdeki en büyük boyut: büyütünce bulanmasın
         private final Efektler.Saat saat = new Efektler.Saat();
         private Bitmap son;
-        private int sonHarf = -1;
+        private int sonHarf = -3;
+        private long[] zamanlar;
 
         YaziKatmani(Katman y, int boy, long klipSureMs) {
             this.y = y.kopya();
@@ -525,6 +526,24 @@ final class Disari {
         @Override
         public Bitmap getBitmap(long t) {
             String m = y.metin.trim();
+            if (Karaoke.gecerli(y.karaoke)) {
+                // 🎤 karaoke: resim yalnızca konuşulan kelime değişince yeniden çizilir
+                if (zamanlar == null) zamanlar = Karaoke.zamanlar(m, y.kelimeler, y.basMs, y.bitMs > y.basMs ? y.bitMs : klipSureMs);
+                int etkin = Karaoke.etkin(zamanlar, yerelMs(t));
+                if (son == null || etkin != sonHarf) {
+                    Katman olcekli = y.kopya();
+                    olcekli.boyut = enBuyuk;
+                    float piksel = katmanPiksel(olcekli, boy);
+                    if ("kelime".equals(y.karaoke)) {
+                        String[] k = Karaoke.kelimeler(m);
+                        son = YaziCizer.ciz(y, k.length == 0 ? " " : k[Math.max(0, Math.min(k.length - 1, etkin))], piksel * 1.25f);
+                    } else {
+                        son = YaziCizer.ciz(y, m, piksel, etkin);
+                    }
+                    sonHarf = etkin;
+                }
+                return son;
+            }
             int harf = m.length();
             if ("daktilo".equals(y.giris)) {
                 harf = Math.max(1, Math.round(m.length() * y.anim(yerelMs(t), klipSureMs)[3]));

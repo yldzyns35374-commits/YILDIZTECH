@@ -119,6 +119,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     private final Map<Uri, List<Bitmap>> kareOnbellek = new HashMap<>();
     private int seciliSes = -1, seciliUst = -1;
     private String bekleyenSablon;
+    /** 🎤 Yeni otomatik altyazıların karaoke türü (son seçilen; ilk kez "vurgu"). */
+    private String karaokeTuru = "vurgu";
     // seslendirme
     private MediaRecorder kaydedici;
     private File kayitDosyasi;
@@ -843,6 +845,14 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         if (a.has("muzik_cikis_sn")) proje.muzikCikisMs = sinirla((long) (a.optDouble("muzik_cikis_sn") * 1000), 0, 10000);
         if (a.has("kare_hizi")) proje.kareHizi = a.optInt("kare_hizi", 0);
         if (a.has("sablon")) bekleyenSablon = a.optString("sablon");
+        if (a.has("karaoke") && java.util.Arrays.asList(Karaoke.TURLER).contains(a.optString("karaoke"))) {
+            karaokeTuru = a.optString("karaoke");
+            int n = 0;
+            for (Klip k : proje.klipler) for (Katman y : k.katmanlar) if (y.altyazi) { y.karaoke = karaokeTuru; n++; }
+            if (n == 0 && !"yok".equals(karaokeTuru)) {
+                ana.postDelayed(() -> Toast.makeText(this, "🎤 Karaoke hazır: Altyazı → “BÖRÜ ile otomatik” ile altyazı ekle", Toast.LENGTH_LONG).show(), 800);
+            }
+        }
         if (a.optBoolean("oto_kadraj", false)) ana.postDelayed(() -> otoKadraj(new ArrayList<>(proje.klipler), true), 700);
         if (a.has("oku") && !a.optString("oku", "").trim().isEmpty()) {
             String m = a.optString("oku").trim();
@@ -4250,6 +4260,18 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         sk.addView(s);
         aracIcerik.addView(sk);
         if (sayi > 0) {
+            String simdiki = "yok";
+            for (Klip k : proje.klipler) for (Katman y : k.katmanlar) if (y.altyazi) simdiki = y.karaoke;
+            aracIcerik.addView(yazi("🎤 Karaoke (kelime kelime)", 11, SOLUK, false));
+            int sec = java.util.Arrays.asList(Karaoke.TURLER).indexOf(simdiki);
+            secenekler(Karaoke.ADLAR, Karaoke.ADLAR[Math.max(0, sec)], x -> {
+                gecmiseKaydet();
+                String tur = Karaoke.TURLER[java.util.Arrays.asList(Karaoke.ADLAR).indexOf(x)];
+                karaokeTuru = tur;
+                for (Klip k : proje.klipler) for (Katman y : k.katmanlar) if (y.altyazi) y.karaoke = tur;
+                projeDegisti();
+                aracGoster("altyazi");
+            });
             aracIcerik.addView(yazi("Tüm altyazıların görünümü", 11, SOLUK, false));
             secenekler(new String[]{"Beyaz kutu", "Sarı", "Sade", "Büyük", "Küçük", "Üstte", "Altta"}, null, x -> {
                 gecmiseKaydet();
@@ -4276,6 +4298,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             });
             aracIcerik.addView(sil);
         }
+        not("🎤 Karaoke: konuşulan kelime vurgulanır (Vurgu), söylenenler renklenir (Dolum) ya da yalnız o kelime büyük görünür "
+                + "(Tek kelime). Kelime zamanları otomatik altyazıdan gelir; elle yazılanlarda süre kelimelere paylaştırılır.");
         not("Otomatik altyazı: kliplerin yalnızca sesi, onay verirsen BÖRÜ uygulamasına verilir; BÖRÜ onu yazıya dökmek "
                 + "için Groq'a gönderir. Görüntü gönderilmez; BÖRÜ Video'nun kendisi internete çıkmaz. Tek tek satırları Yazı aracından düzeltebilirsin.");
     }
@@ -4411,6 +4435,18 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     y.altyazi = true;
                     y.basMs = bas;
                     y.bitMs = Math.min(k.sureMs(), Math.max(bas + 300, son));
+                    // 🎤 kelime zamanları (kaynak sn → klibin çıktı ms'i)
+                    org.json.JSONArray kz = b.optJSONArray("kelimeler");
+                    if (kz != null && kz.length() > 0) {
+                        long[] z = new long[kz.length() * 2];
+                        for (int w = 0; w < kz.length(); w++) {
+                            org.json.JSONArray c = kz.optJSONArray(w);
+                            z[w * 2] = c == null ? bas : k.kaynaktanCikti((long) (c.optDouble(0) * 1000));
+                            z[w * 2 + 1] = c == null ? bas : k.kaynaktanCikti((long) (c.optDouble(1) * 1000));
+                        }
+                        y.kelimeler = z;
+                    }
+                    y.karaoke = karaokeTuru;
                     k.katmanlar.add(y);
                     satir++;
                 }

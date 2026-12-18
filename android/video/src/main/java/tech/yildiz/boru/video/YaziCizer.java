@@ -23,6 +23,14 @@ final class YaziCizer {
 
     /** metin: gösterilecek kısım (daktilo için kesilmiş olabilir); piksel: yazı boyutu. */
     static Bitmap ciz(Katman y, String metin, float piksel) {
+        return ciz(y, metin, piksel, -2);
+    }
+
+    /**
+     * etkin: 🎤 karaoke'de konuşulan kelimenin sırası (-1: henüz başlamadı, -2: karaoke yok).
+     * "vurgu"da yalnız o kelime, "dolum"da o ana kadar söylenenler vurgu rengindedir.
+     */
+    static Bitmap ciz(Katman y, String metin, float piksel, int etkin) {
         String[] satirlar = (metin == null || metin.isEmpty() ? " " : metin).split("\n", -1);
         TextPaint dolgu = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         dolgu.setTextSize(Math.max(4f, piksel));
@@ -70,13 +78,32 @@ final class YaziCizer {
             dolgu.clearShadowLayer();
         }
         float ust = pay + dikey - fm.ascent;
+        boolean karaoke = etkin > -2 && ("vurgu".equals(y.karaoke) || "dolum".equals(y.karaoke));
+        int vurgu = Karaoke.vurguRengi(yaziRengi);
+        int sira = 0;
+        float bosluk = dolgu.measureText(" ");
         for (int i = 0; i < satirlar.length; i++) {
             String s = satirlar[i];
             float x = (w - dolgu.measureText(s)) / 2f;
             float yy = ust + i * satirBoyu;
-            if (cizgi != null) c.drawText(s, x, yy, cizgi);
-            c.drawText(s, x, yy, dolgu);
+            if (!karaoke) {
+                if (cizgi != null) c.drawText(s, x, yy, cizgi);
+                c.drawText(s, x, yy, dolgu);
+                continue;
+            }
+            // kelime kelime: her kelime kendi renginde
+            for (String k : s.split(" ", -1)) {
+                if (!k.isEmpty()) {
+                    boolean renkli = "vurgu".equals(y.karaoke) ? sira == etkin : sira <= etkin;
+                    dolgu.setColor(renkli ? vurgu : yaziRengi);
+                    if (cizgi != null) c.drawText(k, x, yy, cizgi);
+                    c.drawText(k, x, yy, dolgu);
+                    sira++;
+                }
+                x += dolgu.measureText(k) + bosluk;
+            }
         }
+        dolgu.setColor(yaziRengi);
         return b;
     }
 }

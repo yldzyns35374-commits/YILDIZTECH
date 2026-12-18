@@ -87,6 +87,10 @@ _ARKA_SIL = re.compile(
     rf"|{_ARKA_PLAN}\s+bulanıklaştır\w*"
     r"|portre\s+mod\w*"
 )
+# 🎤 karaoke altyazı: kelime kelime vurgu
+_KARAOKE = re.compile(
+    r"karaoke\w*|kelime\s+kelime|konuşulan\s+kelime\w*|söylenen\s+kelime\w*|tek\s+kelime\w*"
+)
 # 🎯 otomatik kadraj: kişiyi takip et / ortada tut / akıllı dikey
 _OTO_KADRAJ = re.compile(
     r"(?<!\w)(?:kişiyi|beni|onu|yüzü|yüzümü|konuşanı|insanı)\s+(?:takip\s+et\w*|izle\w*|ortala\w*|"
@@ -105,7 +109,7 @@ _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
     r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir|"
-    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir|bulanıklaştır|tut|ortala|takip\s+et)(?!\w)"
+    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir|bulanıklaştır|tut|ortala|takip\s+et|vurgula)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -480,6 +484,16 @@ def coz(metin: str) -> dict | None:
             ayar["egri"] = ad
             egri_var = True
             break
+    if m := _KARAOKE.search(low):
+        if re.search(r"kapat|istemiyorum|olmasın|kaldır", low[m.start() :]):
+            ayar["karaoke"] = "yok"
+        elif re.search(r"tek\s+kelime|sadece\s+(?:o\s+)?kelime|yalnız\s+(?:o\s+)?kelime", low):
+            ayar["karaoke"] = "kelime"
+        elif re.search(r"dol\w*|renklensin|boya\w*", low[m.start() :]):
+            ayar["karaoke"] = "dolum"
+        else:
+            ayar["karaoke"] = "vurgu"
+        low = low.replace(m.group(0), " ")
     if m := _OTO_KADRAJ.search(low):
         ayar["oto_kadraj"] = True
         if "dikey" in m.group(0):
@@ -710,6 +724,15 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "karaoke" in ayar:
+        s.append(
+            {
+                "yok": "🎤 Karaoke altyazı kapatılacak",
+                "vurgu": "🎤 Karaoke altyazı: konuşulan kelime vurgulanacak",
+                "dolum": "🎤 Karaoke altyazı: söylenen kelimeler renklenecek",
+                "kelime": "🎤 Altyazı tek kelime tek kelime görünecek",
+            }[ayar["karaoke"]]
+        )
     if ayar.get("oto_kadraj"):
         s.append("🎯 Otomatik kadraj: kişi bulunup her karede ortada tutulacak")
     if "arka_sil" in ayar:
