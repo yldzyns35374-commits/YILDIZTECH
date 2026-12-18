@@ -29,3 +29,6 @@ printf '%-34s %s\n' "varsayılan asistan" "$(adb shell settings get secure assis
 printf '%-34s %s\n' "TTS motoru" "$(adb shell settings get secure tts_default_synth | tr -d '\r')"
 printf '%-34s %s\n' "toplam bellek" "$(adb shell grep MemTotal /proc/meminfo | tr -d '\r')"
 printf '%-34s %s\n' "çekirdek" "$(adb shell uname -r | tr -d '\r')"
+echo
+echo "# TÜRKOS arm64 GSI ön kararı"
+adb shell getprop | tr -d '\r' | "$(dirname "$0")/gsi_uygunlugu.sh" || true

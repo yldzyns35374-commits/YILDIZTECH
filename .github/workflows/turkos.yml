@@ -43,11 +43,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck turkos/aosp/scripts/*.sh
+      - run: shellcheck turkos/aosp/scripts/*.sh turkos/aosp/scripts/test/*.sh
+      - name: Betik testleri (ürün tanımı denetimi, GSI ön kararı)
+        run: turkos/aosp/scripts/test/betik_testleri.sh
       - name: link_turkos.sh sahte AOSP ağacında
         run: |
           AOSP_DIR="$RUNNER_TEMP/aosp" turkos/aosp/scripts/link_turkos.sh
           test -f "$RUNNER_TEMP/aosp/device/turkos/AndroidProducts.mk"
+          test -f "$RUNNER_TEMP/aosp/device/turkos/gsi_arm64/turkos_gsi_arm64.mk"
           test -f "$RUNNER_TEMP/aosp/packages/apps/TurkosLauncher/Android.bp"
           test -f "$RUNNER_TEMP/aosp/packages/services/BoruService/Android.bp"
           test -f "$RUNNER_TEMP/aosp/packages/services/BoruBulut/Android.bp"

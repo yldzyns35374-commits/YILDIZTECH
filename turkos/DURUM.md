@@ -18,6 +18,7 @@
 | APK izinleri (`aapt2`) | ✅ Launcher: yalnızca `BORU` (signature) + `SET_ALARM`, `REQUEST_DELETE_PACKAGES` (normal). BoruService: `RECORD_AUDIO`, `READ_CONTACTS` (yalnızca isimle aramada, BÖRÜ onayından sonra), `READ_CALENDAR` (yalnızca takvim okumada, BÖRÜ onayından sonra; yazma izni yok), `USE_BIOMETRIC`, `BORU_BULUT` (internet, kamera ve depolama izni YOK). BoruBulut: yalnızca `INTERNET`. Başka izin yok |
 | `link_turkos.sh` | ✅ 5 bağ (device, launcher, BoruService, BoruBulut, boru) sahte AOSP ağacında kuruldu |
 | Betikler: `bash -n` + `shellcheck` | ✅ temiz |
+| Betik testleri (`aosp/scripts/test/betik_testleri.sh`) | ✅ 8/8: ürün tanımı denetimi (iki ürün tutarlı; bilerek bozulmuş tanımda yanlış `PRODUCT_NAME` ve olmayan lunch ürünü yakalanıyor), GSI ön kararı (uydurma örnek girdilerle: arm64/Treble/dinamik bölüm, CRLF, boş girdi) |
 | Python BÖRÜ (`server/ai`) | ✅ 141/141 test, kapsam %90,7 (eşik tekrar %90) |
 
 | **V3 temeli: araç çağırma sözleşmesi** | ✅ Model çıktısı kısıtlı JSON + izin listesiyle doğrulanır, aynı izin kapısından geçer; 20.000 rastgele girdide ayrıştırıcı istisna fırlatmadı. **Gerçek bir yerel model yok**: varsayılan `ModelYok` |
@@ -79,7 +80,8 @@
 ## Henüz tamamlanmayan özellikler
 
 - **V2'den kalanlar:** UI Automator testleri (bulanık test ve Robolectric bileşen testleri yapıldı),
-  SELinux alanının etkinleştirilmesi, referans cihazda (Redmi Note 12 Pro 5G) ölçüm, `arm64` GSI hedefi
+  SELinux alanının etkinleştirilmesi, referans cihazda (Redmi Note 12 Pro 5G) ölçüm, `turkos_gsi_arm64` ürününün AOSP'de derlenmesi
+  (ürün tanımı yazıldı ve durağan olarak denetleniyor, ama hiç derlenmedi ve cihazda denenmedi)
 - **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da ayrı uygulama çekmecesi, simge paketleri yok
   (arama kutusu ve uzun basma menüsü eklendi)
 - **V3:** büyük yerel dil modeli (sözleşme ve küçük niyet modeli hazır), rehber ve takvim dışı kişisel veri (mesajlar), nesne tanıma ve OCR, tamamen yerel (Vosk/whisper) ses tanıma

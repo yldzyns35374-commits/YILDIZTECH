@@ -17,7 +17,7 @@
 `aosp/scripts/cihaz_bilgisi.sh` bu değerleri cihazdan **yalnızca okur**. Çıktısı 7.4'e işlenir.
 
 **Önemli sonuç:** cihaz **arm64**'tür. Şimdiki AOSP hedefi `turkos_cf_x86_64` (Cuttlefish) bu
-cihazda çalışmaz; ayrı bir `arm64` GSI hedefi gerekir (henüz yazılmadı, bkz. 7.3).
+cihazda çalışmaz; ayrı bir `arm64` GSI hedefi gerekir: `turkos_gsi_arm64` (yazıldı, **derlenmedi ve denenmedi**, bkz. Aşama 3).
 MediaTek cihazlar için resmî AOSP cihaz ağacı yoktur. Bu yüzden ilk yol **GSI**'dir:
 üreticinin `vendor` bölümü (sürücüler) olduğu gibi kalır, yalnızca `system` bölümü TÜRKOS olur.
 
@@ -61,8 +61,18 @@ katmanı, sistem imzası. Bunlar Aşama 3'e kalır.
 
 ### Aşama 3: TÜRKOS GSI (arm64)
 
-- Hedef: `turkos_gsi_arm64` ürünü (AOSP `gsi_arm64` tabanı + `device/turkos/common`).
-  **Henüz yazılmadı.** Bu ortamda AOSP ağacı olmadığı için derlenemez.
+- Hedef: `turkos_gsi_arm64` ürünü (`aosp/device/turkos/gsi_arm64/turkos_gsi_arm64.mk`):
+  AOSP'nin arm64 GSI'si (`aosp_arm64.mk`) + `device/turkos/common`. Lunch:
+  `turkos_gsi_arm64-trunk_staging-userdebug` (`TURKOS_TARGET=... aosp/scripts/build.sh`).
+  **Ürün tanımı yazıldı ama AOSP ağacında derlenmedi.** Bu ortamda AOSP ağacı yok. Taban ürünün
+  adı/yolu ve TÜRKOS uygulamalarının (product_specific) system imajına girmesi ilk derlemede
+  doğrulanacak.
+- AOSP'siz yapılabilen denetim: `aosp/scripts/urun_denetimi.sh` ürün listesini, dosya adı ile
+  `PRODUCT_NAME` eşleşmesini, ortak ürünün miras alındığını ve lunch seçeneklerini denetler (CI'da).
+- Ön karar: `aosp/scripts/gsi_uygunlugu.sh`, `adb shell getprop` çıktısından arm64, Treble ve
+  dinamik bölüm koşullarına bakar; vendor VNDK sürümünü ve kilit durumunu bildirir.
+  `cihaz_bilgisi.sh` bunu en sonda kendiliğinden çalıştırır. "Engel yok" sonucu donanımın
+  çalışacağı anlamına **gelmez**. Testleri uydurma örnek girdilerle yapıldı (`aosp/scripts/test/`).
 - Yazılımın yüklenmesi `fastboot` ile `system` bölümüne yapılır (dinamik bölümlerde
   `fastbootd` kipinde). Kesin komutlar cihazdan okunan bölüm düzenine göre yazılacak.
 - GSI'lerde sık görülen sorunlar (kamera, parmak izi, VoLTE, parlaklık) bu cihazda
@@ -76,7 +86,9 @@ ve cihaz ağacı araştırılır. Bu, V3 sonrasına kalır.
 ## 7.3 Depoda yapılacaklar
 
 - [x] Salt okunur cihaz bilgisi betiği (`aosp/scripts/cihaz_bilgisi.sh`)
-- [ ] `aosp/device/turkos/gsi_arm64/` ürün tanımı (Aşama 3, AOSP ağacı gerekli)
+- [x] `aosp/device/turkos/gsi_arm64/` ürün tanımı (yazıldı; **AOSP'de derlenmedi**)
+- [x] AOSP'siz ürün tanımı denetimi + GSI ön kararı betikleri (CI'da testli)
+- [ ] `turkos_gsi_arm64` ilk AOSP derlemesi (AOSP ağacı ve güçlü bir derleme makinesi gerekli)
 - [ ] Aşama 1 ölçümleri → bu belgeye ve `DURUM.md`'ye
 
 ## 7.4 Ölçülen değerler

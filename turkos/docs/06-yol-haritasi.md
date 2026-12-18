@@ -40,7 +40,8 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Türkçe komut derlemi ve doğruluk testi (ana 75 cümle; ayarlanmamış ayrılmış küme ilk ölçümde %97,5) — gerçek konuşma tanıma çıktısıyla ölçüm cihazda yapılacak
 - [x] Fiziksel referans cihaz seçimi: **Redmi Note 12 Pro 5G** (bkz. `07-referans-cihaz.md`)
 - [ ] Aşama 1: stok yazılımda APK'larla elle kabul testleri (kilit açmadan)
-- [ ] Aşama 3: TÜRKOS GSI (arm64) ile ilk açılış
+- [x] `turkos_gsi_arm64` ürün tanımı + AOSP'siz denetim + GSI ön karar betiği — **derlenmedi**
+- [ ] Aşama 3: TÜRKOS GSI (arm64) ilk derleme ve cihazda ilk açılış
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
   penceresi olmadan hiçbir hassas işlem yapılamadığı testle gösterilir.
 

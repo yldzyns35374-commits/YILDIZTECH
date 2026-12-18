@@ -1,0 +1,3 @@
+[ro.product.cpu.abi]: [armeabi-v7a]
+[ro.treble.enabled]: [false]
+[ro.boot.dynamic_partitions]: [false]
