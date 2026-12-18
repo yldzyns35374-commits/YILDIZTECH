@@ -4,11 +4,11 @@
 
 | Düzey | Araç | Kapsam | Ne zaman | Durum |
 |---|---|---|---|---|
-| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 65 test |
+| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 79 test |
 | Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 141 test, kapsam %90 |
 | Kabuk betikleri | `bash -n`, shellcheck | `turkos/aosp/scripts` | her commit (CI) | ✅ V1'de var |
 | Android lint | `lintDebug` | Manifest, kaynaklar, API düzeyleri | her commit (CI) | ✅ V1'de var |
-| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt), asistan paneli (kendiliğinden dinlememe, ACTION_ASSIST yönlendirmesi) | her commit (CI) | ✅ 33 test |
+| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt), asistan paneli (kendiliğinden dinlememe, ACTION_ASSIST yönlendirmesi), hafıza servisi (kalıcılık, Keystore yokken güvenli devre dışı kalma, FLAG_SECURE) | her commit (CI) | ✅ 38 test |
 | Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı. Robolectric gerçek sistem servislerini, gerçek mikrofonu, imza doğrulamasını ve süreçler arası binder'ı **sınamaz** |
 | Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
 | Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |
@@ -38,6 +38,17 @@ davranış yine de elle denenmelidir.
     paneli kapatır ✔.
 11. `adb shell am start -a android.intent.action.ASSIST` (başka uygulama taklidi) paneli açar
     ama gizlilik göstergesi yanmaz (mikrofon açılmaz) ✔.
+
+### Özel hafıza elle kabul testleri (cihazda; Keystore Robolectric'te yok)
+
+1. Ekran kilidi yokken "özel olarak hatırla x" → "kullanılamıyor"; genel hafızada da `x` yok.
+2. Ekran kilidi varken aynı komut → "şifreli kaydettim"; `run-as` ile
+   `no_backup/boru_ozel_hafiza.txt` incelenir, düz metin görünmez.
+3. "ne hatırlıyorsun" özel içeriği göstermez, yalnızca sayısını söyler.
+4. BÖRÜ İzinleri → Özel hafıza → kimlik doğrulama iptal edilirse hiçbir kayıt görünmez.
+5. Doğrulama başarılıysa kayıtlar görünür; ekran görüntüsü alınamaz (FLAG_SECURE); ana ekrana
+   dönülüp geri gelinince yeniden kilitlidir.
+6. Yeni parmak izi eklendikten sonra kayıtlar hâlâ açılabilir (`setInvalidatedByBiometricEnrollment(false)`).
 
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 

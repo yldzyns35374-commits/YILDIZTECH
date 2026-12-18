@@ -47,7 +47,7 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - Yerel çıkarım (llama.cpp veya ONNX Runtime) — referans cihazda ölçüme dayalı seçim
 - Niyet modelinin ONNX'e aktarılması (Python BÖRÜ'den)
 - [x] Araç çağırma sözleşmesi ve şema doğrulaması (kısıtlı JSON, izin listesi, aynı izin kapısı; `YerelModel` arayüzü) — **gerçek model bağlanmadı**
-- Genel + şifreli özel hafıza (Keystore + biyometri)
+- [x] Genel + şifreli özel hafıza (BÖRÜ yalnızca yazabilir; Keystore + BiometricPrompt ile okuma) — **Keystore/biyometri kısmı cihazda doğrulanmadı**
 - Kullanıcı onaylı öğrenme; öğrenilenleri görüntüleme/silme ekranı
 - İsteğe bağlı bulut bağlantısı (varsayılan kapalı, gönderim önizlemeli)
 - Görüntü/ses algılama: yalnızca kullanıcı başlattığında, cihaz üstü

@@ -9,6 +9,8 @@ import java.io.File
 import tech.yildiz.turkos.boru.BoruAsistan
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.DosyaDenetimDeposu
+import tech.yildiz.turkos.boru.hafiza.DosyaGenelHafiza
+import tech.yildiz.turkos.boru.hafiza.OzelHafizaDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
@@ -24,6 +26,8 @@ object BoruCekirdegi {
 
     @Volatile private var kapiOrnegi: IzinKapisi? = null
     @Volatile private var asistanOrnegi: BoruAsistan? = null
+    @Volatile private var hafizaOrnegi: DosyaGenelHafiza? = null
+    @Volatile private var ozelOrnegi: OzelHafizaDeposu? = null
 
     @Synchronized
     fun kapi(context: Context): IzinKapisi =
@@ -35,13 +39,35 @@ object BoruCekirdegi {
 
     @Synchronized
     fun asistan(context: Context): BoruAsistan =
-        asistanOrnegi ?: BoruAsistan(kapi(context)).also { asistanOrnegi = it }
+        asistanOrnegi ?: BoruAsistan(
+            kapi(context),
+            hafiza = hafiza(context),
+            // BÖRÜ'ye özel hafızanın yalnızca YAZMA yüzü verilir
+            ozelHafiza = ozelHafiza(context),
+        ).also { asistanOrnegi = it }
+
+    @Synchronized
+    fun hafiza(context: Context): DosyaGenelHafiza =
+        hafizaOrnegi ?: DosyaGenelHafiza(File(context.applicationContext.noBackupFilesDir, "boru_hafiza.txt"))
+            .also { hafizaOrnegi = it }
+
+    /** Şifreli özel hafıza deposu. Okuma yüzü yalnızca [OzelHafizaActivity]'de kullanılır. */
+    @Synchronized
+    internal fun ozelHafiza(context: Context): OzelHafizaDeposu =
+        ozelOrnegi ?: OzelHafizaDeposu(
+            File(context.applicationContext.noBackupFilesDir, "boru_ozel_hafiza.txt"),
+            OzelAnahtar::acikAnahtar,
+            // Tümü tek kimlik doğrulama süresi içinde çözülebilsin diye sınırlı
+            sinir = 100,
+        ).also { ozelOrnegi = it }
 
     /** Yalnızca testler için: süreç içi BÖRÜ örneğini sıfırlar. */
     @Synchronized
     internal fun testIcinSifirla() {
         kapiOrnegi = null
         asistanOrnegi = null
+        hafizaOrnegi = null
+        ozelOrnegi = null
     }
 
     /** Uygulama adlarını servis kendisi okur; istemcinin gönderdiği listeye güvenilmez. */

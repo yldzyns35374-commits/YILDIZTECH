@@ -43,6 +43,11 @@ sealed class Komut {
     data class NumaraCevir(val numara: String) : Komut()
     data class Medya(val islem: MedyaIslem) : Komut()
     data class IsimleArama(val ad: String) : Komut()
+    /** [metin] kullanıcının özgün yazımıyla (normalize edilmemiş) saklanır. */
+    data class Hatirla(val metin: String, val ozel: Boolean) : Komut()
+    data object HafizaGoster : Komut()
+    data class Unut(val sorgu: String) : Komut()
+    data object HepsiniUnut : Komut()
     data class Desteklenmiyor(val neden: String) : Komut()
     data object Bos : Komut()
     data object Anlasilmadi : Komut()
@@ -103,6 +108,9 @@ object KomutCozumleyici {
         val n = normalize(metin).split(' ').filter { it != "lutfen" }.joinToString(" ")
         if (n.isEmpty()) return Komut.Bos
         val kelimeler = n.split(' ')
+
+        // Hafıza komutları açık kalıplara bağlıdır ("hatırla", "unut" ile başlar/biter); önce bakılır.
+        HafizaKomutlari.coz(metin, n)?.let { return it }
 
         // Alarm ve zamanlayıcı "saat" kelimesini içerebilir; saat sorusundan önce bakılır.
         if (kelimeler.any { it.startsWith("zamanlayici") || it.startsWith("sayac") } || "geri sayim" in n) {

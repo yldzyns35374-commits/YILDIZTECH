@@ -13,6 +13,8 @@
 
     <!-- Yalnızca sesli komut ekranı açıkken, kullanıcının iki ayrı onayından sonra kullanılır. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Özel hafızayı açarken parmak izi/yüz/PIN doğrulaması (normal izin) -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
     <queries>
         <!-- "WhatsApp'ı aç" için kurulu uygulamaların adlarını görmek -->
@@ -69,5 +71,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          Özel hafıza: dışa açık DEĞİL (yalnızca BÖRÜ İzinleri ekranından açılır).
+          Kayıtlar yalnızca kullanıcı kimliğini doğruladıktan sonra çözülür.
+        -->
+        <activity
+            android:name=".OzelHafizaActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/ozel_hafiza" />
     </application>
 </manifest>

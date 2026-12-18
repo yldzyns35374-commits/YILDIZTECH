@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<!-- PluralsCandidate yok sayılır: Türkçede sayıdan sonra isim çoğul eki almaz ("5 kayıt"). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="PluralsCandidate">
     <string name="app_name">BÖRÜ</string>
     <string name="izin_boru_etiket">BÖRÜ asistanına bağlan</string>
     <string name="izin_boru_aciklama">Uygulamanın BÖRÜ\'ye komut göndermesine izin verir. Yalnızca TÜRKOS sistem uygulamaları alabilir.</string>
@@ -18,4 +19,22 @@
     <string name="denetim_kaydi">Denetim kaydı (son 100)</string>
     <string name="kayit_yok">Henüz kayıt yok.</string>
     <string name="hassas">hassas</string>
+    <string name="hafiza_baslik">Hafıza</string>
+    <string name="genel_hafiza_bos">Genel hafıza boş. BÖRÜ\'ye \"hatırla: …\" diyerek bir şey öğretebilirsin.</string>
+    <string name="genel_hafizayi_sil">Genel hafızayı sil</string>
+    <string name="genel_hafizayi_sil_aciklama">BÖRÜ\'nün genel hafızasındaki her şey silinecek. Bu geri alınamaz.</string>
+    <string name="ozel_hafiza">Özel hafıza</string>
+    <string name="ozel_hafizayi_ac">Özel hafızayı aç</string>
+    <string name="ozel_bos">Özel hafızan boş. \"özel olarak hatırla: …\" diyerek şifreli bir kayıt ekleyebilirsin.</string>
+    <string name="ozel_kilitli">%1$d kayıt, şifreli ve kilitli. BÖRÜ bile bunları okuyamaz.</string>
+    <string name="ozel_kilidi_ac">Kimliğimi doğrula ve göster</string>
+    <string name="ozel_kilit_yok">Özel hafıza için cihazda ekran kilidi (PIN, desen veya şifre) olmalı.</string>
+    <string name="ozel_dogrulama_baslik">Özel hafıza</string>
+    <string name="ozel_dogrulama_aciklama">Şifreli kayıtlarını görmek için kimliğini doğrula.</string>
+    <string name="ozel_cozulemedi">Kayıtlar çözülemedi. Kimlik doğrulama süresi dolmuş olabilir; tekrar dene.</string>
+    <string name="ozel_acik">%1$d kayıt gösteriliyor. Bu ekrandan çıkınca yeniden kilitlenir.</string>
+    <string name="ozel_acik_bozuk">%1$d kayıt gösteriliyor; %2$d kayıt bozuk olduğu için açılamadı.</string>
+    <string name="ozel_hepsini_sil">Özel hafızayı tamamen sil</string>
+    <string name="ozel_hepsini_sil_aciklama">Tüm şifreli kayıtlar silinecek. Bu geri alınamaz.</string>
+    <string name="sil">Sil</string>
 </resources>

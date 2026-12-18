@@ -86,3 +86,10 @@ fotoğraflarımı göster	kisisel:fotoğraflar
 dinle	dinle
 spotify'ı kapat	desteklenmiyor
 merhaba	anlasilmadi
+# --- Hafıza ---
+hatırla: annemin doğum günü 5 Mayıs	hatirla:annemin doğum günü 5 Mayıs
+unutma süt al	hatirla:süt al
+özel olarak hatırla kapı şifresi 4512	ozel-hatirla:kapı şifresi 4512
+ne hatırlıyorsun	hafiza-goster
+süt'ü unut	unut:süt
+her şeyi unut	hepsini-unut

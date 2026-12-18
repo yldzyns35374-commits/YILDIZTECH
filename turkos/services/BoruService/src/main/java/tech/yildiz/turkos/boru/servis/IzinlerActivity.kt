@@ -1,7 +1,10 @@
 package tech.yildiz.turkos.boru.servis
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -20,6 +23,33 @@ class IzinlerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.izinler)
+        findViewById<Button>(R.id.ozel_hafizayi_ac).setOnClickListener {
+            startActivity(Intent(this, OzelHafizaActivity::class.java))
+        }
+        findViewById<Button>(R.id.genel_hafizayi_sil).setOnClickListener { genelHafizayiSilOnayi() }
+    }
+
+    private fun genelHafizaGoster() {
+        val kayitlar = BoruCekirdegi.hafiza(this).hepsi().asReversed()
+        findViewById<TextView>(R.id.genel_hafiza).text = if (kayitlar.isEmpty()) {
+            getString(R.string.genel_hafiza_bos)
+        } else {
+            kayitlar.joinToString("\n") { "• ${it.metin}" }
+        }
+        findViewById<Button>(R.id.genel_hafizayi_sil).isEnabled = kayitlar.isNotEmpty()
+    }
+
+    private fun genelHafizayiSilOnayi() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.genel_hafizayi_sil)
+            .setMessage(R.string.genel_hafizayi_sil_aciklama)
+            .setNegativeButton(R.string.izin_verme, null)
+            .setPositiveButton(R.string.sil) { _, _ ->
+                BoruCekirdegi.hafiza(this).temizle()
+                genelHafizaGoster()
+            }
+            .show()
+            .getButton(AlertDialog.BUTTON_POSITIVE).filterTouchesWhenObscured = true
     }
 
     override fun onResume() {
@@ -46,6 +76,7 @@ class IzinlerActivity : Activity() {
             liste.addView(anahtar)
         }
         kayitlariGoster()
+        genelHafizaGoster()
     }
 
     private fun kayitlariGoster() {

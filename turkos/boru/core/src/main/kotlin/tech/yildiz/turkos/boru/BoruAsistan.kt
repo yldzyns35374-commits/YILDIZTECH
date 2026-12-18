@@ -2,6 +2,10 @@ package tech.yildiz.turkos.boru
 
 import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
+import tech.yildiz.turkos.boru.hafiza.BellekGenelHafiza
+import tech.yildiz.turkos.boru.hafiza.GenelHafiza
+import tech.yildiz.turkos.boru.hafiza.HafizaKaydi
+import tech.yildiz.turkos.boru.hafiza.OzelHafizaYazici
 import tech.yildiz.turkos.boru.komut.Ayar
 import tech.yildiz.turkos.boru.komut.Komut
 import tech.yildiz.turkos.boru.komut.KomutCozumleyici
@@ -11,6 +15,7 @@ import tech.yildiz.turkos.boru.model.AracSozlesmesi
 import tech.yildiz.turkos.boru.model.ModelYok
 import tech.yildiz.turkos.boru.model.YerelModel
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -53,6 +58,9 @@ class BoruAsistan(
     private val kapi: IzinKapisi,
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
     private val model: YerelModel = ModelYok,
+    private val hafiza: GenelHafiza = BellekGenelHafiza(),
+    /** null: özel hafıza bu cihazda yok. BÖRÜ yalnızca YAZABİLİR, okuyamaz (bkz. [OzelHafizaYazici]). */
+    private val ozelHafiza: OzelHafizaYazici? = null,
 ) {
     private val tr = Locale.forLanguageTag("tr")
 
@@ -108,12 +116,56 @@ class BoruAsistan(
             Komut.TarihSoyle -> Yanit.Bilgi(
                 "Bugün " + simdi().format(DateTimeFormatter.ofPattern("d MMMM yyyy EEEE", tr)) + ".",
             )
+            is Komut.Hatirla -> hatirla(k)
+            Komut.HafizaGoster -> hafizaGoster()
+            is Komut.Unut -> when {
+                k.sorgu.isBlank() -> Yanit.Bilgi("Neyi unutayım? Örnek: \"süt almayı unut\".")
+                else -> when (val n = hafiza.unut(k.sorgu)) {
+                    0 -> Yanit.Bilgi("\"${k.sorgu}\" ile ilgili bir şey hatırlamıyorum.")
+                    else -> Yanit.Bilgi("$n kaydı unuttum.")
+                }
+            }
+            // Toplu silme geri alınamaz: sesle/yazıyla değil, ekrandaki düğmeyle yapılır.
+            Komut.HepsiniUnut -> Yanit.Bilgi(
+                "Tüm hafızayı silmek geri alınamaz; bunu yalnızca \"BÖRÜ İzinleri\" ekranındaki düğmeyle yapabilirsin.",
+            )
             is Komut.Desteklenmiyor -> Yanit.Bilgi(k.neden)
             Komut.Bos -> Yanit.Bilgi("Bir şey yazmadın.")
             Komut.Anlasilmadi -> Yanit.Bilgi(
                 "Anlayamadım. Örnek: \"kamera aç\", \"wifi ayarları\", \"7'de alarm kur\".",
             )
         }
+
+    private fun hatirla(k: Komut.Hatirla): Yanit {
+        if (k.metin.isBlank()) return Yanit.Bilgi("Neyi hatırlayayım? Örnek: \"hatırla: annemin doğum günü 5 Mayıs\".")
+        if (k.metin.length > HAFIZA_KAYIT_SINIRI) return Yanit.Bilgi("Bu çok uzun; en fazla $HAFIZA_KAYIT_SINIRI karakter hatırlayabilirim.")
+        val kayit = HafizaKaydi(simdi().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(), k.metin)
+        if (!k.ozel) {
+            hafiza.ekle(kayit)
+            return Yanit.Bilgi("Tamam, aklımda: “${k.metin}”.")
+        }
+        val yazici = ozelHafiza
+        return if (yazici != null && yazici.ekle(kayit)) {
+            Yanit.Bilgi(
+                "Özel hafızana şifreli olarak kaydettim. Ben bile okuyamam; görmek için " +
+                    "\"BÖRÜ İzinleri → Özel hafıza\" ekranında kimliğini doğrulaman gerekir.",
+            )
+        } else {
+            Yanit.Bilgi("Özel hafıza bu cihazda kullanılamıyor (ekran kilidi gerekli). Hiçbir şey kaydetmedim.")
+        }
+    }
+
+    private fun hafizaGoster(): Yanit {
+        val kayitlar = hafiza.hepsi().takeLast(10)
+        val ozelSayi = ozelHafiza?.sayi() ?: 0
+        val genel = if (kayitlar.isEmpty()) {
+            "Genel hafızamda bir şey yok."
+        } else {
+            "Hatırladıklarım:\n" + kayitlar.joinToString("\n") { "• ${it.metin}" }
+        }
+        val ozel = if (ozelSayi > 0) "\nÖzel hafızanda $ozelSayi kayıt var (kilitli; ben okuyamam)." else ""
+        return Yanit.Bilgi(genel + ozel)
+    }
 
     private inline fun yetkiyle(yetki: Yetki, neden: String, devam: () -> Yanit): Yanit =
         if (kapi.kontrol(yetki, neden)) {
@@ -125,6 +177,9 @@ class BoruAsistan(
     companion object {
         /** Modele gönderilen kullanıcı metninin üst sınırı (karakter). */
         const val MODEL_GIRDI_SINIRI = 500
+
+        /** Tek bir hafıza kaydının üst sınırı (karakter). */
+        const val HAFIZA_KAYIT_SINIRI = 300
 
         fun saatMetni(saat: Int, dakika: Int) = "%02d:%02d".format(saat, dakika)
 

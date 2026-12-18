@@ -143,4 +143,51 @@ class BoruAsistanTest {
         BoruAsistan(kapi, model = { metin, _ -> giden = metin; null }).isle("ş".repeat(10_000), uygulamalar)
         assertEquals(BoruAsistan.MODEL_GIRDI_SINIRI, giden.length)
     }
+
+    // --- Hafıza ---
+
+    private class SahteOzel(var kullanilabilir: Boolean = true) : tech.yildiz.turkos.boru.hafiza.OzelHafizaYazici {
+        val yazilan = mutableListOf<String>()
+        override fun ekle(kayit: tech.yildiz.turkos.boru.hafiza.HafizaKaydi) = kullanilabilir.also { if (it) yazilan += kayit.metin }
+        override fun sayi() = yazilan.size
+    }
+
+    @Test
+    fun genelHafizaHatirlarVeGosterir() {
+        val a = BoruAsistan(kapi)
+        assertTrue((a.isle("hatırla: annemin doğum günü 5 Mayıs", uygulamalar) as Yanit.Bilgi).mesaj.contains("aklımda"))
+        val goster = (a.isle("ne hatırlıyorsun", uygulamalar) as Yanit.Bilgi).mesaj
+        assertTrue(goster, goster.contains("annemin doğum günü 5 Mayıs"))
+        assertEquals("1 kaydı unuttum.", (a.isle("doğum gününü unut", uygulamalar) as Yanit.Bilgi).mesaj)
+    }
+
+    @Test
+    fun ozelHafizaBoruTarafindanGosterilemez() {
+        val ozel = SahteOzel()
+        val a = BoruAsistan(kapi, ozelHafiza = ozel)
+        val y = (a.isle("özel olarak hatırla kapı şifresi 4512", uygulamalar) as Yanit.Bilgi).mesaj
+        assertTrue(y, y.contains("şifreli"))
+        assertEquals(listOf("kapı şifresi 4512"), ozel.yazilan)
+        val goster = (a.isle("ne hatırlıyorsun", uygulamalar) as Yanit.Bilgi).mesaj
+        assertFalse("özel içerik asla gösterilmemeli: $goster", goster.contains("4512"))
+        assertTrue(goster, goster.contains("1 kayıt var"))
+        // Özel kayıt genel hafızaya da düşmemeli
+        assertEquals(0, (a.isle("şifreyi unut", uygulamalar) as Yanit.Bilgi).mesaj.count { it.isDigit() })
+    }
+
+    @Test
+    fun ozelHafizaYoksaHicbirSeyKaydedilmez() {
+        val a = BoruAsistan(kapi, ozelHafiza = SahteOzel(kullanilabilir = false))
+        assertTrue((a.isle("gizlice hatırla x", uygulamalar) as Yanit.Bilgi).mesaj.contains("kullanılamıyor"))
+        assertTrue((a.isle("ne hatırlıyorsun", uygulamalar) as Yanit.Bilgi).mesaj.contains("bir şey yok"))
+        assertTrue((BoruAsistan(kapi).isle("gizlice hatırla x", uygulamalar) as Yanit.Bilgi).mesaj.contains("kullanılamıyor"))
+    }
+
+    @Test
+    fun topluSilmeSesleYapilmaz() {
+        val a = BoruAsistan(kapi)
+        a.isle("hatırla süt al", uygulamalar)
+        a.isle("her şeyi unut", uygulamalar)
+        assertTrue((a.isle("ne hatırlıyorsun", uygulamalar) as Yanit.Bilgi).mesaj.contains("süt al"))
+    }
 }

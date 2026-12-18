@@ -150,16 +150,36 @@ eylemidir; izin kapısından geçmez.
 - **Bulut:** varsayılan kapalı. Kullanıcı açarsa, her bulut isteğinden önce hangi verinin
   gönderileceği gösterilir; özel hafıza **asla** buluta gönderilmez.
 
-## 4.5 Hafıza (V3)
+## 4.5 Hafıza ✅ kodda (çekirdek testli; Keystore kısmı cihazda doğrulanmadı)
 
-| Bölüm | İçerik | Koruma |
-|---|---|---|
-| Genel hafıza | Öğretilen bilgiler, tercihler, düzeltmeler | Uygulama özel depolama + dosya tabanlı şifreleme (Android FBE) |
-| Özel hafıza | Kullanıcının "özel" işaretlediği bilgiler | Ayrı SQLite; anahtar Keystore'da, `setUserAuthenticationRequired(true)`, mümkünse StrongBox |
+| Bölüm | İçerik | Koruma | BÖRÜ okuyabilir mi? |
+|---|---|---|---|
+| Genel hafıza | "hatırla: …", "unutma: …", "not al …" | BoruService özel dizini (`noBackupFilesDir`, yedeğe girmez) + Android dosya tabanlı şifreleme | Evet; "ne hatırlıyorsun" ile gösterir |
+| Özel hafıza | "özel olarak hatırla …", "gizlice hatırla …" | Kayıt başına AES-256-GCM; AES anahtarı Keystore RSA-2048 **açık** anahtarıyla sarılı (OAEP) | **Hayır.** Yalnızca yazabilir ve sayabilir |
 
-Özel hafızaya erişim için BiometricPrompt (parmak izi veya cihaz parolası) gerekir;
-anahtar kimlik doğrulama olmadan çözülemediğinden BÖRÜ servisi de, root olmayan bir
-saldırgan da içeriği okuyamaz.
+**"BÖRÜ AI bile özel hafızaya yetkisiz erişemez" kuralı nasıl sağlanıyor:**
+1. **Tür düzeyinde:** `BoruAsistan` özel hafızayı yalnızca `OzelHafizaYazici` arayüzüyle görür
+   (`ekle`, `sayi`). Bu arayüzde okuma yöntemi yoktur; şifreli veriye bile erişemez.
+2. **Kriptografik olarak:** BÖRÜ yalnızca açık anahtarla şifreler. Çözmek için Android
+   Keystore'daki özel anahtar gerekir. Bu anahtar dışarı çıkarılamaz ve yalnızca kullanıcı
+   kimliğini doğruladıktan sonraki 30 saniye içinde kullanılabilir (parmak izi/yüz ya da cihaz
+   PIN/deseni). Ekran kilidi yoksa anahtar üretilmez ve özel hafıza kapalı kalır. Bu durumda
+   özel bilgi genel hafızaya da **yazılmaz**.
+3. **Arayüzde:** Çözme kodu yalnızca `OzelHafizaActivity`'de çalışır. Bu ekran dışa açık
+   değildir, yalnızca "BÖRÜ İzinleri" ekranından açılır ve BiometricPrompt başarılı olunca
+   çözer. `FLAG_SECURE` ile ekran görüntüsü alınamaz; ekrandan çıkılınca çözülmüş metin silinir.
+
+**Bilinen sınırlar (dürüst not):**
+- Süre sınırlı Keystore anahtarlarında telefonun kilidini açmak da kimlik doğrulaması sayılır.
+  Kriptografik pencere bu yüzden "son 30 sn'de kilit açıldıysa" demektir. Kod düzeyindeki
+  sınır (yalnızca kendi doğrulama penceremizden sonra çözme) bunu kapatır, ama kötü niyetli
+  bir BoruService sürümü bunu atlayabilirdi. İşlem başına doğrulama (CryptoObject) her kayıt
+  için ayrı onay isteyeceğinden şimdilik seçilmedi. V3'te tek bir sarılı ana anahtar
+  tasarımıyla yeniden değerlendirilecek.
+- Kayıt sayısı (dosyadaki satır sayısı) şifreli değildir; içerik ve zaman şifrelidir.
+- Root yetkisi olan bir saldırgan, kimlik doğrulama penceresinde Keystore'u kullanabilir.
+  Bu, Android güvenlik modelinin dışındadır.
+- Tüm hafızayı silme sesle yapılamaz; yalnızca ekrandaki düğmeyle, onay penceresinden sonra yapılır.
 
 ## 4.6 Öğrenme ve güvenli kendini geliştirme
 

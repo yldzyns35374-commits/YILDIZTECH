@@ -32,6 +32,10 @@ class KomutDerlemiTest {
         is Komut.NumaraCevir -> "numara:${k.numara}"
         is Komut.Medya -> "medya:${k.islem.name}"
         is Komut.IsimleArama -> "isimle:${k.ad}"
+        is Komut.Hatirla -> (if (k.ozel) "ozel-hatirla:" else "hatirla:") + k.metin
+        Komut.HafizaGoster -> "hafiza-goster"
+        is Komut.Unut -> "unut:${k.sorgu}"
+        Komut.HepsiniUnut -> "hepsini-unut"
         is Komut.Desteklenmiyor -> "desteklenmiyor"
         Komut.Bos -> "bos"
         Komut.Anlasilmadi -> "anlasilmadi"
