@@ -17,8 +17,8 @@ object KisitliJson {
     const val AZAMI_DERINLIK = 4
 
     /** Kök değer bir nesne olmalıdır. Değerler: String, Long, Boolean, null veya iç içe Map. */
-    fun nesne(metin: String): Map<String, Any?>? {
-        if (metin.length > AZAMI_UZUNLUK) return null
+    fun nesne(metin: String, azamiUzunluk: Int = AZAMI_UZUNLUK): Map<String, Any?>? {
+        if (metin.length > azamiUzunluk) return null
         return try {
             val o = Okuyucu(metin)
             o.bosluk()

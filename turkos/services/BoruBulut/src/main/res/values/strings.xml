@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="tr">
+    <string name="app_name">BÖRÜ Bulut</string>
+    <string name="izin_etiket">BÖRÜ bulut köprüsünü kullan</string>
+    <string name="izin_aciklama">Kullanıcının onayladığı soruları kendi BÖRÜ sunucusuna gönderir. Yalnızca TÜRKOS sistem uygulamaları alabilir.</string>
+    <string name="ayar_baslik">BÖRÜ sunucusu</string>
+    <string name="ayar_aciklama">BÖRÜ\'nün anlamadığı soruları, her seferinde önizleme gösterip onayını alarak bu sunucuya sorar. Kendi Python BÖRÜ sunucunun adresini gir (yalnızca https). Sunucu kendi ayarına göre soruyu başka bir yapay zekâ hizmetine iletebilir.</string>
+    <string name="adres">Sunucu adresi (https://…)</string>
+    <string name="kullanici">Kullanıcı adı</string>
+    <string name="sifre">Şifre</string>
+    <string name="kaydet">Kaydet</string>
+    <string name="dene">Bağlantıyı dene (\"merhaba\" gönderir)</string>
+    <string name="sil">Ayarı sil</string>
+    <string name="adres_gecersiz">Adres geçersiz. Yalnızca https://sunucu.adı biçimi kabul edilir.</string>
+    <string name="kaydedildi">Kaydedildi.</string>
+    <string name="silindi">Sunucu ayarı silindi; bulut kullanılamaz.</string>
+    <string name="deneniyor">Deneniyor…</string>
+</resources>

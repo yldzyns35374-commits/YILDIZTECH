@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      BoruBulut: TÜRKOS'ta İNTERNET İZNİ OLAN TEK BÖRÜ bileşeni. Mikrofon, kamera, kişiler,
+      hafıza yok. Yalnızca BoruService'in kullanıcı onayıyla verdiği tek bir metni,
+      kullanıcının ayarladığı https sunucusuna gönderir.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      BoruService ile aynı tanım (aynı anahtarla imzalı uygulamalar aynı izni tanımlayabilir);
+      böylece kurulum sırası önemli olmaz.
+    -->
+    <permission
+        android:name="tech.yildiz.turkos.permission.BORU_BULUT"
+        android:description="@string/izin_aciklama"
+        android:label="@string/izin_etiket"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/veri_aktarim_kurallari"
+        android:icon="@drawable/ic_boru"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/BulutTema">
+
+        <service
+            android:name=".BulutServisi"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU_BULUT">
+            <intent-filter>
+                <action android:name="tech.yildiz.turkos.boru.bulut.BAGLAN" />
+            </intent-filter>
+        </service>
+
+        <!-- Sunucu ayarı: yalnızca BoruService'in "BÖRÜ İzinleri" ekranından açılır. -->
+        <activity
+            android:name=".AyarActivity"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU_BULUT"
+            android:label="@string/ayar_baslik"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

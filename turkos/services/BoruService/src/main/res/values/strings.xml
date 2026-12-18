@@ -41,4 +41,18 @@
     <string name="kisayol_yok">Henüz kısayol yok. Örnek: \"öğret: iş = slack aç\".</string>
     <string name="kisayollari_sil">Tüm kısayolları sil</string>
     <string name="kisayollari_sil_aciklama">Öğrettiğin tüm kısayollar silinecek.</string>
+    <string name="izin_bulut_etiket">BÖRÜ bulut köprüsünü kullan</string>
+    <string name="izin_bulut_aciklama">Kullanıcının onayladığı soruları kendi BÖRÜ sunucusuna gönderir. Yalnızca TÜRKOS sistem uygulamaları alabilir.</string>
+    <string name="bulut_baslik">Sunucuna sorulsun mu?</string>
+    <string name="bulut_gonderilecek">Gönderilecek metin (yalnızca bu):</string>
+    <string name="bulut_hedef">Hedef: %1$s</string>
+    <string name="bulut_hedef_bekleniyor">Hedef sunucu öğreniliyor…</string>
+    <string name="bulut_ayarsiz">Bulut sunucusu ayarlanmamış ya da BÖRÜ Bulut kurulu değil.</string>
+    <string name="bulut_not">Hafızan, özel hafızan ve başka hiçbir bilgi gönderilmez. Sunucunun yanıtı yalnızca yazı olarak gösterilir; hiçbir işlem yapmaz. Sunucun kendi ayarına göre soruyu başka bir yapay zekâ hizmetine iletebilir.</string>
+    <string name="bulut_gonder">Gönder</string>
+    <string name="bulut_gonderme">Gönderme</string>
+    <string name="bulut_ayarlar">Sunucu ayarları</string>
+    <string name="bulut_gonderiliyor">Gönderiliyor…</string>
+    <string name="bulut_suresi_doldu">Bu istek artık geçerli değil. Soruyu yeniden sor.</string>
+    <string name="bulut_sunucu_ayarlari">Bulut sunucusu ayarları</string>
 </resources>

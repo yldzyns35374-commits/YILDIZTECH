@@ -149,4 +149,43 @@ class AnaEkranActivityTest {
         assertEquals(etkinlik.getString(R.string.servis_yok), yanitAlani)
         assertNull(shadowOf(etkinlik).nextStartedActivity)
     }
+
+    // --- Bulut ---
+
+    private fun bulutOnizlemesiAc(): org.robolectric.shadows.ShadowActivity.IntentForResult {
+        sesliYanit(Yanit.BulutOnizleme("0123456789abcdef0123456789abcdef", "Kuantum nedir", "Sorayım mı?"), "Kuantum nedir")
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.BULUT_ONIZLEME, acilan.intent.component?.className)
+        assertEquals("0123456789abcdef0123456789abcdef", acilan.intent.getStringExtra(BoruAdresi.EK_BULUT_KIMLIK))
+        // Metin istemciden önizlemeye TAŞINMAZ; önizleme BoruService'in kuyruğundan okur
+        assertNull(acilan.intent.getStringExtra("boru.gonderilecek"))
+        assertEquals(BoruOturumu.ISTEK_BULUT, acilan.requestCode)
+        return acilan
+    }
+
+    @Test
+    fun bulutYanitiYalnizcaMetinOlarakGosterilir() {
+        val acilan = bulutOnizlemesiAc()
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, Intent().putExtras(bundle(Yanit.Bilgi("Sunucudaki BÖRÜ: kuantum..."))))
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitAlani, yanitAlani.contains("Sunucudaki BÖRÜ"))
+    }
+
+    @Test
+    fun bulutSonucundaEylemAslaYurutulmez() {
+        val acilan = bulutOnizlemesiAc()
+        val sahte = Intent().putExtras(bundle(Yanit.Yurut(Eylem.NumaraCevir("05551234567"), "aranıyor")))
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, sahte)
+        ShadowLooper.idleMainLooper()
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.yanit_bozuk)))
+    }
+
+    @Test
+    fun bulutVazgecilinceGonderilmediDenir() {
+        val acilan = bulutOnizlemesiAc()
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_CANCELED, null)
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.bulut_gonderilmedi)))
+    }
 }

@@ -26,6 +26,11 @@ object Protokol {
         val m = mutableMapOf("surum" to SURUM.toString(), "mesaj" to y.mesaj)
         when (y) {
             is Yanit.Bilgi -> m["tur"] = "bilgi"
+            is Yanit.BulutOnizleme -> {
+                m["tur"] = "bulut"
+                m["kimlik"] = y.kimlik
+                m["gonderilecek"] = y.gonderilecek
+            }
             is Yanit.OnayGerekli -> {
                 m["tur"] = "onay"
                 m["yetki"] = y.yetki.name
@@ -58,6 +63,15 @@ object Protokol {
             "onay" -> m["yetki"]?.let { ad -> Yetki.entries.firstOrNull { it.name == ad } }
                 ?.let { Yanit.OnayGerekli(it, mesaj) }
             "yurut" -> eylemCoz(m)?.let { Yanit.Yurut(it, mesaj) }
+            "bulut" -> {
+                val kimlik = m["kimlik"]
+                val metin = m["gonderilecek"]
+                if (kimlik != null && KIMLIK.matches(kimlik) && !metin.isNullOrBlank() && metin.length <= 500) {
+                    Yanit.BulutOnizleme(kimlik, metin, mesaj)
+                } else {
+                    null
+                }
+            }
             else -> null
         }
     }
@@ -86,4 +100,7 @@ object Protokol {
 
     /** Yalnızca rakam: "tel:" URI'sine USSD/MMI kodu (*, #) sızmasını engeller. */
     private val NUMARA = Regex("[0-9]{3,15}")
+
+    /** Bulut isteği kimliği: 128 bit, küçük harf onaltılık. */
+    private val KIMLIK = Regex("[0-9a-f]{32}")
 }

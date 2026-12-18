@@ -1,5 +1,8 @@
 package tech.yildiz.turkos.boru
 
+import tech.yildiz.turkos.boru.bulut.BulutKuyrugu
+import tech.yildiz.turkos.boru.bulut.BulutSozlesmesi
+import tech.yildiz.turkos.boru.bulut.KisiselBilgiDenetimi
 import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.hafiza.BellekGenelHafiza
@@ -51,6 +54,12 @@ sealed class Yanit {
 
     /** Sadece bilgi; yürütülecek bir şey yok. */
     data class Bilgi(override val mesaj: String) : Yanit()
+
+    /**
+     * BÖRÜ bilmiyor; kullanıcı izin verdiyse soru bulut sunucusuna gönderilebilir. İstemci
+     * BoruService'in önizleme ekranını [kimlik] ile açar; gönderilecek metin oradan okunur.
+     */
+    data class BulutOnizleme(val kimlik: String, val gonderilecek: String, override val mesaj: String) : Yanit()
 }
 
 /**
@@ -66,6 +75,9 @@ class BoruAsistan(
     /** null: özel hafıza bu cihazda yok. BÖRÜ yalnızca YAZABİLİR, okuyamaz (bkz. [OzelHafizaYazici]). */
     private val ozelHafiza: OzelHafizaYazici? = null,
     private val kisayollar: KisayolDeposu = BellekKisayolDeposu(),
+    /** Bulut kullanılabilir mi (BoruBulut kurulu)? Varsayılan: hayır. */
+    private val bulutVar: () -> Boolean = { false },
+    val bulutKuyrugu: BulutKuyrugu = BulutKuyrugu(),
 ) {
     private val tr = Locale.forLanguageTag("tr")
 
@@ -96,7 +108,26 @@ class BoruAsistan(
         } catch (e: RuntimeException) {
             null // model hatası BÖRÜ'yü düşürmez; "anlayamadım" denir
         }
-        return komutuIsle(AracSozlesmesi.coz(cikti, uygulamalar), "$cagiran (model)", uygulamalar)
+        val modelKomutu = AracSozlesmesi.coz(cikti, uygulamalar)
+        if (modelKomutu == Komut.Anlasilmadi) bulutOnizlemesi(metin, cagiran)?.let { return it }
+        return komutuIsle(modelKomutu, "$cagiran (model)", uygulamalar)
+    }
+
+    /**
+     * Son çare: kullanıcı BULUT yetkisini açtıysa önizleme önerilir. Yalnızca kullanıcının
+     * cümlesi gönderilir; hafıza, özel hafıza ve başka bağlam ASLA eklenmez.
+     */
+    private fun bulutOnizlemesi(metin: String, cagiran: String): Yanit? {
+        val gonderilecek = metin.trim().take(BulutSozlesmesi.AZAMI_METIN)
+        if (gonderilecek.isEmpty() || !bulutVar() || !kapi.izinliMi(Yetki.BULUT)) return null
+        kapi.kontrol(Yetki.BULUT, "$cagiran: bulut önizlemesi")
+        val uyari = KisiselBilgiDenetimi.uyarilar(gonderilecek)
+            .takeIf { it.isNotEmpty() }?.let { " Dikkat: metin ${it.joinToString(", ")} içeriyor olabilir." } ?: ""
+        return Yanit.BulutOnizleme(
+            bulutKuyrugu.ekle(gonderilecek),
+            gonderilecek,
+            "Bunu bilmiyorum. Kendi BÖRÜ sunucuna sormamı ister misin? Göndermeden önce ne gideceğini göstereceğim.$uyari",
+        )
     }
 
     /** Kısayol yalnızca bir eyleme/bilgiye genişleyebilir; öğretme/silme komutlarına değil. */

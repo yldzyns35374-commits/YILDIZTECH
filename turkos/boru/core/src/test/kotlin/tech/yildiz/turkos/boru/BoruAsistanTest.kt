@@ -234,4 +234,43 @@ class BoruAsistanTest {
         assertTrue((a.isle("kısayolu sil foto", uygulamalar) as Yanit.Bilgi).mesaj.contains("sildim"))
         assertTrue(a.isle("foto", uygulamalar) is Yanit.Bilgi)
     }
+
+    // --- Bulut (varsayılan kapalı, önizlemeli) ---
+
+    @Test
+    fun bulutVarsayilanKapali() {
+        val a = BoruAsistan(kapi, bulutVar = { true })
+        assertTrue((a.isle("İstanbul'un nüfusu ne kadar", uygulamalar) as Yanit.Bilgi).mesaj.startsWith("Anlayamadım"))
+    }
+
+    @Test
+    fun bulutIzinliVeKuruluysaOnizlemeOnerilir() {
+        kapi.kullaniciOnayladi(Yetki.BULUT)
+        val a = BoruAsistan(kapi, bulutVar = { true })
+        a.isle("özel olarak hatırla kapı kodu 4512", uygulamalar)
+        a.isle("hatırla annemin adı Ayşe", uygulamalar)
+        val y = a.isle("Kuantum bilgisayar nedir", uygulamalar) as Yanit.BulutOnizleme
+        // Gönderilecek tam olarak kullanıcının cümlesi; hafıza/bağlam eklenmez
+        assertEquals("Kuantum bilgisayar nedir", y.gonderilecek)
+        assertEquals("Kuantum bilgisayar nedir", a.bulutKuyrugu.bak(y.kimlik))
+        assertTrue(kapi.denetimKaydi().last().neden.contains("bulut önizlemesi"))
+    }
+
+    @Test
+    fun bulutBilinenKomutlarVeHafizaIcinKullanilmaz() {
+        kapi.kullaniciOnayladi(Yetki.BULUT)
+        val a = BoruAsistan(kapi, bulutVar = { true })
+        assertTrue(a.isle("kamera aç", uygulamalar) is Yanit.Yurut)
+        a.isle("hatırla arabayı B2 katına park ettim", uygulamalar)
+        assertTrue(a.isle("arabam nerede", uygulamalar) is Yanit.Bilgi)
+        // BoruBulut kurulu değilse önerilmez
+        assertTrue(BoruAsistan(kapi).isle("Kuantum bilgisayar nedir", uygulamalar) is Yanit.Bilgi)
+    }
+
+    @Test
+    fun bulutOnizlemesiKisiselBilgiUyarir() {
+        kapi.kullaniciOnayladi(Yetki.BULUT)
+        val y = BoruAsistan(kapi, bulutVar = { true }).isle("ali@ornek.com kimdir", uygulamalar) as Yanit.BulutOnizleme
+        assertTrue(y.mesaj, y.mesaj.contains("e-posta"))
+    }
 }

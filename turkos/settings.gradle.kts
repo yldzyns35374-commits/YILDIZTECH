@@ -22,6 +22,10 @@ project(":boru-core").projectDir = file("boru/core")
 include(":BoruService")
 project(":BoruService").projectDir = file("services/BoruService")
 
+// Bulut köprüsü (V3): internet izni olan tek BÖRÜ bileşeni; varsayılan kapalı, önizlemeli.
+include(":BoruBulut")
+project(":BoruBulut").projectDir = file("services/BoruBulut")
+
 // Ana ekran: BoruService istemcisi.
 include(":TurkosLauncher")
 project(":TurkosLauncher").projectDir = file("apps/TurkosLauncher")

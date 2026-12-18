@@ -1,0 +1,19 @@
+// BÖRÜ bulut köprüsü (TÜRKOS V3): yalnızca INTERNET izni olan ayrı uygulama.
+// BoruService'in internet izni yoktur; kullanıcı onayladığı metni bu uygulama gönderir.
+// DURUM: AOSP ağacında henüz DERLENMEDİ (doğrulanmadı).
+android_app {
+    name: "BoruBulut",
+    srcs: [
+        "src/main/java/**/*.kt",
+        ":turkos-boru-aidl",
+    ],
+    resource_dirs: ["src/main/res"],
+    manifest: "src/main/AndroidManifest.xml",
+    static_libs: ["turkos-boru-core"],
+    sdk_version: "current",
+    min_sdk_version: "29",
+    // BoruService ile aynı anahtar: BORU_BULUT "signature" iznidir.
+    certificate: "platform",
+    privileged: false,
+    product_specific: true,
+}

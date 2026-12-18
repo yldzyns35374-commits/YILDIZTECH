@@ -47,7 +47,18 @@ object BoruCekirdegi {
             // BÖRÜ'ye özel hafızanın yalnızca YAZMA yüzü verilir
             ozelHafiza = ozelHafiza(context),
             kisayollar = kisayollar(context),
+            bulutVar = { bulutKurulu(context.applicationContext) },
         ).also { asistanOrnegi = it }
+
+    const val BULUT_PAKETI = "tech.yildiz.turkos.boru.bulut"
+
+    fun bulutNiyeti(): Intent = Intent("tech.yildiz.turkos.boru.bulut.BAGLAN").setPackage(BULUT_PAKETI)
+
+    fun bulutAyarNiyeti(): Intent = Intent().setClassName(BULUT_PAKETI, "tech.yildiz.turkos.bulut.AyarActivity")
+
+    /** BoruBulut kurulu mu? Değilse BÖRÜ bulutu hiç önermez. */
+    fun bulutKurulu(context: Context): Boolean =
+        context.packageManager.resolveService(bulutNiyeti(), 0) != null
 
     @Synchronized
     fun kisayollar(context: Context): DosyaKisayolDeposu =

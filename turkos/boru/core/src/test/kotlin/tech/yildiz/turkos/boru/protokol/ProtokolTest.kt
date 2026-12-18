@@ -53,4 +53,17 @@ class ProtokolTest {
         assertNull(bozuk({ this["numara"] = "112;rm" }, ornekler[6]))
         assertNull(bozuk({ this["numara"] = "12" }, ornekler[6]))
     }
+
+    @Test
+    fun bulutOnizlemesiGidisDonusVeDogrulama() {
+        val y = tech.yildiz.turkos.boru.Yanit.BulutOnizleme("0123456789abcdef0123456789abcdef", "Kuantum nedir", "Sorayım mı?")
+        assertEquals(y, Protokol.coz(Protokol.kodla(y)))
+        val m = Protokol.kodla(y)
+        for (bozuk in listOf(
+            m + ("kimlik" to "../../etc"), m + ("kimlik" to "0123"), m + ("gonderilecek" to ""),
+            m + ("gonderilecek" to "x".repeat(501)), m - "kimlik",
+        )) {
+            assertEquals(null, Protokol.coz(bozuk))
+        }
+    }
 }

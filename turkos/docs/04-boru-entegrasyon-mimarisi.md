@@ -114,6 +114,7 @@ Diğer savunmalar:
 | `KISISEL_VERI` | **evet** | kapalı | "rehberimi göster" (V3) |
 | `DOSYA` | **evet** | kapalı | belge özetleme (V3) |
 | `AG_SES_TANIMA` | **evet** | kapalı | Cihaz üstü Türkçe tanıma yoksa sesin ağ tabanlı tanıyıcıya gitmesi (V2) |
+| `BULUT` | **evet** | kapalı | Anlaşılmayan soruyu kullanıcının kendi BÖRÜ sunucusuna sormak; her gönderimde ayrıca önizleme (V3) |
 
 Kurallar (V1'de kodda uygulanmış ve test edilmiştir):
 - Hassas yetki için kayıt yoksa sonuç **ret**tir.
@@ -202,6 +203,64 @@ eylemidir; izin kapısından geçmez.
    Önerdiği iyileştirmeler (yeni kural, yeniden eğitilmiş model) şu yoldan geçer:
    öneri → izole ortamda değerlendirme → otomatik testler → geliştirici incelemesi →
    imzalı sürüm → OTA. Model dosyaları da imzalıdır; imzası tutmayan model yüklenmez.
+
+## 4.6.1 İsteğe bağlı bulut bağlantısı (V3) ✅ kodda, testli; cihazda ve gerçek sunucuyla doğrulanmadı
+
+BÖRÜ'nün anlamadığı bir cümle, kullanıcı isterse **kullanıcının kendi** BÖRÜ sunucusuna
+(`server/ai`, `POST /ask`) sorulabilir. Tasarımın ilkesi: hiçbir şey kullanıcı onu
+**görmeden ve tek tek onaylamadan** cihazdan çıkmaz.
+
+```mermaid
+sequenceDiagram
+    actor K as Kullanıcı
+    participant L as Launcher
+    participant S as BoruService (INTERNET izni YOK)
+    participant O as Önizleme (BoruService)
+    participant B as BoruBulut (yalnızca INTERNET)
+    participant Y as Kullanıcının sunucusu (https)
+    K->>L: "kuantum bilgisayar nedir"
+    L->>S: isle(metin)
+    S->>S: kural + hafıza + model anlamadı; BULUT yetkisi açık mı?
+    S-->>L: BulutOnizleme(kimlik) — metin kuyrukta, 5 dk, tek kullanımlık
+    L->>O: kimlik (metin taşınmaz)
+    O->>K: gidecek metnin TAMAMI + hedef sunucu + kişisel bilgi uyarısı
+    K->>O: Gönder
+    O->>S: yetkiyi yeniden denetle + denetim kaydı
+    O->>B: sor(metin) · IBoruBulut (BORU_BULUT signature izni)
+    B->>Y: POST /ask {"text": ...} · Basic auth · yönlendirme izlenmez
+    Y-->>B: {"answer"/"reply": ...}
+    B-->>O: yanıt
+    O-->>L: Yanit.Bilgi — yalnızca metin
+```
+
+- **Varsayılan kapalı, iki kat onay:** `BULUT` hassas yetkisi yalnızca "BÖRÜ İzinleri"
+  ekranından açılır. Açık olsa bile **her** gönderim ayrıca önizleme ekranında "Gönder"e
+  dokunmayı gerektirir; yetki gönderim anında yeniden denetlenir.
+- **Ayrı APK:** İnternet izni yalnızca `BoruBulut`'tadır. BoruService ve Launcher'ın
+  internet izni yoktur. BoruBulut yalnızca `tech.yildiz.turkos.boru` paketinin çağrılarını
+  kabul eder; servis ve ayar ekranı `BORU_BULUT` (signature) iznisiz açılamaz.
+- **Önizlenen = gönderilen:** Gidecek metin istemciden değil BoruService'teki kuyruktan
+  okunur; istemci yalnızca 128 bitlik rastgele bir kimlik taşır. İstek tek kullanımlıktır;
+  "Gönderme" de isteği siler. Yalnızca kullanıcının cümlesi gider (en çok 500 karakter);
+  hafıza, uygulama listesi, konum veya cihaz bilgisi gitmez.
+- **Kişisel bilgi uyarısı:** e-posta, IBAN, T.C. kimlik ve telefon numarası benzeri
+  diziler önizlemede uyarı olarak gösterilir. Bu bir **uyarıdır, filtre değildir**; karar
+  kullanıcınındır.
+- **Yanıt yalnızca bilgidir:** Sunucudan gelen yanıt asla eyleme dönüşmez. Önizleme her zaman
+  `Yanit.Bilgi` döndürür; Launcher bu istekte eylem içeren bir yanıtı reddeder (testli).
+  Böylece ele geçirilmiş bir sunucu cihazda uygulama açamaz, numara çeviremez.
+- **Taşıma:** yalnızca `https` (`usesCleartextTraffic=false`, adreste kullanıcı bilgisi,
+  sorgu veya parça reddedilir), yönlendirme izlenmez, 10 sn zaman aşımı, yanıt en çok
+  16 KB okunur, sunucu hata gövdesi kullanıcıya gösterilmez.
+- **Kimlik bilgisi:** sunucu kullanıcı adı/şifresi BoruBulut'un özel uygulama depolamasında
+  (SharedPreferences, `allowBackup=false`) tutulur. **Keystore ile şifrelenmez**; root
+  erişimi olan biri okuyabilir. Bu, V3'te kalan bilinen bir eksiktir.
+- **Kullanıcıya açıklama:** Önizleme, sunucunun soruyu kendi ayarına göre başka bir yapay
+  zekâ hizmetine iletebileceğini söyler. Bu, kullanıcının sunucusundaki ayardır; TÜRKOS
+  bunu denetleyemez.
+- **Sunucu tarafı:** `server/ai` varsayılan olarak `127.0.0.1` üzerinde HTTP dinler. Telefondan
+  erişmek için önüne TLS sonlandıran bir ters vekil (ör. Caddy/nginx) konmalıdır; düz HTTP
+  adresi ayar ekranında reddedilir.
 
 ## 4.7 Sesli iletişim (V2) ✅ uygulandı, cihazda doğrulanmadı
 

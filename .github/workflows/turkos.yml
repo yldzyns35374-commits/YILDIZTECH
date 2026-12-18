@@ -27,7 +27,7 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.14.1-android-all
       # ubuntu-latest imajında Android SDK hazır gelir (ANDROID_HOME).
-      # boru-core testleri, Robolectric bileşen testleri, iki uygulamanın lint ve APK derlemesi.
+      # boru-core testleri, Robolectric bileşen testleri, üç uygulamanın lint ve APK derlemesi.
       - run: >-
           ./gradlew --no-daemon test lintDebug assembleDebug
           -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
@@ -37,6 +37,7 @@ jobs:
           path: |
             turkos/apps/TurkosLauncher/build/outputs/apk/debug/*.apk
             turkos/services/BoruService/build/outputs/apk/debug/*.apk
+            turkos/services/BoruBulut/build/outputs/apk/debug/*.apk
 
   scripts:
     runs-on: ubuntu-latest
@@ -49,4 +50,5 @@ jobs:
           test -f "$RUNNER_TEMP/aosp/device/turkos/AndroidProducts.mk"
           test -f "$RUNNER_TEMP/aosp/packages/apps/TurkosLauncher/Android.bp"
           test -f "$RUNNER_TEMP/aosp/packages/services/BoruService/Android.bp"
+          test -f "$RUNNER_TEMP/aosp/packages/services/BoruBulut/Android.bp"
           test -f "$RUNNER_TEMP/aosp/vendor/turkos/boru/protocol/Android.bp"

@@ -49,7 +49,7 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Araç çağırma sözleşmesi ve şema doğrulaması (kısıtlı JSON, izin listesi, aynı izin kapısı; `YerelModel` arayüzü) — **gerçek model bağlanmadı**
 - [x] Genel + şifreli özel hafıza (BÖRÜ yalnızca yazabilir; Keystore + BiometricPrompt ile okuma) — **Keystore/biyometri kısmı cihazda doğrulanmadı**
 - [x] Kullanıcı onaylı öğrenme (hafızadan soru yanıtlama, öğretilen kısayollar); öğrenilenleri görüntüleme/silme (BÖRÜ İzinleri ekranı)
-- İsteğe bağlı bulut bağlantısı (varsayılan kapalı, gönderim önizlemeli)
+- [x] İsteğe bağlı bulut bağlantısı (varsayılan kapalı, her gönderimde önizleme, internet izni ayrı `BoruBulut` APK'sında, yanıt yalnızca bilgi) — **gerçek sunucu ve cihazla denenmedi; sunucu şifresi henüz Keystore'suz**
 - Görüntü/ses algılama: yalnızca kullanıcı başlattığında, cihaz üstü
 - **Çıkış ölçütü:** internet kapalıyken BÖRÜ temel sorulara cevap verir; özel hafızanın
   kimlik doğrulamasız okunamadığı testle gösterilir; model yanıt gecikmesi hedefi

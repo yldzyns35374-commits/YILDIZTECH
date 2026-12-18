@@ -19,4 +19,5 @@ link() {  # link <kaynak> <aosp-içi-hedef>
 link "$TURKOS/aosp/device/turkos"      "device/turkos"
 link "$TURKOS/apps/TurkosLauncher"     "packages/apps/TurkosLauncher"
 link "$TURKOS/services/BoruService"    "packages/services/BoruService"
+link "$TURKOS/services/BoruBulut"      "packages/services/BoruBulut"
 link "$TURKOS/boru"                    "vendor/turkos/boru"

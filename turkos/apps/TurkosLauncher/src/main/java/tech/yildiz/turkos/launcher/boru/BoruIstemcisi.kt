@@ -26,6 +26,9 @@ object BoruAdresi {
 
     fun izinOnay(yetki: String) = Intent().setClassName(PAKET, IZIN_ONAY).putExtra(EK_YETKI, yetki)
     fun sesliKomut() = Intent().setClassName(PAKET, SESLI_KOMUT)
+    const val BULUT_ONIZLEME = "tech.yildiz.turkos.boru.servis.BulutOnizlemeActivity"
+    const val EK_BULUT_KIMLIK = "boru.bulut_kimlik"
+    fun bulutOnizleme(kimlik: String) = Intent().setClassName(PAKET, BULUT_ONIZLEME).putExtra(EK_BULUT_KIMLIK, kimlik)
 }
 
 /** Bundle → Yanit. Bozuk/eksik yanıt null döner; istemci tahminle eylem yapmaz. */

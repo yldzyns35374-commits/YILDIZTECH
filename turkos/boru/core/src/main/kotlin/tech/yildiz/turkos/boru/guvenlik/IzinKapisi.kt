@@ -22,6 +22,12 @@ enum class Yetki(val aciklama: String, val hassas: Boolean) {
 
     /** Cihaz üstü Türkçe tanıma yoksa sesin ağ tabanlı tanıyıcıya gönderilmesi. */
     AG_SES_TANIMA("Sesin internet üzerinden metne çevrilmesi", hassas = true),
+
+    /**
+     * BÖRÜ'nün anlamadığı soruları kullanıcının kendi BÖRÜ sunucusuna göndermek. Açık olsa bile
+     * her istek ayrıca önizlenir ve kullanıcı "Gönder" demeden hiçbir şey gitmez.
+     */
+    BULUT("Anlamadığım soruları kendi BÖRÜ sunucuna sormak (her seferinde önizlemeyle)", hassas = true),
 }
 
 /** İzin kararlarının kalıcı olarak saklandığı yer (uygulamada SharedPreferences). */

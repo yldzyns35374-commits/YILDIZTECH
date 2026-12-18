@@ -15,4 +15,5 @@
     <string name="asistan_adi">BÖRÜ</string>
     <string name="panel_ipucu">Mikrofona dokun ve konuş.</string>
     <string name="kapat">Kapat</string>
+    <string name="bulut_gonderilmedi">Tamam, sunucuya göndermedim.</string>
 </resources>

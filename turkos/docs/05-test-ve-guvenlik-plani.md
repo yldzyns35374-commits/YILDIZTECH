@@ -50,6 +50,26 @@ davranış yine de elle denenmelidir.
    dönülüp geri gelinince yeniden kilitlidir.
 6. Yeni parmak izi eklendikten sonra kayıtlar hâlâ açılabilir (`setInvalidatedByBiometricEnrollment(false)`).
 
+### Bulut elle kabul testleri (cihazda + kendi sunucunla)
+
+Hazırlık: `server/ai` önüne TLS'li bir ters vekil kurulur; BÖRÜ İzinleri → "Sunucu
+ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
+
+1. Yetki kapalıyken anlaşılmayan bir soru → "anlamadım"; sunucu günlüğünde istek **yok**.
+2. Yetki açık → önizleme açılır, metin ve hedef sunucu doğru görünür; "Gönderme" → sunucu
+   günlüğünde istek yok ✔.
+3. "Gönder" → sunucunun yanıtı metin olarak görünür ✔; BÖRÜ İzinleri denetim kaydında
+   "bulut gönderimi: <sunucu>" satırı vardır ✔.
+4. Önizleme ekranı açıkken geri tuşu → istek silinir; aynı kimlikle `adb shell am start` →
+   "geçerli değil" ✔.
+5. Sunucu `{"answer": "..."}` yerine bir eylem gibi görünen metin döndürse bile cihazda
+   hiçbir uygulama açılmaz ✔.
+6. `http://` adres kaydedilmeye çalışılınca ayar ekranı reddeder ✔; yanlış şifre →
+   "kullanıcı adı veya şifre yanlış" ✔; 3xx yönlendiren sunucu izlenmez ✔.
+7. Uçak modunda gönderim → zaman aşımı/bağlantı hatası, çökme yok.
+8. `adb shell dumpsys package tech.yildiz.turkos.boru | grep INTERNET` → boş;
+   `tech.yildiz.turkos.boru.bulut` için `android.permission.INTERNET` var.
+
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 
 1. İmaj açılır; ilk açılışta sistem dili Türkçe, saat dilimi Europe/Istanbul.
@@ -70,7 +90,7 @@ davranış yine de elle denenmelidir.
 | Onay penceresi | Tapjacking (üstüne şeffaf pencere çizip "İzin ver"e bastırma) | `filterTouchesWhenObscured` | V2 ✅ |
 | Eylem yanıtı | Bozuk/sahte yanıtla istenmeyen eylem, `tel:` ile MMI/USSD kodu çalıştırma | `Protokol.coz()` doğrulaması, numara yalnızca rakam, ACTION_DIAL (CALL_PHONE yok) | V2 ✅ |
 | Mikrofon | Arka planda dinleme, sesin habersiz buluta gitmesi | Bas-konuş, ekran görünmezse iptal; ağ tanıma ayrı onay | V2 ✅ |
-| Bulut | Verinin habersiz gönderilmesi, anahtar sızıntısı | Varsayılan kapalı; gönderim önizlemesi; anahtar Keystore'da; TLS | V3 |
+| Bulut | Verinin habersiz gönderilmesi, önizlenenden farklı metnin gitmesi, sunucunun cihazda eylem yaptırması, anahtar sızıntısı | Varsayılan kapalı hassas yetki + her gönderimde önizleme; metin servisin kuyruğundan, tek kullanımlık kimlikle; yanıt yalnızca bilgi; internet izni yalnızca ayrı `BoruBulut` APK'sında; yalnızca https, yönlendirme yok. Sunucu şifresi şimdilik Keystore'suz özel depolamada ⏳ | V3 ✅ (Keystore ⏳) |
 | Sistem imajı | Kurcalanmış imaj/önyükleme | Android Verified Boot (AVB) kendi anahtarlarımızla, kilitli önyükleyici | V5 |
 | Güncellemeler | Sahte veya eski (downgrade) güncelleme | İmzalı OTA, A/B bölümler, geri alma koruması (rollback index) | V5 |
 | İmza anahtarları | Sızıntı | Çevrimdışı üretim, depoya asla girmez, CI gizli tarama | V1'den itibaren kural |
@@ -101,6 +121,9 @@ davranış yine de elle denenmelidir.
    döndürürse başlatıcı `NullPointerException` ile çöküyordu — HOME uygulaması çökünce
    ana ekran döngüye girer. Robolectric testleri ilk çalıştırmada buldu; artık bağlantı
    kurulmamış sayılıyor (`onNullBinding` de ele alındı) ve bunu bir test sınıyor.
+
+5. **API 33 gerektiren çağrı** (`InputStream.readNBytes`, BoruBulut yanıt okuması):
+   minSdk 29 cihazlarda çökerdi. Lint yakaladı; sınırlı okuma döngüsüyle değiştirildi.
 
 > Not: Eski web şifresi Git geçmişinde durmaktadır. Bu şifre başka bir yerde de
 > kullanıldıysa değiştirilmelidir.

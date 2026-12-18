@@ -15,7 +15,8 @@ PRODUCT_SYSTEM_PROPERTIES += \
 # --- TÜRKOS uygulamaları ---
 PRODUCT_PACKAGES += \
     TurkosLauncher \
-    BoruService
+    BoruService \
+    BoruBulut
 
 # BoruService için özel SELinux alanı (taslak). İlk başarılı AOSP derlemesinden sonra
 # etkinleştirilecek; doğrulanmadan açılırsa derlemeyi kırabilir. Bkz. sepolicy/README.md

@@ -28,6 +28,10 @@ class IzinlerActivity : Activity() {
         }
         findViewById<Button>(R.id.genel_hafizayi_sil).setOnClickListener { genelHafizayiSilOnayi() }
         findViewById<Button>(R.id.kisayollari_sil).setOnClickListener { kisayollariSilOnayi() }
+        findViewById<Button>(R.id.bulut_sunucu_ayarlari).apply {
+            visibility = if (BoruCekirdegi.bulutKurulu(this@IzinlerActivity)) android.view.View.VISIBLE else android.view.View.GONE
+            setOnClickListener { startActivity(BoruCekirdegi.bulutAyarNiyeti()) }
+        }
     }
 
     private fun kisayollariGoster() {

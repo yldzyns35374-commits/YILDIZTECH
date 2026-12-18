@@ -13,6 +13,17 @@
 
     <!-- Yalnızca sesli komut ekranı açıkken, kullanıcının iki ayrı onayından sonra kullanılır. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!--
+      Bulut köprüsü (BoruBulut) ile aynı tanım; kurulum sırası önemli olmasın. BoruService'in
+      kendisinin INTERNET izni YOKTUR: ağ isteğini yalnızca BoruBulut yapar.
+    -->
+    <permission
+        android:name="tech.yildiz.turkos.permission.BORU_BULUT"
+        android:description="@string/izin_bulut_aciklama"
+        android:label="@string/izin_bulut_etiket"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="tech.yildiz.turkos.permission.BORU_BULUT" />
+
     <!-- Özel hafızayı açarken parmak izi/yüz/PIN doğrulaması (normal izin) -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
@@ -26,6 +37,8 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- İsteğe bağlı bulut köprüsü -->
+        <package android:name="tech.yildiz.turkos.boru.bulut" />
     </queries>
 
     <application
@@ -48,6 +61,17 @@
         <!-- Hassas yetki onayı. Onay YALNIZCA burada verilir; AIDL'de onay yöntemi yoktur. -->
         <activity
             android:name=".IzinOnayActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <!--
+          Bulut gönderim önizlemesi: tam olarak ne gideceğini ve nereye gideceğini gösterir.
+          Gönderilecek metin istemciden DEĞİL, BoruService'in kuyruğundan okunur.
+        -->
+        <activity
+            android:name=".BulutOnizlemeActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:permission="tech.yildiz.turkos.permission.BORU"

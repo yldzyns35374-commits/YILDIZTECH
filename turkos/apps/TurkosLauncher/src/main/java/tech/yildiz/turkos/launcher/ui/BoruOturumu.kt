@@ -99,6 +99,15 @@ class BoruOturumu(
                 sonSesliMetin = metin
                 isle(veri.extras?.boruYanit(), metin ?: "", sesli = true)
             }
+            ISTEK_BULUT -> {
+                val yanit = if (sonuc == Activity.RESULT_OK) veri?.extras?.boruYanit() else null
+                when {
+                    sonuc != Activity.RESULT_OK -> goster(etkinlik.getString(R.string.bulut_gonderilmedi), bekleyenSesli)
+                    // Bulut yanıtı YALNIZCA bilgidir; eylem içeren bir yanıt asla yürütülmez.
+                    yanit is Yanit.Bilgi -> goster(yanit.mesaj, bekleyenSesli)
+                    else -> goster(etkinlik.getString(R.string.yanit_bozuk), bekleyenSesli)
+                }
+            }
             else -> return false
         }
         return true
@@ -111,6 +120,12 @@ class BoruOturumu(
             is Yanit.Yurut -> {
                 goster(yanit.mesaj, sesli && yanit.eylem != Eylem.SesliDinlemeBaslat)
                 yurut(yanit.eylem)
+            }
+            // Gönderilecek metni Launcher değil, BoruService'in önizleme ekranı gösterir ve gönderir.
+            is Yanit.BulutOnizleme -> {
+                bekleyenSesli = sesli
+                goster(yanit.mesaj, sesli)
+                baslatSonuclu(BoruAdresi.bulutOnizleme(yanit.kimlik), ISTEK_BULUT)
             }
             is Yanit.OnayGerekli -> {
                 bekleyenMetin = metin
@@ -212,5 +227,6 @@ class BoruOturumu(
     companion object {
         const val ISTEK_ONAY = 10
         const val ISTEK_SES = 11
+        const val ISTEK_BULUT = 12
     }
 }

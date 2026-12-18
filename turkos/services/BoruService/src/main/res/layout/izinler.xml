@@ -24,6 +24,14 @@
             android:layout_marginTop="16dp"
             android:orientation="vertical" />
 
+        <Button
+            android:id="@+id/bulut_sunucu_ayarlari"
+            style="@android:style/Widget.DeviceDefault.Button.Borderless.Colored"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/bulut_sunucu_ayarlari"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
