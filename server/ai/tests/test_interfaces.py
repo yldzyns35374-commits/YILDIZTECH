@@ -162,3 +162,22 @@ def test_memory_delete_and_connections_closed(tmp_path):
 
 def test_brain_module_exports():
     assert boru_brain.UNKNOWN_REPLY.startswith("Bunu henüz")
+
+
+# --- oyun ---
+def test_game_command_points_to_game(make_brain):
+    brain = make_brain()
+    for text in ("oyun aç", "Oyunu açar mısın", "kızak oyna", "oyna"):
+        assert "/oyun" in brain.handle(text).text
+    assert brain.handle("oyuncak 2 + 2").text == "2 + 2 = 4"
+
+
+def test_web_serves_game(client):
+    import base64
+
+    token = base64.b64encode(f"{web.BORU_USER}:{web.BORU_PASS}".encode()).decode()
+    assert client.get("/oyun").status_code == 401
+    resp = client.get("/oyun", headers={"Authorization": f"Basic {token}"})
+    assert resp.status_code == 200
+    assert "Kızak Kapışması" in resp.get_data(as_text=True)
+    resp.close()

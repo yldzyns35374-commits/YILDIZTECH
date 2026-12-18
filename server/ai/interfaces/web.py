@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import threading
 import time
 from collections import defaultdict, deque
@@ -10,6 +11,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from server.ai.core import config
 from server.ai.core.boru_brain import BoruBrain
 from server.ai.core.memory_sqlite import SqliteMemory
+
+GAME_DIR = Path(__file__).resolve().parents[3] / "oyun"
 
 app = Flask(__name__)
 auth = HTTPBasicAuth()
@@ -170,6 +173,14 @@ HTML = """
         const data = await res.json();
         placeholder.classList.remove('typing');
         placeholder.textContent = data.reply || 'Cevap alınamadı.';
+        if ((data.reply || '').includes('/oyun')) {
+          const a = document.createElement('a');
+          a.href = '/oyun';
+          a.textContent = '🛷 Oyunu aç';
+          a.style.cssText = 'display:inline-block;margin-top:8px;padding:8px 14px;border-radius:12px;background:#ff3d6e;color:#fff;font-weight:700;text-decoration:none';
+          placeholder.appendChild(document.createElement('br'));
+          placeholder.appendChild(a);
+        }
       } catch (e) {
         placeholder.classList.remove('typing');
         placeholder.textContent = 'Hata: ' + e.message;
@@ -231,6 +242,15 @@ def ask():
 @auth.login_required
 def health():
     return jsonify({"status": "ok", "memory": len(memory.all())})
+
+
+@app.route("/oyun")
+@auth.login_required
+def oyun():
+    """Kızak Kapışması: tek dosyalık tarayıcı oyunu."""
+    if not (GAME_DIR / "index.html").is_file():
+        return jsonify({"error": "Oyun dosyası bulunamadı."}), 404
+    return send_from_directory(GAME_DIR, "index.html")
 
 
 @app.route("/static/<path:filename>")

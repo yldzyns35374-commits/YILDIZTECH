@@ -9,6 +9,7 @@ WORKDIR /app
 
 COPY pyproject.toml README.md ./
 COPY server ./server
+COPY oyun ./oyun
 COPY database/model ./database/model
 RUN pip install --no-cache-dir -e ".[prod]" \
     && useradd --create-home --uid 10001 boru \

@@ -37,6 +37,13 @@ MODE_PATTERN = re.compile(r"^mod\s*:\s*(\w+)$", re.IGNORECASE)
 MATH_PATTERN = re.compile(r"(\d+)\s*([\+\-\*/])\s*(\d+)")
 QUOTED_PATTERN = re.compile(r"['\"](.+?)['\"]")
 EXIT_WORDS = {"çık", "cik", "çik", "cık", "exit", "exıt", "quit", "q", "kapat", "bitir"}
+GAME_PATTERN = re.compile(
+    r"^(oyun|oyna|kızak)$|\b(oyun\w*|kızak\w*)\b.*\b(aç|ac|oyna\w*|başlat)", re.IGNORECASE
+)
+GAME_REPLY = (
+    "Kızak Kapışması hazır! 🛷 Web arayüzündeysen /oyun adresini aç. "
+    "Terminaldeysen oyun/index.html dosyasını tarayıcıda açabilirsin."
+)
 UNKNOWN_REPLY = "Bunu henüz bilmiyorum. Bana 'öğret: soru = cevap' şeklinde öğretebilirsin."
 NAME_SET_PATTERN = re.compile(
     r"^(?:benim\s+)?(?:adım|ismim)\s+(?!ne\b|nedir\b)(\w+)$", re.IGNORECASE
@@ -193,6 +200,8 @@ class BoruBrain:
             return Reply(respond("gecmis", text, 0, self.history)[0])
         if "saat kaç" in low:
             return Reply(respond("saat", text, 0, [])[0])
+        if GAME_PATTERN.search(low):
+            return Reply(GAME_REPLY)
         if "bugün günlerden" in low or "tarih" in low:
             return Reply(respond("tarih", text, 0, [])[0])
 
