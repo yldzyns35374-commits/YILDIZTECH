@@ -93,3 +93,8 @@ unutma süt al	hatirla:süt al
 ne hatırlıyorsun	hafiza-goster
 süt'ü unut	unut:süt
 her şeyi unut	hepsini-unut
+# --- Kısayol öğretme ---
+öğret: iş = slack aç	ogret:is=slack aç
+günaydın dediğimde müziği çal	ogret:gunaydin=müziği çal
+kısayolları göster	kisayol-goster
+kısayolu sil iş	kisayol-sil:is

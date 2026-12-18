@@ -37,4 +37,8 @@
     <string name="ozel_hepsini_sil">Özel hafızayı tamamen sil</string>
     <string name="ozel_hepsini_sil_aciklama">Tüm şifreli kayıtlar silinecek. Bu geri alınamaz.</string>
     <string name="sil">Sil</string>
+    <string name="kisayollar_baslik">Öğrettiğin kısayollar</string>
+    <string name="kisayol_yok">Henüz kısayol yok. Örnek: \"öğret: iş = slack aç\".</string>
+    <string name="kisayollari_sil">Tüm kısayolları sil</string>
+    <string name="kisayollari_sil_aciklama">Öğrettiğin tüm kısayollar silinecek.</string>
 </resources>

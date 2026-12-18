@@ -4,11 +4,11 @@
 
 | Düzey | Araç | Kapsam | Ne zaman | Durum |
 |---|---|---|---|---|
-| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 79 test |
+| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 90 test |
 | Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 141 test, kapsam %90 |
 | Kabuk betikleri | `bash -n`, shellcheck | `turkos/aosp/scripts` | her commit (CI) | ✅ V1'de var |
 | Android lint | `lintDebug` | Manifest, kaynaklar, API düzeyleri | her commit (CI) | ✅ V1'de var |
-| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt), asistan paneli (kendiliğinden dinlememe, ACTION_ASSIST yönlendirmesi), hafıza servisi (kalıcılık, Keystore yokken güvenli devre dışı kalma, FLAG_SECURE) | her commit (CI) | ✅ 38 test |
+| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt), asistan paneli (kendiliğinden dinlememe, ACTION_ASSIST yönlendirmesi), hafıza servisi (kalıcılık, Keystore yokken güvenli devre dışı kalma, FLAG_SECURE, kısayollar) | her commit (CI) | ✅ 40 test |
 | Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı. Robolectric gerçek sistem servislerini, gerçek mikrofonu, imza doğrulamasını ve süreçler arası binder'ı **sınamaz** |
 | Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
 | Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |

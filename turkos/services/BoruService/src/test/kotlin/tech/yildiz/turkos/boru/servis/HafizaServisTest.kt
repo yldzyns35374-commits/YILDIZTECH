@@ -74,4 +74,21 @@ class HafizaServisTest {
         val ekran = Robolectric.buildActivity(IzinlerActivity::class.java).setup().get()
         assertTrue(ekran.findViewById<TextView>(R.id.genel_hafiza).text.contains("süt al"))
     }
+
+    @Test
+    fun kisayolKaliciVeIzinlerEkranindaGorunur() {
+        sahteUygulamaEkle("Kamera", "com.android.camera2")
+        assertTrue(baglan().soyle("öğret: foto = kamera aç").startsWith("Öğrendim"))
+        BoruCekirdegi.testIcinSifirla()
+        assertTrue(baglan().isle("foto").yanit() is Yanit.Yurut)
+        val ekran = Robolectric.buildActivity(IzinlerActivity::class.java).setup().get()
+        assertTrue(ekran.findViewById<TextView>(R.id.kisayollar).text.contains("foto → kamera aç"))
+    }
+
+    @Test
+    fun hafizadanSoruServisUzerindenYanitlanir() {
+        val boru = baglan()
+        boru.soyle("hatırla: arabayı B2 katına park ettim")
+        assertTrue(boru.soyle("arabam nerede").contains("B2"))
+    }
 }

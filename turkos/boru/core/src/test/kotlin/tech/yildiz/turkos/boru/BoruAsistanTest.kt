@@ -8,6 +8,7 @@ import tech.yildiz.turkos.boru.guvenlik.BellekIzinDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.komut.Ayar
+import tech.yildiz.turkos.boru.komut.Komut
 import tech.yildiz.turkos.boru.komut.Uygulama
 import java.time.LocalDateTime
 
@@ -189,5 +190,48 @@ class BoruAsistanTest {
         a.isle("hatırla süt al", uygulamalar)
         a.isle("her şeyi unut", uygulamalar)
         assertTrue((a.isle("ne hatırlıyorsun", uygulamalar) as Yanit.Bilgi).mesaj.contains("süt al"))
+    }
+
+    // --- Onaylı öğrenme: hafızadan yanıt ve kısayollar ---
+
+    @Test
+    fun hafizadanSoruYanitlanir() {
+        val a = BoruAsistan(kapi)
+        a.isle("hatırla: annemin doğum günü 5 Mayıs", uygulamalar)
+        val y = (a.isle("annemin doğum günü ne zaman?", uygulamalar) as Yanit.Bilgi).mesaj
+        assertTrue(y, y.contains("5 Mayıs"))
+        // Bilinmeyen soru: uydurma yok, "anlayamadım"
+        assertTrue((a.isle("kardeşimin adı ne", uygulamalar) as Yanit.Bilgi).mesaj.startsWith("Anlayamadım"))
+    }
+
+    @Test
+    fun kisayolOgretilirVeIzinKapisindanGecer() {
+        val a = BoruAsistan(kapi)
+        assertTrue((a.isle("öğret: foto = kamera aç", uygulamalar) as Yanit.Bilgi).mesaj.startsWith("Öğrendim"))
+        val y = a.isle("foto", uygulamalar)
+        assertEquals(Eylem.UygulamaBaslat(kamera), (y as Yanit.Yurut).eylem)
+        assertTrue(kapi.denetimKaydi().last().neden.contains("kısayol: foto"))
+        // Hassas hedef: kısayol onayı ATLAYAMAZ
+        a.isle("öğret: kişiler = rehberimi göster", uygulamalar)
+        assertEquals(Yetki.KISISEL_VERI, (a.isle("kişiler", uygulamalar) as Yanit.OnayGerekli).yetki)
+    }
+
+    @Test
+    fun kisayolVarOlanKomutuGolgeleyemezVeAnlamsizHedefReddedilir() {
+        val a = BoruAsistan(kapi)
+        assertTrue((a.isle("öğret: saat kaç = kamera aç", uygulamalar) as Yanit.Bilgi).mesaj.contains("zaten"))
+        assertTrue((a.isle("öğret: x = zırva laf", uygulamalar) as Yanit.Bilgi).mesaj.contains("anlamadım"))
+        assertTrue((a.isle("öğret: y = öğret: z = kamera aç", uygulamalar) as Yanit.Bilgi).mesaj.contains("anlamadım"))
+        assertTrue((a.isle("öğret: sil = her şeyi unut", uygulamalar) as Yanit.Bilgi).mesaj.contains("anlamadım"))
+        assertEquals(Komut.Anlasilmadi.let { "Henüz" }, (a.isle("kısayolları göster", uygulamalar) as Yanit.Bilgi).mesaj.take(5))
+    }
+
+    @Test
+    fun kisayolSilinir() {
+        val a = BoruAsistan(kapi)
+        a.isle("öğret: foto = kamera aç", uygulamalar)
+        assertTrue((a.isle("kısayolları göster", uygulamalar) as Yanit.Bilgi).mesaj.contains("foto → kamera aç"))
+        assertTrue((a.isle("kısayolu sil foto", uygulamalar) as Yanit.Bilgi).mesaj.contains("sildim"))
+        assertTrue(a.isle("foto", uygulamalar) is Yanit.Bilgi)
     }
 }

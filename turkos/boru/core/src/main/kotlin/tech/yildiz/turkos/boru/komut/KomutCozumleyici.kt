@@ -48,6 +48,10 @@ sealed class Komut {
     data object HafizaGoster : Komut()
     data class Unut(val sorgu: String) : Komut()
     data object HepsiniUnut : Komut()
+    /** [tetik] normalize edilmiş, [komut] özgün yazımla. Boş alan = eksik/biçimsiz öğretme. */
+    data class Ogret(val tetik: String, val komut: String) : Komut()
+    data object KisayollariGoster : Komut()
+    data class KisayolSil(val tetik: String) : Komut()
     data class Desteklenmiyor(val neden: String) : Komut()
     data object Bos : Komut()
     data object Anlasilmadi : Komut()
@@ -110,6 +114,8 @@ object KomutCozumleyici {
         val kelimeler = n.split(' ')
 
         // Hafıza komutları açık kalıplara bağlıdır ("hatırla", "unut" ile başlar/biter); önce bakılır.
+        // Öğretme önce: "öğret: sil = her şeyi unut" bir unutma komutu DEĞİLDİR
+        OgretKomutlari.coz(metin, n)?.let { return it }
         HafizaKomutlari.coz(metin, n)?.let { return it }
 
         // Alarm ve zamanlayıcı "saat" kelimesini içerebilir; saat sorusundan önce bakılır.

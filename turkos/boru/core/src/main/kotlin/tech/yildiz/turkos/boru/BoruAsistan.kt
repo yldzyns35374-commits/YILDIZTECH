@@ -4,7 +4,11 @@ import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.hafiza.BellekGenelHafiza
 import tech.yildiz.turkos.boru.hafiza.GenelHafiza
+import tech.yildiz.turkos.boru.hafiza.HafizaArama
 import tech.yildiz.turkos.boru.hafiza.HafizaKaydi
+import tech.yildiz.turkos.boru.hafiza.BellekKisayolDeposu
+import tech.yildiz.turkos.boru.hafiza.Kisayol
+import tech.yildiz.turkos.boru.hafiza.KisayolDeposu
 import tech.yildiz.turkos.boru.hafiza.OzelHafizaYazici
 import tech.yildiz.turkos.boru.komut.Ayar
 import tech.yildiz.turkos.boru.komut.Komut
@@ -61,6 +65,7 @@ class BoruAsistan(
     private val hafiza: GenelHafiza = BellekGenelHafiza(),
     /** null: özel hafıza bu cihazda yok. BÖRÜ yalnızca YAZABİLİR, okuyamaz (bkz. [OzelHafizaYazici]). */
     private val ozelHafiza: OzelHafizaYazici? = null,
+    private val kisayollar: KisayolDeposu = BellekKisayolDeposu(),
 ) {
     private val tr = Locale.forLanguageTag("tr")
 
@@ -72,17 +77,55 @@ class BoruAsistan(
      * [cagiran]: denetim kaydına yazılacak istemci (ör. paket adı).
      */
     fun isle(metin: String, uygulamalar: List<Uygulama>, cagiran: String = "yerel"): Yanit {
+        // Öğretilen kısayol: tam eşleşme, tek adım genişletme (kısayol kısayola dönüşmez)
+        kisayollar.bul(KomutCozumleyici.normalize(metin))?.let { k ->
+            val genis = KomutCozumleyici.coz(k.komut, uygulamalar)
+            if (kisayolHedefiUygun(genis)) return komutuIsle(genis, "$cagiran (kısayol: ${k.tetik})", uygulamalar)
+        }
         val kural = KomutCozumleyici.coz(metin, uygulamalar)
-        if (kural != Komut.Anlasilmadi) return komutuIsle(kural, cagiran)
+        if (kural != Komut.Anlasilmadi) return komutuIsle(kural, cagiran, uygulamalar)
+        // Genel hafızadan soru yanıtı (özel hafıza asla aranmaz)
+        if (HafizaArama.soruMu(metin)) {
+            val bulunan = HafizaArama.ara(metin, hafiza.hepsi())
+            if (bulunan.isNotEmpty()) {
+                return Yanit.Bilgi("Hatırladığım:\n" + bulunan.joinToString("\n") { "• ${it.metin}" })
+            }
+        }
         val cikti = try {
             model.aracSec(metin.take(MODEL_GIRDI_SINIRI), AracSozlesmesi.semaMetni())
         } catch (e: RuntimeException) {
             null // model hatası BÖRÜ'yü düşürmez; "anlayamadım" denir
         }
-        return komutuIsle(AracSozlesmesi.coz(cikti, uygulamalar), "$cagiran (model)")
+        return komutuIsle(AracSozlesmesi.coz(cikti, uygulamalar), "$cagiran (model)", uygulamalar)
     }
 
-    private fun komutuIsle(k: Komut, cagiran: String): Yanit =
+    /** Kısayol yalnızca bir eyleme/bilgiye genişleyebilir; öğretme/silme komutlarına değil. */
+    private fun kisayolHedefiUygun(k: Komut) = when (k) {
+        Komut.Anlasilmadi, Komut.Bos, is Komut.Ogret, is Komut.KisayolSil, Komut.KisayollariGoster,
+        is Komut.Unut, Komut.HepsiniUnut -> false
+        else -> true
+    }
+
+    private fun ogret(k: Komut.Ogret, uygulamalar: List<Uygulama>): Yanit {
+        if (k.tetik.isBlank() || k.komut.isBlank()) {
+            return Yanit.Bilgi("Şöyle öğretebilirsin: \"öğret: iş = slack aç\" ya da \"iş dediğimde slack aç\".")
+        }
+        if (k.tetik.length > 40 || k.komut.length > 100) return Yanit.Bilgi("Kısayol çok uzun.")
+        // Var olan bir komut kısayolla gölgelenemez ("saat kaç" başka bir şeye dönüşemez)
+        if (KomutCozumleyici.coz(k.tetik, uygulamalar) != Komut.Anlasilmadi) {
+            return Yanit.Bilgi("\"${k.tetik}\" zaten bildiğim bir komut; başka bir anlam veremem.")
+        }
+        if (!kisayolHedefiUygun(KomutCozumleyici.coz(k.komut, uygulamalar))) {
+            return Yanit.Bilgi("\"${k.komut}\" komutunu anlamadım, bu yüzden kısayol yapamam.")
+        }
+        return if (kisayollar.ekle(Kisayol(k.tetik, k.komut))) {
+            Yanit.Bilgi("Öğrendim: \"${k.tetik}\" dediğinde \"${k.komut}\" yapacağım. Silmek için: \"kısayolu sil ${k.tetik}\".")
+        } else {
+            Yanit.Bilgi("En fazla 50 kısayol öğrenebilirim; önce birini sil.")
+        }
+    }
+
+    private fun komutuIsle(k: Komut, cagiran: String, uygulamalar: List<Uygulama>): Yanit =
         when (k) {
             is Komut.UygulamaAc -> yetkiyle(Yetki.UYGULAMA_ACMA, "$cagiran: uygulama aç ${k.uygulama.paket}") {
                 Yanit.Yurut(Eylem.UygulamaBaslat(k.uygulama), "${k.uygulama.etiket} açılıyor.")
@@ -129,6 +172,19 @@ class BoruAsistan(
             Komut.HepsiniUnut -> Yanit.Bilgi(
                 "Tüm hafızayı silmek geri alınamaz; bunu yalnızca \"BÖRÜ İzinleri\" ekranındaki düğmeyle yapabilirsin.",
             )
+            is Komut.Ogret -> ogret(k, uygulamalar)
+            Komut.KisayollariGoster -> kisayollar.hepsi().let { l ->
+                if (l.isEmpty()) {
+                    Yanit.Bilgi("Henüz kısayol öğretmedin. Örnek: \"öğret: iş = slack aç\".")
+                } else {
+                    Yanit.Bilgi("Kısayolların:\n" + l.joinToString("\n") { "• ${it.tetik} → ${it.komut}" })
+                }
+            }
+            is Komut.KisayolSil -> if (kisayollar.sil(k.tetik)) {
+                Yanit.Bilgi("\"${k.tetik}\" kısayolunu sildim.")
+            } else {
+                Yanit.Bilgi("\"${k.tetik}\" diye bir kısayol yok.")
+            }
             is Komut.Desteklenmiyor -> Yanit.Bilgi(k.neden)
             Komut.Bos -> Yanit.Bilgi("Bir şey yazmadın.")
             Komut.Anlasilmadi -> Yanit.Bilgi(

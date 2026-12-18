@@ -183,9 +183,19 @@ eylemidir; izin kapısından geçmez.
 
 ## 4.6 Öğrenme ve güvenli kendini geliştirme
 
-1. **Kullanıcı onaylı öğrenme:** BÖRÜ yalnızca kullanıcının onayladığı örneklerden öğrenir
-   (mevcut Python BÖRÜ'deki `düzelt:` / `öğret:` modeli). Öğrenilen her şey listelenebilir
-   ve silinebilir.
+1. **Kullanıcı onaylı öğrenme** ✅ *(kodda, testli)*: BÖRÜ yalnızca kullanıcının açıkça
+   söylediğinden öğrenir. Arka planda gözlem yapmaz.
+   - **Hafızadan yanıt:** "hatırla: annemin doğum günü 5 Mayıs" → "annemin doğum günü ne zaman?"
+     sorusuna kayıt aynen gösterilir. Yalnızca soru biçimli cümlelerde ve yalnızca genel
+     hafızada aranır; içerik kelimelerinin yarısından fazlası eşleşmezse yanıt yoktur
+     (uydurma yok). Sıra: kural çözümleyici → hafıza → yerel model.
+   - **Kısayollar:** "öğret: iş = slack aç" ya da "iş dediğimde slack aç". Kısayol yalnızca
+     metin genişletmesidir. Genişleyen komut kural çözümleyiciden ve **aynı izin kapısından**
+     geçer, denetimde "(kısayol: iş)" olarak görünür. Var olan bir komut gölgelenemez
+     ("saat kaç" yeniden tanımlanamaz). Hedef öğretme, silme ya da anlaşılmayan bir komut
+     olamaz. Genişletme tek adımdır; en fazla 50 kısayol tutulur.
+   - Öğrenilen her şey "BÖRÜ İzinleri" ekranında listelenir ve silinebilir. Sesle de
+     silinebilir ("kısayolu sil iş", "sütü unut").
 2. **Alışkanlık öğrenme (V4):** varsayılan kapalı; açıldığında yalnızca cihazda, toplu
    istatistik olarak (ör. "sabah 8'de genelde haritalar açılıyor"), ham içerik saklanmaz.
 3. **Kendini geliştirme sınırı:** BÖRÜ kendi kodunu veya izin listesini **değiştiremez**.

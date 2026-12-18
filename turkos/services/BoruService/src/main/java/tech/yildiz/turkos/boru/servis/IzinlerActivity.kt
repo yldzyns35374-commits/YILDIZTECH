@@ -27,6 +27,30 @@ class IzinlerActivity : Activity() {
             startActivity(Intent(this, OzelHafizaActivity::class.java))
         }
         findViewById<Button>(R.id.genel_hafizayi_sil).setOnClickListener { genelHafizayiSilOnayi() }
+        findViewById<Button>(R.id.kisayollari_sil).setOnClickListener { kisayollariSilOnayi() }
+    }
+
+    private fun kisayollariGoster() {
+        val liste = BoruCekirdegi.kisayollar(this).hepsi()
+        findViewById<TextView>(R.id.kisayollar).text = if (liste.isEmpty()) {
+            getString(R.string.kisayol_yok)
+        } else {
+            liste.joinToString("\n") { "• ${it.tetik} → ${it.komut}" }
+        }
+        findViewById<Button>(R.id.kisayollari_sil).isEnabled = liste.isNotEmpty()
+    }
+
+    private fun kisayollariSilOnayi() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.kisayollari_sil)
+            .setMessage(R.string.kisayollari_sil_aciklama)
+            .setNegativeButton(R.string.izin_verme, null)
+            .setPositiveButton(R.string.sil) { _, _ ->
+                BoruCekirdegi.kisayollar(this).temizle()
+                kisayollariGoster()
+            }
+            .show()
+            .getButton(AlertDialog.BUTTON_POSITIVE).filterTouchesWhenObscured = true
     }
 
     private fun genelHafizaGoster() {
@@ -77,6 +101,7 @@ class IzinlerActivity : Activity() {
         }
         kayitlariGoster()
         genelHafizaGoster()
+        kisayollariGoster()
     }
 
     private fun kayitlariGoster() {

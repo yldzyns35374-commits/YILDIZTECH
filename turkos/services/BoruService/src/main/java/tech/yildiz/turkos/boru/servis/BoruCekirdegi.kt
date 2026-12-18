@@ -10,6 +10,7 @@ import tech.yildiz.turkos.boru.BoruAsistan
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.DosyaDenetimDeposu
 import tech.yildiz.turkos.boru.hafiza.DosyaGenelHafiza
+import tech.yildiz.turkos.boru.hafiza.DosyaKisayolDeposu
 import tech.yildiz.turkos.boru.hafiza.OzelHafizaDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinDeposu
 import tech.yildiz.turkos.boru.guvenlik.IzinKapisi
@@ -28,6 +29,7 @@ object BoruCekirdegi {
     @Volatile private var asistanOrnegi: BoruAsistan? = null
     @Volatile private var hafizaOrnegi: DosyaGenelHafiza? = null
     @Volatile private var ozelOrnegi: OzelHafizaDeposu? = null
+    @Volatile private var kisayolOrnegi: DosyaKisayolDeposu? = null
 
     @Synchronized
     fun kapi(context: Context): IzinKapisi =
@@ -44,7 +46,13 @@ object BoruCekirdegi {
             hafiza = hafiza(context),
             // BÖRÜ'ye özel hafızanın yalnızca YAZMA yüzü verilir
             ozelHafiza = ozelHafiza(context),
+            kisayollar = kisayollar(context),
         ).also { asistanOrnegi = it }
+
+    @Synchronized
+    fun kisayollar(context: Context): DosyaKisayolDeposu =
+        kisayolOrnegi ?: DosyaKisayolDeposu(File(context.applicationContext.noBackupFilesDir, "boru_kisayollar.txt"))
+            .also { kisayolOrnegi = it }
 
     @Synchronized
     fun hafiza(context: Context): DosyaGenelHafiza =
@@ -68,6 +76,7 @@ object BoruCekirdegi {
         asistanOrnegi = null
         hafizaOrnegi = null
         ozelOrnegi = null
+        kisayolOrnegi = null
     }
 
     /** Uygulama adlarını servis kendisi okur; istemcinin gönderdiği listeye güvenilmez. */

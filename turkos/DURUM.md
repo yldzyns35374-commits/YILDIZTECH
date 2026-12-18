@@ -6,12 +6,12 @@
 
 | Ne | Sonuç |
 |---|---|
-| `boru-core` birim testleri | ✅ **79/79** (KomutCozumleyici 12, BoruAsistan 20, IzinKapisi 6, DosyaDenetimDeposu 6, Hafıza 6, SesTanima 5, SayiKelimeleri 4, HafizaKomutlari 4, KisitliJson 4, AracSozlesmesi 4, Protokol 3, Sağlamlık 3, Komut derlemi 2) |
-| **Türkçe komut derlemi** (V2 çıkış ölçütünün metin → komut adımı) | ✅ Ana derlem 81/81 (hafıza komutları dahil). İlk ölçüm 62/74 (%83,8) idi: yazıyla sayılar ("yedide", "yarım saat"), rakama yapışık ekler ("7de", "112yi"), "önceki şarkıya geç" düzeltildi. **Ayrılmış küme** (çözümleyici ona bakılarak ayarlanmadı) ilk ölçümde **39/40 (%97,5)**. Not: iki derlemi de aynı geliştirici yazdı; gerçek kullanıcı cümleleri ve gerçek konuşma tanıma çıktısıyla ölçüm referans cihazda yapılacak |
+| `boru-core` birim testleri | ✅ **90/90** (BoruAsistan 24, KomutCozumleyici 12, Öğrenme 7, IzinKapisi 6, DosyaDenetimDeposu 6, Hafıza 6, SesTanima 5, SayiKelimeleri 4, HafizaKomutlari 4, KisitliJson 4, AracSozlesmesi 4, Protokol 3, Sağlamlık 3, Komut derlemi 2) |
+| **Türkçe komut derlemi** (V2 çıkış ölçütünün metin → komut adımı) | ✅ Ana derlem 85/85 (hafıza ve kısayol komutları dahil). İlk ölçüm 62/74 (%83,8) idi: yazıyla sayılar ("yedide", "yarım saat"), rakama yapışık ekler ("7de", "112yi"), "önceki şarkıya geç" düzeltildi. **Ayrılmış küme** (çözümleyici ona bakılarak ayarlanmadı) ilk ölçümde **39/40 (%97,5)**. Not: iki derlemi de aynı geliştirici yazdı; gerçek kullanıcı cümleleri ve gerçek konuşma tanıma çıktısıyla ölçüm referans cihazda yapılacak |
 | Bulanık sağlamlık testi | ✅ 5.000 rastgele girdi (sabit tohum): çökme yok, deterministik, protokolden bozulmadan geçer, onaysız hassas yetki verilmez. **İlk çalıştırmada gerçek bir çökme buldu** (Int'e sığmayan sayı), düzeltildi |
 | GitHub CI (`CI` + `TÜRKOS` iş akışları) | ✅ push'larda yeşil (Python testleri, Gradle test/lint/APK, betik kontrolleri) |
 | Launcher birim testleri (`UygulamaFiltresi`) | ✅ 5/5 |
-| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **38/38**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), hafıza servisi 5, Launcher yürütücüsü 9, asistan paneli 7. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
+| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **40/40**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), hafıza servisi 7, Launcher yürütücüsü 9, asistan paneli 7. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
 | APK'larda androidx yok | ✅ dex taramasıyla doğrulandı (AndroidX yalnızca test bağımlılığı; AOSP `Android.bp` ile aynı kaynaklar derlenir) |
 | `assembleDebug` | ✅ `BoruService-debug.apk` ve `TurkosLauncher-debug.apk` (~2,5 MB) |
 | `lintDebug` (iki uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
@@ -23,6 +23,8 @@
 | **V3 temeli: araç çağırma sözleşmesi** | ✅ Model çıktısı kısıtlı JSON + izin listesiyle doğrulanır, aynı izin kapısından geçer; 20.000 rastgele girdide ayrıştırıcı istisna fırlatmadı. **Gerçek bir yerel model yok**: varsayılan `ModelYok` |
 
 | **Hafıza** (genel + şifreli özel) | ✅ Çekirdek: komutlar, kalıcı genel hafıza, RSA-OAEP + AES-GCM hibrit şifreleme (yazılım anahtarıyla gidiş-dönüş, yanlış anahtar ve oynanmış veri reddi test edildi). BÖRÜ özel hafızayı tür düzeyinde okuyamaz. Servis: Keystore olmayan ortamda özel hafıza güvenle kapalı kalıyor, özel bilgi genel hafızaya düşmüyor |
+
+| **Onaylı öğrenme** | ✅ Hafızadan soru yanıtlama (uydurmasız, yalnızca genel hafıza) ve öğretilen kısayollar. Kısayol izin kapısını atlayamıyor, var olan komutu gölgeleyemiyor (testli). Testler bir sıralama hatası buldu ("öğret: sil = her şeyi unut" silme sanılıyordu), düzeltildi |
 
 ## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 
