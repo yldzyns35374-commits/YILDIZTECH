@@ -11,6 +11,8 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.AlarmClock
+import android.text.Editable
+import android.text.TextWatcher
 import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
@@ -22,6 +24,7 @@ import android.widget.EditText
 import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.ImageView
+import android.widget.PopupMenu
 import android.widget.TextView
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
@@ -47,7 +50,11 @@ class AnaEkranActivity : Activity() {
     private lateinit var boru: BoruIstemcisi
     private lateinit var seslendirici: Seslendirici
     private lateinit var yanitAlani: TextView
+    /** Tüm başlatılabilir uygulamalar ve arama kutusuna göre görünenler. */
+    private var tumUygulamalar: List<UygulamaOgesi> = emptyList()
     private var uygulamalar: List<UygulamaOgesi> = emptyList()
+    private lateinit var izgara: GridView
+    private lateinit var aramaKutusu: EditText
 
     /** Onay bekleyen komut: onay gelince yeniden gönderilir. */
     private var bekleyenMetin: String? = null
@@ -64,6 +71,22 @@ class AnaEkranActivity : Activity() {
         seslendirici = Seslendirici(this)
         boru = BoruIstemcisi(this)
         if (!boru.baglan()) yanitAlani.setText(R.string.servis_yok)
+
+        izgara = findViewById(R.id.uygulamalar)
+        // Simgeye dokunmak doğrudan kullanıcı eylemidir; BÖRÜ'den geçmez.
+        izgara.setOnItemClickListener { _, _, konum, _ ->
+            yurut(Eylem.UygulamaBaslat(uygulamalar[konum].uygulama))
+        }
+        izgara.setOnItemLongClickListener { _, gorunum, konum, _ ->
+            uygulamaMenusu(gorunum, uygulamalar[konum].uygulama)
+            true
+        }
+        aramaKutusu = findViewById(R.id.uygulama_ara)
+        aramaKutusu.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = izgarayiGuncelle()
+        })
 
         val girdi = findViewById<EditText>(R.id.boru_girdi)
         val gonder = {
@@ -98,15 +121,39 @@ class AnaEkranActivity : Activity() {
     private fun uygulamalariYukle() {
         val pm = packageManager
         val niyet = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        uygulamalar = pm.queryIntentActivities(niyet, PackageManager.MATCH_ALL)
+        tumUygulamalar = pm.queryIntentActivities(niyet, PackageManager.MATCH_ALL)
             .filter { it.activityInfo.packageName != packageName }
             .map { UygulamaOgesi.from(it, pm) }
+            .distinctBy { it.uygulama.paket }
             .sortedBy { it.uygulama.etiket.lowercase() }
-        val izgara = findViewById<GridView>(R.id.uygulamalar)
+        izgarayiGuncelle()
+    }
+
+    private fun izgarayiGuncelle() {
+        val ogeler = tumUygulamalar.associateBy { it.uygulama }
+        uygulamalar = UygulamaFiltresi.filtrele(tumUygulamalar.map { it.uygulama }, aramaKutusu.text.toString())
+            .mapNotNull { ogeler[it] }
         izgara.adapter = UygulamaAdapter(this, uygulamalar)
-        // Simgeye dokunmak doğrudan kullanıcı eylemidir; BÖRÜ'den geçmez.
-        izgara.setOnItemClickListener { _, _, konum, _ ->
-            yurut(Eylem.UygulamaBaslat(uygulamalar[konum].uygulama))
+    }
+
+    /** Uzun basma: uygulama bilgisi ve kaldırma (sistem onay penceresiyle). */
+    private fun uygulamaMenusu(baglanti: View, uygulama: Uygulama) {
+        PopupMenu(this, baglanti).apply {
+            menu.add(0, MENU_BILGI, 0, R.string.uygulama_bilgisi)
+            menu.add(0, MENU_KALDIR, 1, R.string.kaldir)
+            setOnMenuItemClickListener { oge ->
+                val niyet = when (oge.itemId) {
+                    MENU_BILGI -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    else -> Intent(Intent.ACTION_DELETE)
+                }.setData(Uri.fromParts("package", uygulama.paket, null))
+                try {
+                    startActivity(niyet)
+                } catch (e: ActivityNotFoundException) {
+                    yanitAlani.setText(R.string.acilamadi)
+                }
+                true
+            }
+            show()
         }
     }
 
@@ -251,12 +298,16 @@ class AnaEkranActivity : Activity() {
         Ayar.GENEL -> Settings.ACTION_SETTINGS
     }
 
-    @Deprecated("Ana ekranda geri tuşu hiçbir şey yapmaz.")
-    override fun onBackPressed() = Unit
+    @Deprecated("Ana ekranda geri tuşu yalnızca aramayı temizler.")
+    override fun onBackPressed() {
+        if (aramaKutusu.text.isNotEmpty()) aramaKutusu.text.clear()
+    }
 
     private companion object {
         const val ISTEK_ONAY = 10
         const val ISTEK_SES = 11
+        const val MENU_BILGI = 1
+        const val MENU_KALDIR = 2
     }
 }
 

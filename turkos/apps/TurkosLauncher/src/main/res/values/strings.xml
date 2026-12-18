@@ -4,6 +4,9 @@
     <string name="boru_ipucu">BÖRÜ\'ye yaz: "kamera aç", "wifi ayarları"…</string>
     <string name="gonder">Gönder</string>
     <string name="boru_merhaba">Merhaba, ben BÖRÜ. Ne yapmamı istersin?</string>
+    <string name="uygulama_ara">Uygulama ara</string>
+    <string name="uygulama_bilgisi">Uygulama bilgisi</string>
+    <string name="kaldir">Kaldır</string>
     <string name="sesli_komut">Sesli komut</string>
     <string name="servis_yok">BÖRÜ servisine bağlanılamadı. BÖRÜ uygulamasının kurulu ve TÜRKOS ile aynı anahtarla imzalı olduğundan emin ol.</string>
     <string name="yanit_bozuk">BÖRÜ\'den anlaşılmayan bir yanıt geldi; hiçbir şey yapmadım.</string>

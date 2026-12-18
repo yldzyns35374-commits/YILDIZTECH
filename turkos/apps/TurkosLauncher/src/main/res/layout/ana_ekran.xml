@@ -22,6 +22,21 @@
         android:textColor="@color/metin_ikincil"
         android:textSize="16sp" />
 
+    <EditText
+        android:id="@+id/uygulama_ara"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/kutu"
+        android:hint="@string/uygulama_ara"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:minHeight="48dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:textColor="@color/metin"
+        android:textColorHint="@color/metin_ikincil" />
+
     <GridView
         android:id="@+id/uygulamalar"
         android:layout_width="match_parent"

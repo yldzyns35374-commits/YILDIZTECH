@@ -9,6 +9,8 @@
     <uses-permission android:name="tech.yildiz.turkos.permission.BORU" />
     <!-- AlarmClock.ACTION_SET_ALARM / SET_TIMER için (normal izin, kullanıcıya sorulmaz) -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Uzun basma → Kaldır: sistemin kaldırma onay penceresini açar (normal izin) -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
         <package android:name="tech.yildiz.turkos.boru" />

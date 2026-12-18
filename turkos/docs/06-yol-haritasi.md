@@ -18,7 +18,7 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - Türkçe sistem dili ve saat dilimi varsayılan; Türkçe çeviri eksiklerinin listesi
 - Temel uygulamalar: AOSP'nin Telefon, Mesajlar, Kamera, Galeri, Ayarlar uygulamaları
   (yeniden yazmak yerine Türkçe ve tema uyumu)
-- Launcher: arama, uygulama çekmecesi, uzun basma menüsü, simge paketleri
+- Launcher: ~~arama~~ ✅, ~~uzun basma menüsü~~ ✅, uygulama çekmecesi, simge paketleri
 - CI: Gradle + Python + betik kontrolleri; AOSP derlemesi için kendi sunucumuzda gece derlemesi
 - **Çıkış ölçütü:** 5.1'deki V1 kabul testleri Cuttlefish'te geçer.
 

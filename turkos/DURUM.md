@@ -7,9 +7,10 @@
 | Ne | Sonuç |
 |---|---|
 | `boru-core` birim testleri | ✅ **43/43** (test yöntemi sayısı: KomutCozumleyici 12, BoruAsistan 11, IzinKapisi 6, DosyaDenetimDeposu 6, SesTanima 5, Protokol 3; yöntemlerin çoğu birden fazla durumu doğrular) |
+| Launcher birim testleri (`UygulamaFiltresi`) | ✅ 5/5 |
 | `assembleDebug` | ✅ `BoruService-debug.apk` ve `TurkosLauncher-debug.apk` (~2,5 MB) |
 | `lintDebug` (iki uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
-| APK izinleri (`aapt2`) | ✅ Launcher: yalnızca `BORU` (signature) + `SET_ALARM` (normal). BoruService: `RECORD_AUDIO`. Başka izin yok |
+| APK izinleri (`aapt2`) | ✅ Launcher: yalnızca `BORU` (signature) + `SET_ALARM`, `REQUEST_DELETE_PACKAGES` (normal). BoruService: `RECORD_AUDIO`. Başka izin yok |
 | `link_turkos.sh` | ✅ 4 bağ (device, launcher, BoruService, boru) sahte AOSP ağacında kuruldu |
 | Betikler: `bash -n` + `shellcheck` | ✅ temiz |
 | Python BÖRÜ (`server/ai`) | ✅ 120/120 test (bu turda değişmedi) |
@@ -33,6 +34,7 @@
 | `boru/core/.../komut/KomutCozumleyici.kt` | + alarm, zamanlayıcı, çeviricide numara, isimle arama (V3'e yönlendirir) |
 | `boru/core/.../guvenlik/IzinKapisi.kt` | + `ALARM_KURMA`, `ARAMA`, `AG_SES_TANIMA`; iş parçacığı güvenli |
 | `boru/core/.../guvenlik/DenetimDeposu.kt` | Kalıcı denetim kaydı (dosya, sınırlı, atomik sıkıştırma) |
+| Launcher arama + uzun basma | Türkçe duyarsız uygulama arama; "Uygulama bilgisi" / "Kaldır" (sistem onayıyla) |
 | Medya komutları | "müziği durdur", "sonraki şarkı", "sesi kıs"; Launcher medya tuşu/ses düzeyi |
 | `boru/core/.../protokol/Protokol.kt` | Yanıtın Bundle'a doğrulamalı kodlanması |
 | `boru/core/.../ses/SesTanima.kt` | Güvenli sesli komut akışı kararı, Türkçe hata mesajları |
@@ -47,7 +49,8 @@
 
 - **V2'den kalanlar:** asistan yüzeyi (güç tuşu paneli), UI Automator testleri,
   SELinux alanının etkinleştirilmesi, fiziksel referans cihaz
-- **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da arama, uygulama çekmecesi, uzun basma menüsü yok
+- **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da ayrı uygulama çekmecesi, simge paketleri yok
+  (arama kutusu ve uzun basma menüsü eklendi)
 - **V3:** yerel model, hafıza, kişisel veri erişimi, isimle arama, tamamen yerel (Vosk/whisper) ses tanıma
 - **V4–V5:** uygulama kapatma, doğrudan Wi-Fi kontrolü, SystemUI, OTA, doğrulanmış önyükleme
 
