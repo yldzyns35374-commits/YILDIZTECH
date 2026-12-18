@@ -641,3 +641,172 @@ def test_apk_kurulumu_yalnizca_tam_surumde():
     assert '"tam".equals(BuildConfig.DAGITIM)' in java and "canRequestPackageInstalls" in java
     assert "ACTION_MANAGE_UNKNOWN_APP_SOURCES" in java and "FLAG_GRANT_READ_URI_PERMISSION" in java
     assert "apkKurulabilir" in SOHBET_HTML and "Şimdi kur" in SOHBET_HTML
+
+
+# --------------------------------------------------------------- GitHub deposundan proje + PR
+
+
+@pytest.mark.parametrize(
+    "metin, beklenen",
+    [
+        ("https://github.com/kurt/oyun bunu geliştir", ("kurt", "oyun", None)),
+        ("github.com/kurt/oyun.git incele", ("kurt", "oyun", None)),
+        ("şuna bak github.com/a-b/c_d.e/tree/dev", ("a-b", "c_d.e", "dev")),
+        ("https://github.com/kurt", None),
+        ("merhaba", None),
+    ],
+)
+def test_depo_baglantisi(metin, beklenen):
+    assert gd.depo_baglantisi(metin) == beklenen
+
+
+class SahteDepo:
+    """Herkese açık bir depo: bilgi, commit, zipball; PR için git verisi."""
+
+    def __init__(self, dosyalar=None):
+        self.zip = _zip({f"kurt-oyun-abc123/{k.split('/', 1)[1]}": v
+                         for k, v in (dosyalar or _android()).items() if not k.startswith("Uyg/app/build/")
+                         and not k.startswith("Uyg/.gradle/")})  # fmt: skip
+        self.istekler = []
+        self.agac = None
+        self.ref = None
+        self.pr = None
+
+    def __call__(self, istek, zaman_asimi):
+        url, yontem = istek.full_url, istek.get_method()
+        self.istekler.append((yontem, url, istek.get_header("Authorization")))
+        govde = json.loads(istek.data) if istek.data else {}
+        yol = url.replace(gd.API, "")
+
+        def j(kod, veri):
+            return kod, json.dumps(veri).encode(), {}
+
+        if url == "https://codeload.example/zip":
+            return 200, self.zip, {}
+        if yol == "/repos/kurt/oyun":
+            return j(200, {"full_name": "kurt/oyun", "default_branch": "main", "size": 40,
+                           "private": False})  # fmt: skip
+        if yol == "/repos/kurt/yok":
+            return j(404, {})
+        if yol == "/repos/kurt/oyun/commits/main":
+            return j(200, {"sha": "abc123"})
+        if yol == "/repos/kurt/oyun/zipball/abc123":
+            return 302, b"", {"Location": "https://codeload.example/zip"}
+        if yol == "/repos/kurt/oyun/git/commits/abc123":
+            return j(200, {"tree": {"sha": "taban-agac"}})
+        if yol.endswith("/git/trees"):
+            self.agac = govde
+            return j(201, {"sha": "yeni-agac"})
+        if yol.endswith("/git/commits"):
+            self.commit = govde
+            return j(201, {"sha": "yeni-commit"})
+        if yol == "/repos/kurt/oyun/git/refs":
+            self.ref = govde
+            return j(201, {})
+        if yol == "/repos/kurt/oyun/pulls":
+            self.pr = govde
+            return j(201, {"html_url": "https://github.com/kurt/oyun/pull/7"})
+        raise AssertionError(f"beklenmeyen istek {yontem} {url}")
+
+
+def test_depo_indir_anahtarsiz(tmp_path, monkeypatch):
+    monkeypatch.delenv("BORU_GITHUB_ANAHTARI", raising=False)
+    sahte = SahteDepo()
+    monkeypatch.setattr(gd, "_ac", sahte)
+    kaynak, veri = gd.depo_indir("kurt", "oyun")
+    assert kaynak == {"depo": "kurt/oyun", "dal": "main", "sha": "abc123", "ozel": False}
+    p = pg.ac("oyun.zip", veri)
+    assert p.kok == "kurt-oyun-abc123/" and pg.tur_bul(p) == "android"
+    assert all(h is None for _, _, h in sahte.istekler)
+    with pytest.raises(gd.GitHubHatasi, match="anahtar"):
+        gd.depo_indir("kurt", "yok")
+
+
+def test_pr_yalnizca_degisen_dosyalari_gonderir(tmp_path, monkeypatch):
+    monkeypatch.setenv("BORU_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("BORU_GITHUB_ANAHTARI", "ghp_x")
+    sahte = SahteDepo()
+    monkeypatch.setattr(gd, "_ac", sahte)
+    kaynak, veri = gd.depo_indir("kurt", "oyun")
+    p = pg.ac("oyun.zip", veri)
+    durum = pg.yeni_durum(p, pg.analiz(p), [])
+    durum["kaynak"] = kaynak
+    pd = pg.ProjeDeposu()
+    pd.kaydet(3, p, durum, yeni=True)
+    assert "henüz değişiklik yok" in gd.pr_ac(3, pd, pg.Isler()).lower()
+    pg.madde_uygula(p, durum, next(m["no"] for m in durum["maddeler"] if m["kod"] == "target_sdk"))
+    pg.madde_uygula(p, durum, next(m["no"] for m in durum["maddeler"] if m["kod"] == "readme"))
+    pd.kaydet(3, p, durum)
+    sonuc = gd.pr_ac(3, pd, pg.Isler())
+    assert "pull/7" in sonuc and "2 dosya" in sonuc
+    assert sahte.agac["base_tree"] == "taban-agac"
+    assert sorted(e["path"] for e in sahte.agac["tree"]) == ["README.md", "app/build.gradle"]
+    assert sahte.commit["parents"] == ["abc123"]
+    assert sahte.ref["ref"].startswith("refs/heads/boru/gelistirme-")
+    assert sahte.pr["base"] == "main" and "README ekle" in sahte.pr["body"]
+    assert pd.al(3)[1]["kaynak"]["pr"].endswith("/pull/7")
+
+
+def test_zipten_gelen_projede_pr_yok(tmp_path, monkeypatch):
+    monkeypatch.setenv("BORU_DATA_DIR", str(tmp_path))
+    pd = _kayitli_proje()
+    assert "GitHub deposundan gelmedi" in gd.pr_ac(1, pd, pg.Isler())
+
+
+@pytest.mark.parametrize(
+    "metin", ["PR aç", "pull request aç", "değişiklikleri depoya gönder", "GitHub'a gönder"]
+)
+def test_pr_komutu(metin):
+    assert pg.komut_coz(metin) == ("pr", None)
+    assert pg.komut_coz("pr onayla") == ("pr_onay", None)
+
+
+def test_web_sohbetten_depo_ve_pr(ortam, monkeypatch):
+    c, _b, _m, _ = ortam
+    monkeypatch.setattr(pg, "_model", lambda model=None: model or Model("[]"))
+    sahte = SahteDepo()
+    monkeypatch.setattr(gd, "_ac", sahte)
+    monkeypatch.delenv("BORU_GITHUB_ANAHTARI", raising=False)
+    r = c.post("/ask", json={"text": "github.com/kurt/oyun bunu geliştir", "sohbet": None},
+               headers=H).get_json()  # fmt: skip
+    assert (
+        "Yapılacaklar listesi" in r["reply"] and "kurt/oyun" in r["reply"] and "PR aç" in r["reply"]
+    )
+    assert r["kod_projesi"]["depo"] is True and r.get(
+        "kod_projesi_is"
+    )  # "geliştir" → hepsini uygula
+    sid = r["sohbet"]
+    _bekle_bitsin(sid)
+    r = c.post("/ask", json={"text": "PR aç", "sohbet": sid}, headers=H).get_json()
+    assert r.get("github_anahtar")
+    monkeypatch.setenv("BORU_GITHUB_ANAHTARI", "ghp_x")
+    r = c.post("/ask", json={"text": "PR aç", "sohbet": sid}, headers=H).get_json()
+    assert r.get("kod_projesi_onay") == "pr" and "kurt/oyun" in r["reply"]
+    r = c.post(f"/v1/kod-proje/{sid}/komut", json={"komut": "pr_onay"}, headers=H).get_json()
+    assert r.get("kod_projesi_is")
+    _bekle_bitsin(sid)
+    d = c.get(f"/v1/kod-proje/{sid}/is", headers=H).get_json()
+    assert d["tur"] == "pr" and "pull/7" in d["sonuc"]
+    # bulunamayan depo hata mesajı verir, sohbet bozulmaz
+    r = c.post(
+        "/ask", json={"text": "github.com/kurt/yok incele", "sohbet": sid}, headers=H
+    ).get_json()
+    assert r["reply"].startswith("⚠️") and "bulunamadı" in r["reply"]
+
+
+def test_depo_sorusu_proje_akisina_girmez(ortam, monkeypatch):
+    c, _b, _m, _ = ortam
+    monkeypatch.setattr(
+        gd, "_ac", lambda *a: (_ for _ in ()).throw(AssertionError("indirme olmamalı"))
+    )
+    monkeypatch.setattr(web_mod(), "_baglantilari_oku", lambda s, sd, d=None: ([], []))
+    r = c.post(
+        "/ask", json={"text": "github.com/kurt/oyun ne işe yarar?", "sohbet": None}, headers=H
+    )
+    assert r.status_code == 200
+
+
+def web_mod():
+    from server.ai.interfaces import web
+
+    return web

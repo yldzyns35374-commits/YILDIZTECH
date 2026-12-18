@@ -2149,6 +2149,11 @@ SOHBET_HTML = """
         projeDugmesi(kutu, '🚀 Hepsini uygula', () => { kutu.remove(); projeKomut('hepsi'); });
         projeDugmesi(kutu, '📦 Zip olarak ver', () => projeKomut('zip'));
         if (son.kod_projesi.tur === 'android') projeDugmesi(kutu, '📲 APK yap', () => projeKomut('apk'));
+        if (son.kod_projesi.depo) projeDugmesi(kutu, '🔀 PR aç', () => projeKomut('pr'));
+      }
+      if (son.kod_projesi_onay === 'pr') {
+        projeDugmesi(kutu, '✅ Onaylıyorum, PR aç', () => { kutu.remove(); projeKomut('pr_onay'); });
+        projeDugmesi(kutu, 'Vazgeç', () => kutu.remove());
       }
       if (son.kod_projesi_onay === 'apk') {
         projeDugmesi(kutu, '✅ Onaylıyorum, derle', () => { kutu.remove(); projeKomut('apk_onay'); });

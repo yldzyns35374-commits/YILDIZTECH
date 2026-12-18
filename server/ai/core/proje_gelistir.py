@@ -922,6 +922,9 @@ def ozet_metni(proje: Proje, durum: dict, yz_var: bool = True) -> str:
     diller = ", ".join(f"{k} {v:,}".replace(",", ".") for k, v in a["diller"].items())
     s = [f"📦 **{proje.ad}** — {a['tur_adi']} projesi · {a['dosya']} dosya · "
          f"{a['satir']:,} satır".replace(",", ".") + (f" ({diller})" if diller else "")]  # fmt: skip
+    if durum.get("kaynak", {}).get("depo"):
+        k = durum["kaynak"]
+        s.append(f"🔗 Kaynak: **{k['depo']}** ({k['dal']} dalı, {k['sha'][:7]})")
     if a["gizli_dosyalar"]:
         s.append("🔒 Gizli dosyalar buldum, **buluta gönderilmedi**: "
                  + ", ".join(y.rsplit("/", 1)[-1] for y in a["gizli_dosyalar"][:5]))  # fmt: skip
@@ -930,7 +933,8 @@ def ozet_metni(proje: Proje, durum: dict, yz_var: bool = True) -> str:
     s.append("\n**📋 Yapılacaklar listesi**\n\n" + liste_metni(durum))
     s.append("\nNe yapayım? Örnek: **“1. maddeyi uygula”**, **“hepsini uygula”**, "
              "**“şuna karanlık tema ekle”**, **“zip olarak ver”**"
-             + (", **“APK yap”**" if a["tur"] == "android" else "") + ".")  # fmt: skip
+             + (", **“APK yap”**" if a["tur"] == "android" else "")
+             + (", **“PR aç”**" if durum.get("kaynak", {}).get("depo") else "") + ".")  # fmt: skip
     return "\n".join(s)
 
 
@@ -1067,6 +1071,10 @@ def komut_coz(metin: str) -> tuple[str, object] | None:
             return ("apk", None)
     if re.fullmatch(r"(projeyi |bunu )?(derle|derlet)", n):
         return ("apk", None)
+    if re.search(r"\b(pr|pull request)\b", n) or re.fullmatch(
+        r"(degisiklikleri |gelistirmeleri )?(depoya|githuba|github a) (gonder|yolla|yukle)", n
+    ):
+        return ("pr_onay", None) if re.search(r"\b(onayla|onayliyorum|evet)\b", n) else ("pr", None)
     if re.search(r"\b(zip|indir)\b", n) and len(n) < 60:
         return ("zip", None)
     if re.fullmatch(r"(proje )?(durum|ne durumda|bitti mi)", n):
@@ -1150,6 +1158,17 @@ class ProjeDeposu:
         with zipfile.ZipFile(io.BytesIO(r[1])) as zf:
             dosyalar = {b.filename: zf.read(b) for b in zf.infolist() if not b.is_dir()}
         return Proje(ad=r[0], dosyalar=dosyalar, kok=_ortak_kok(list(dosyalar))), json.loads(r[2])
+
+    def orijinal_al(self, sohbet_id: int) -> Proje | None:
+        with closing(sqlite3.connect(self.yol)) as c:
+            r = c.execute(
+                "SELECT ad, orijinal FROM proje WHERE sohbet_id = ?", (sohbet_id,)
+            ).fetchone()
+        if not r:
+            return None
+        with zipfile.ZipFile(io.BytesIO(r[1])) as zf:
+            dosyalar = {b.filename: zf.read(b) for b in zf.infolist() if not b.is_dir()}
+        return Proje(ad=r[0], dosyalar=dosyalar, kok=_ortak_kok(list(dosyalar)))
 
     def var_mi(self, sohbet_id: int | None) -> bool:
         if sohbet_id is None:

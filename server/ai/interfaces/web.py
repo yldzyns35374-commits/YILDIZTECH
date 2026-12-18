@@ -385,6 +385,9 @@ def _sor(s: _Soru, **akis):
     Sohbete belge yüklenmişse (komut değilse) soru belgenin ilgili parçalarıyla cevaplanır.
     """
     sd = SohbetDeposu() if s.sohbet_id is not None else None
+    depo_cevabi = _depo_istegi(s, sd, akis.get("on_status"))
+    if depo_cevabi is not None:
+        return depo_cevabi
     okunan, hatalar = ([], []) if s.yeniden else _baglantilari_oku(s, sd, akis.get("on_status"))
     with brain_lock:
         belgeler = sd.belgeler(s.sohbet_id) if sd is not None else []
@@ -1280,6 +1283,29 @@ def _kod_projesi_islem(sohbet_id: int, tur: str, arg=None, kaydet: bool = True) 
         isler.baslat(sohbet_id, "apk", _is_bitince_kaydet(_apk_isi))
         metin = "⏳ APK derleme başladı; birkaç dakika sürer. İlerlemeyi burada göstereceğim."
         ek["kod_projesi_is"] = True
+    elif tur == "pr":
+        kaynak = durum.get("kaynak") or {}
+        if not kaynak.get("depo"):
+            metin = ("Bu proje bir GitHub deposundan gelmedi. Depo bağlantısıyla başlarsan "
+                     "(ör. “github.com/sahip/depo bunu geliştir”) PR açabilirim.")  # fmt: skip
+        elif not github_derleme.anahtar():
+            metin = (
+                "🔀 PR açmak için GitHub anahtarı gerekiyor.\n\n" + github_derleme.ANAHTAR_YARDIM
+            )
+            ek["github_anahtar"] = True
+        else:
+            metin = (f"🔀 Değişiklikleri **{kaynak['depo']}** deposunda yeni bir dala yazıp "
+                     f"**{kaynak['dal']}** dalına Pull Request açacağım. Mevcut dallara dokunmam; "
+                     "birleştirmek senin elinde. Gizli dosyalar gönderilmez. Onaylıyor musun?")  # fmt: skip
+            ek["kod_projesi_onay"] = "pr"
+    elif tur == "pr_onay":
+        if not (durum.get("kaynak") or {}).get("depo"):
+            return Reply("Bu proje bir GitHub deposundan gelmedi; PR açılamaz.")
+        if not github_derleme.anahtar():
+            return Reply(github_derleme.ANAHTAR_YARDIM, ek={"github_anahtar": True})
+        isler.baslat(sohbet_id, "pr", _is_bitince_kaydet(_pr_isi))
+        metin = "⏳ Pull Request hazırlanıyor…"
+        ek["kod_projesi_is"] = True
     elif tur == "durum":
         d = isler.durum(sohbet_id)
         metin = (
@@ -1295,6 +1321,13 @@ def _kod_projesi_islem(sohbet_id: int, tur: str, arg=None, kaydet: bool = True) 
 def _apk_isi(sohbet_id: int) -> str:
     try:
         return github_derleme.apk_derle(sohbet_id)
+    except github_derleme.GitHubHatasi as e:
+        return "⚠️ " + str(e)
+
+
+def _pr_isi(sohbet_id: int) -> str:
+    try:
+        return github_derleme.pr_ac(sohbet_id)
     except github_derleme.GitHubHatasi as e:
         return "⚠️ " + str(e)
 
@@ -1326,6 +1359,14 @@ def kod_projesi_yukle():
         return e.cevap
     if proje_gelistir.isler.calisiyor_mu(sohbet_id):
         return _answer("Bu sohbette süren bir proje işi var; bitince yeniden yükle.", 409)
+    etiket = f"[📦 {projem.ad}]"
+    cevap = _kod_projesi_kur(sohbet_id, projem, soru, f"{etiket} {soru}".strip())
+    return jsonify({**cevap, "answer": cevap["reply"], "sohbet": sohbet_id, "etiket": etiket})
+
+
+def _kod_projesi_kur(sohbet_id: int, projem, soru: str, kullanici_mesaji: str,
+                     kaynak: dict | None = None) -> dict:  # fmt: skip
+    """Projeyi inceler, yapılacaklar listesini kurar, sohbete kaydeder; cevap gövdesi döner."""
     analiz = proje_gelistir.analiz(projem)
     model = proje_gelistir._model()
     try:
@@ -1334,22 +1375,56 @@ def kod_projesi_yukle():
         log.exception("Proje planı alınamadı")
         ek_maddeler = []
     durum = proje_gelistir.yeni_durum(projem, analiz, ek_maddeler)
+    if kaynak:
+        durum["kaynak"] = kaynak
     pd = proje_gelistir.ProjeDeposu()
     pd.kaydet(sohbet_id, projem, durum, yeni=True)
     sd = SohbetDeposu()
     sd.belge_ekle(sohbet_id, f"📦 {projem.ad}", proje_gelistir.proje_belgesi(projem, analiz))
-    etiket = f"[📦 {projem.ad} — {analiz['dosya']} dosya]"
     metin = proje_gelistir.ozet_metni(projem, durum, model.hazir_mi())
-    sd.ekle(sohbet_id, "Sen", f"{etiket} {soru}".strip())
+    sd.ekle(sohbet_id, "Sen", kullanici_mesaji)
     sd.ekle(sohbet_id, "BÖRÜ", metin)
-    cevap = {"reply": metin, "answer": metin, "sohbet": sohbet_id, "etiket": etiket,
-             "kod_projesi": {"tur": analiz["tur"], "madde": len(durum["maddeler"])}}  # fmt: skip
+    cevap = {"reply": metin, "kod_projesi": {"tur": analiz["tur"], "madde": len(durum["maddeler"]),
+                                             "depo": bool(kaynak)}}  # fmt: skip
     komut = proje_gelistir.komut_coz(soru) if soru else None
-    if komut:
+    if komut and komut[0] != "ozel":
         r = _kod_projesi_islem(sohbet_id, komut[0], komut[1])
-        cevap["reply"] = cevap["answer"] = metin + "\n\n---\n\n" + r.text
+        cevap["reply"] = metin + "\n\n---\n\n" + r.text
         cevap.update(r.ek)
-    return jsonify(cevap)
+    return cevap
+
+
+_DEPO_NIYETI = re.compile(
+    r"geli[şs]tir|iyile[şs]tir|incele|analiz|d[üu]zelt|\ba[çc]\b|y[üu]kle|getir|\bal\b|apk|derle",
+    re.IGNORECASE,
+)
+
+
+def _depo_istegi(s: "_Soru", sd, on_status=None) -> Reply | None:
+    """🔗 "github.com/sahip/depo bunu geliştir": depoyu indirip proje olarak kurar."""
+    if sd is None or s.gecici is not None or s.yeniden:
+        return None
+    bag = github_derleme.depo_baglantisi(s.metin)
+    if bag is None:
+        return None
+    kalan = github_derleme._DEPO_URL.sub(" ", s.metin).strip()
+    if kalan and not _DEPO_NIYETI.search(kalan):
+        return None  # depo hakkında soru: bağlantı okuma akışı cevaplasın
+    if proje_gelistir.isler.calisiyor_mu(s.sohbet_id):
+        return Reply("Bu sohbette süren bir proje işi var; bitince tekrar dene.")
+    if on_status:
+        on_status(f"📥 {bag[0]}/{bag[1]} indiriliyor…")
+    try:
+        kaynak, veri = github_derleme.depo_indir(*bag)
+        projem = proje_gelistir.ac(f"{bag[1]}.zip", veri)
+    except (github_derleme.GitHubHatasi, proje_gelistir.ProjeHatasi) as e:
+        reply = Reply("⚠️ " + str(e))
+        sd.ekle(s.sohbet_id, "Sen", s.metin)
+        sd.ekle(s.sohbet_id, "BÖRÜ", reply.text)
+        return reply
+    cevap = _kod_projesi_kur(s.sohbet_id, projem, kalan, s.metin, kaynak)
+    metin = cevap.pop("reply")
+    return Reply(metin, ek=cevap)
 
 
 @app.route("/v1/kod-proje/<int:sohbet_id>/komut", methods=["POST"])
@@ -1363,7 +1438,7 @@ def kod_projesi_komut(sohbet_id: int):
     data = _json()
     komut = str(data.get("komut") or "")
     if komut not in ("liste", "uygula", "hepsi", "atla", "geri", "zip", "apk", "apk_onay",
-                     "apk_indir", "durum"):  # fmt: skip
+                     "apk_indir", "pr", "pr_onay", "durum"):  # fmt: skip
         return jsonify({"hata": "Bilinmeyen komut."}), 400
     arg = data.get("arg")
     if komut in ("uygula", "atla"):

@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🔀 GitHub deposundan proje ve Pull Request (Android sürüm 47)
+
+- Sohbete “github.com/sahip/depo bunu geliştir” yaz: BÖRÜ depoyu indirir (herkese açık depolar anahtarsız; özel depolar GitHub anahtarıyla), inceler ve yapılacaklar listesini çıkarır. “/tree/dal” ile belirli bir dal seçilebilir.
+- “PR aç” (ya da “değişiklikleri depoya gönder”): onayınla yalnızca değişen dosyalar kaynak depoda yeni bir `boru/gelistirme-…` dalına yazılır ve Pull Request açılır. Mevcut dallara dokunulmaz, gizli dosyalar gönderilmez, açıklamada değişiklik günlüğü bulunur.
+- Depo hakkında yalnızca soru sorulursa (“bu depo ne işe yarar?”) proje kurulmaz, bağlantı normal okunur.
+
 ## Yayınlanmamış — 📲 APK'yı doğrudan kur (Android sürüm 46, yalnızca tam sürüm)
 
 - Proje geliştiricinin derlediği APK indirilince Android'in kurulum ekranı doğrudan açılır; ayrıca "📲 Şimdi kur" düğmesi.

@@ -8,6 +8,8 @@ maddeleri uygulasın ve geliştirilmiş projeyi (Android'de APK'sıyla birlikte)
 1. **Yükle:** sohbette 📎 → *Belge ya da proje* → `.zip` (en fazla 12 MB; `build`, `.gradle`,
    `node_modules` klasörlerini çıkarırsan daha küçük olur). Mesaj kutusuna istersen ne
    istediğini yaz: “bunu daha iyi geliştir”, “oyuna skor tablosu ekle”…
+   Ya da zip yerine bir GitHub deposu ver: “github.com/sahip/depo bunu geliştir”
+   (herkese açık depolar anahtarsız indirilir; özel depolar GitHub anahtarı ister).
 2. **İnceleme:** yerel denetim + yapay zekâ önerileri → öncelikli **yapılacaklar listesi**.
 3. **Uygula:** düğmeler ya da sohbet komutları:
 
@@ -19,6 +21,7 @@ maddeleri uygulasın ve geliştirilmiş projeyi (Android'de APK'sıyla birlikte)
    | `2. maddeyi atla`, `yapılacaklar`, `geri al`, `durum` | Liste yönetimi |
    | `zip olarak ver` | Geliştirilmiş proje + BORU-DEGISIKLIKLER.md |
    | `APK yap` → onay → `APK'yı indir` | Android projelerinde APK |
+   | `PR aç` → onay | Depodan gelen projede: değişen dosyalar yeni dala, Pull Request |
 
    Projeye soru da sorabilirsin (“giriş ekranı nasıl çalışıyor?”): proje sohbete belge olarak da eklenir.
 
