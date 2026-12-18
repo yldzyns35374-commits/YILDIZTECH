@@ -7,6 +7,9 @@ import tech.yildiz.turkos.boru.komut.Komut
 import tech.yildiz.turkos.boru.komut.KomutCozumleyici
 import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
+import tech.yildiz.turkos.boru.model.AracSozlesmesi
+import tech.yildiz.turkos.boru.model.ModelYok
+import tech.yildiz.turkos.boru.model.YerelModel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -49,12 +52,30 @@ sealed class Yanit {
 class BoruAsistan(
     private val kapi: IzinKapisi,
     private val simdi: () -> LocalDateTime = LocalDateTime::now,
+    private val model: YerelModel = ModelYok,
 ) {
     private val tr = Locale.forLanguageTag("tr")
 
-    /** [cagiran]: denetim kaydına yazılacak istemci (ör. paket adı). */
-    fun isle(metin: String, uygulamalar: List<Uygulama>, cagiran: String = "yerel"): Yanit =
-        when (val k = KomutCozumleyici.coz(metin, uygulamalar)) {
+    /**
+     * Önce deterministik kural çözümleyici; yalnızca o anlamazsa yerel model (varsa).
+     * Modelin seçtiği araç doğrulanır ve aynı izin kapısından geçer; denetim kaydında
+     * "(model)" diye işaretlenir.
+     *
+     * [cagiran]: denetim kaydına yazılacak istemci (ör. paket adı).
+     */
+    fun isle(metin: String, uygulamalar: List<Uygulama>, cagiran: String = "yerel"): Yanit {
+        val kural = KomutCozumleyici.coz(metin, uygulamalar)
+        if (kural != Komut.Anlasilmadi) return komutuIsle(kural, cagiran)
+        val cikti = try {
+            model.aracSec(metin.take(MODEL_GIRDI_SINIRI), AracSozlesmesi.semaMetni())
+        } catch (e: RuntimeException) {
+            null // model hatası BÖRÜ'yü düşürmez; "anlayamadım" denir
+        }
+        return komutuIsle(AracSozlesmesi.coz(cikti, uygulamalar), "$cagiran (model)")
+    }
+
+    private fun komutuIsle(k: Komut, cagiran: String): Yanit =
+        when (k) {
             is Komut.UygulamaAc -> yetkiyle(Yetki.UYGULAMA_ACMA, "$cagiran: uygulama aç ${k.uygulama.paket}") {
                 Yanit.Yurut(Eylem.UygulamaBaslat(k.uygulama), "${k.uygulama.etiket} açılıyor.")
             }
@@ -102,6 +123,9 @@ class BoruAsistan(
         }
 
     companion object {
+        /** Modele gönderilen kullanıcı metninin üst sınırı (karakter). */
+        const val MODEL_GIRDI_SINIRI = 500
+
         fun saatMetni(saat: Int, dakika: Int) = "%02d:%02d".format(saat, dakika)
 
         fun sureMetni(saniye: Int): String {

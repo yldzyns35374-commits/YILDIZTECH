@@ -6,7 +6,7 @@
 
 | Ne | Sonuç |
 |---|---|
-| `boru-core` birim testleri | ✅ **52/52** (KomutCozumleyici 12, BoruAsistan 11, IzinKapisi 6, DosyaDenetimDeposu 6, SesTanima 5, SayiKelimeleri 4, Protokol 3, Sağlamlık 3, Komut derlemi 2; yöntemlerin çoğu birden fazla durumu doğrular) |
+| `boru-core` birim testleri | ✅ **65/65** (KomutCozumleyici 12, BoruAsistan 16, IzinKapisi 6, DosyaDenetimDeposu 6, SesTanima 5, SayiKelimeleri 4, KisitliJson 4, AracSozlesmesi 4, Protokol 3, Sağlamlık 3, Komut derlemi 2; yöntemlerin çoğu birden fazla durumu doğrular) |
 | **Türkçe komut derlemi** (V2 çıkış ölçütünün metin → komut adımı) | ✅ Ana derlem 75/75. İlk ölçüm 62/74 (%83,8) idi: yazıyla sayılar ("yedide", "yarım saat"), rakama yapışık ekler ("7de", "112yi"), "önceki şarkıya geç" düzeltildi. **Ayrılmış küme** (çözümleyici ona bakılarak ayarlanmadı) ilk ölçümde **39/40 (%97,5)**. Not: iki derlemi de aynı geliştirici yazdı; gerçek kullanıcı cümleleri ve gerçek konuşma tanıma çıktısıyla ölçüm referans cihazda yapılacak |
 | Bulanık sağlamlık testi | ✅ 5.000 rastgele girdi (sabit tohum): çökme yok, deterministik, protokolden bozulmadan geçer, onaysız hassas yetki verilmez. **İlk çalıştırmada gerçek bir çökme buldu** (Int'e sığmayan sayı), düzeltildi |
 | GitHub CI (`CI` + `TÜRKOS` iş akışları) | ✅ push'larda yeşil (Python testleri, Gradle test/lint/APK, betik kontrolleri) |
@@ -19,6 +19,8 @@
 | `link_turkos.sh` | ✅ 4 bağ (device, launcher, BoruService, boru) sahte AOSP ağacında kuruldu |
 | Betikler: `bash -n` + `shellcheck` | ✅ temiz |
 | Python BÖRÜ (`server/ai`) | ✅ 141/141 test, kapsam %90,7 (eşik tekrar %90) |
+
+| **V3 temeli: araç çağırma sözleşmesi** | ✅ Model çıktısı kısıtlı JSON + izin listesiyle doğrulanır, aynı izin kapısından geçer; 20.000 rastgele girdide ayrıştırıcı istisna fırlatmadı. **Gerçek bir yerel model yok**: varsayılan `ModelYok` |
 
 ## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 

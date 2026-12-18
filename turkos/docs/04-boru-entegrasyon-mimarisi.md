@@ -134,10 +134,19 @@ eylemidir; izin kapısından geçmez.
   yapılacak; şu an hiçbir model doğrulanmadı.
 - **Niyet modeli:** Python tarafındaki niyet sınıflandırıcısının yeniden eğitilip ONNX'e
   aktarılmış hali; kural çözümleyicisinden sonra, dil modelinden önce çalışır (hızlı, ucuz).
-- **Araç çağırma sözleşmesi:** model serbest metin eylem üretemez; yalnızca
-  `{"eylem": "<izin listesindeki ad>", "parametreler": {...}}` biçiminde bir seçim yapar.
-  Çıktı şemaya göre doğrulanır; geçersizse "anlayamadım" denir. Doğrulanan eylem yine
-  izin kapısından geçer.
+- **Araç çağırma sözleşmesi** ✅ *(kodda, testli; gerçek model henüz yok)*: model serbest
+  metin eylem üretemez; yalnızca `{"arac": "<izin listesindeki ad>", "parametreler": {...}}`
+  biçiminde bir seçim yapar (`boru/core/.../model/AracSozlesmesi.kt`). Çıktı kısıtlı bir JSON
+  ayrıştırıcıyla (dizi/ondalık yok, uzunluk ve derinlik sınırlı, yinelenen anahtar reddi)
+  okunur ve şemaya göre doğrulanır. Bilinmeyen araç, eksik/fazla parametre, aralık dışı değer
+  ya da JSON etrafında metin olursa "anlayamadım" denir. Model paket adı veremez; uygulama
+  yalnızca kurulu uygulamalar arasında adla eşlenir. Doğrulanan araç bir `Komut`'a çevrilir
+  ve kural çözümleyicinin komutlarıyla **aynı izin kapısından** geçer. Denetim kaydında
+  "(model)" olarak işaretlenir.
+- **Sıra:** önce deterministik kural çözümleyici; yalnızca o anlamazsa model çağrılır.
+  `YerelModel` arayüzünün varsayılanı `ModelYok`'tur. Modele giden metin 500 karakterle
+  sınırlıdır; model hatası BÖRÜ'yü düşürmez. Çalışma zamanı, çıktıyı dilbilgisiyle
+  kısıtlamalıdır (llama.cpp GBNF); koddaki doğrulama ikinci savunma hattıdır.
 - **Bulut:** varsayılan kapalı. Kullanıcı açarsa, her bulut isteğinden önce hangi verinin
   gönderileceği gösterilir; özel hafıza **asla** buluta gönderilmez.
 
