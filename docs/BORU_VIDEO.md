@@ -1,6 +1,6 @@
 # 🎬 BÖRÜ Video
 
-*Yunex Teknoloji — Geleceği geliştiriyoruz.*
+*Geliştirici: Yunex Teknoloji — Geleceği geliştiriyoruz.*
 
 BÖRÜ'den ayrı kurulan, videoyu **telefonda** düzenleyen uygulama (`android/video`, paket
 `tech.yildiz.boru.video`). İnternet izni yoktur: video hiçbir yere gönderilmez. Düzenleme ve
@@ -44,6 +44,13 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
   dosya silinmiş ya da taşınmışsa proje açılırken atlanır ve söylenir.
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
+
+## 0.11.0 ile gelenler
+
+- **↔️ Aynala / ↕️ Baş aşağı** (Döndür paneli): önizlemede ve dışa aktarmada; “Tüm kliplere uygula”.
+- **◆ Renk geçişi:** Ayarla panelinde başlangıç ve bitiş renk ayarı. Klip boyunca ara değer alınır, vinyet sabit kalır. Hazırlar: siyah beyazdan renkliye, akşama doğru. Dışa aktarmada zamana bağlı renk matrisiyle uygulanır.
+- **⛶ Tam ekrana büyü / ⤡ küçül:** üst video (PiP) için oynatma çizgisinden başlayan, en çok 0,7 sn süren ana kare geçişi.
+- BÖRÜ: “videoyu aynala”, “baş aşağı aynala”, “siyah beyazdan renkliye geçir”, “akşama doğru karart”.
 
 ## 0.10.0 ile gelenler
 

@@ -215,6 +215,14 @@ def hafizaya_yazar_mi(text: str) -> bool:
     return key in POSITIVE or key in NEGATIVE
 
 
+_GELISTIRICI_SORUSU = re.compile(
+    r"^(?:seni|bunu|bu uygulamayı|börü'?yü)\s+(?:kim|hangi şirket)\s+"
+    r"(?:geliştirdi|yaptı|yarattı|üretti|kodladı|programladı)\??$"
+    r"|^(?:geliştiricin|yapımcın|yaratıcın|sahibin)\s+kim\??$"
+    r"|^(?:geliştirici(?:n|si)?|yapımcı(?:n|sı)?)\s+kim(?:dir)?\??$"
+)
+
+
 @dataclass
 class Reply:
     text: str
@@ -1468,6 +1476,10 @@ class BoruBrain:
             return "selam", lambda: Reply(self.persona.greet())
         if low in ("sen kimsin", "kimsin"):
             return "kimlik", lambda: Reply(self.persona.identity())
+        if _GELISTIRICI_SORUSU.search(low):
+            return "geliştirici", lambda: Reply(
+                "Beni Yunex Teknoloji geliştirdi; geliştiricim Yunex. 🐺 Geleceği geliştiriyoruz!"
+            )
         if low == "yardım":
             return "yardım", lambda: Reply(HELP_TEXT)
         if low == "hafıza sayısı":

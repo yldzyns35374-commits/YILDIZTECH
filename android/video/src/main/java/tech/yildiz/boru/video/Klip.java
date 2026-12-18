@@ -27,6 +27,7 @@ final class Klip {
     boolean sessiz;
     float ses = 1f;             // klibin ses seviyesi: 0 – 2 (%0 – %200)
     int dondur;                 // saat yönünde: 0, 90, 180, 270
+    boolean aynaYatay, aynaDikey;   // ↔️ aynala (sağ-sol), ↕️ baş aşağı çevir (yukarı-aşağı)
     String filtre = "yok";
     String efekt = "yok";       // yakinlas / uzaklas / nabiz / sarsinti / ayna / ruya / isik
     final List<Katman> katmanlar = new ArrayList<>();   // yazılar ve çıkartmalar
@@ -34,6 +35,8 @@ final class Klip {
     float filtreGuc = 1f;       // filtre yoğunluğu 0..1
     /** 🎨 İnce ayarlar (Renk.AYARLAR sırasıyla), her biri -1..1. */
     float[] ayar = new float[Renk.AYARLAR.length];
+    /** ◆ Renk geçişi: doluysa ince ayarlar klip boyunca ayar'dan ayarSon'a kayar (null: sabit). */
+    float[] ayarSon;
     /** Bu klipten sonrakine geçiş ("" = projenin geçişi). */
     String gecis = "";
     /** ✂️ Kadraj: yakınlaştırma (1..3) ve kaydırma (-1..1, kare koordinatı). */
@@ -157,6 +160,9 @@ final class Klip {
         k.kareler = kareler;
         k.filtreGuc = filtreGuc;
         k.ayar = ayar.clone();
+        k.ayarSon = ayarSon == null ? null : ayarSon.clone();
+        k.aynaYatay = aynaYatay;
+        k.aynaDikey = aynaDikey;
         k.gecis = gecis;
         k.kadrajOlcek = kadrajOlcek;
         k.kadrajX = kadrajX;
@@ -172,6 +178,32 @@ final class Klip {
     float[] renkMatrisi() {
         return Renk.matris(filtre, filtreGuc, ayar);
     }
+
+    /** Klibin oran (0..1) anındaki renk matrisi: renk geçişi varsa ayarlar arası doğrusal. */
+    float[] renkMatrisi(float oran) {
+        return renkGecisiVar() ? Renk.matris(filtre, filtreGuc, ayarAni(oran)) : renkMatrisi();
+    }
+
+    /** Oran anındaki ince ayarlar (vinyet başlangıçtaki gibi kalır). */
+    float[] ayarAni(float oran) {
+        if (ayarSon == null) return ayar.clone();
+        float o = Math.max(0f, Math.min(1f, oran));
+        float[] a = ayar.clone();
+        for (int i = 0; i < Math.min(a.length, ayarSon.length) && i < Renk.AYARLAR.length - 1; i++) {
+            a[i] = ayar[i] + (ayarSon[i] - ayar[i]) * o;
+        }
+        return a;
+    }
+
+    boolean renkGecisiVar() {
+        if (ayarSon == null) return false;
+        for (int i = 0; i < Math.min(ayar.length, ayarSon.length) && i < Renk.AYARLAR.length - 1; i++) {
+            if (Math.abs(ayar[i] - ayarSon[i]) > 0.005f) return true;
+        }
+        return false;
+    }
+
+    boolean aynaVar() { return aynaYatay || aynaDikey; }
 
     /** Vinyet (-1..1): Renk.AYARLAR'daki son ayar; renk matrisine değil GPU efektine gider. */
     float vinyet() {
@@ -214,6 +246,13 @@ final class Klip {
             for (float v : ayar) a.put(v);
             j.put("ayar", a);
         }
+        if (ayarSon != null) {
+            JSONArray a = new JSONArray();
+            for (float v : ayarSon) a.put(v);
+            j.put("ayarSon", a);
+        }
+        if (aynaYatay) j.put("aynaY", true);
+        if (aynaDikey) j.put("aynaD", true);
         return j;
     }
 
@@ -238,6 +277,16 @@ final class Klip {
         if (a != null) for (int i = 0; i < Math.min(a.length(), ayar.length); i++) {
             ayar[i] = (float) Math.max(-1, Math.min(1, a.optDouble(i, 0)));
         }
+        JSONArray as = j.optJSONArray("ayarSon");
+        ayarSon = null;
+        if (as != null) {
+            ayarSon = new float[Renk.AYARLAR.length];
+            for (int i = 0; i < Math.min(as.length(), ayarSon.length); i++) {
+                ayarSon[i] = (float) Math.max(-1, Math.min(1, as.optDouble(i, 0)));
+            }
+        }
+        aynaYatay = j.optBoolean("aynaY", false);
+        aynaDikey = j.optBoolean("aynaD", false);
         JSONArray kd = j.optJSONArray("kadraj");
         if (kd != null && kd.length() == 3) {
             kadrajOlcek = (float) kd.optDouble(0, 1);

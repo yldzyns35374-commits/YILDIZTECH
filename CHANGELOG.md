@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🎬 BÖRÜ Video 0.11.0 (13) ve Android sürüm 48: aynala, renk geçişi, tam ekran geçişi; geliştirici: Yunex
+
+- **Aynala / baş aşağı:** Döndür panelinde “↔️ Aynala” ve “↕️ Baş aşağı”. Önizlemede ve dışa aktarmada uygulanır, tüm kliplere tek dokunuşla verilebilir.
+- **Renk geçişi (renk ana karesi):** Ayarla panelinde “◆ Renk geçişi ekle”. Başlangıç ve bitiş renk ayarı ayrı düzenlenir, klip boyunca yumuşakça değişir. Hazırlar: “⚫→🌈 Siyah beyazdan renkliye” ve “🌅 Akşama doğru”.
+- **Üst video tam ekran geçişi:** Ana kare bölümünde “⛶ Tam ekrana büyü” ve “⤡ Tam ekrandan küçül”. Pencere hâlindeki video oynatma çizgisinden itibaren tam ekrana açılır ya da küçülür.
+- **BÖRÜ ile sözle:** “videoyu aynala”, “videoyu baş aşağı aynala”, “videoyu siyah beyazdan renkliye geçir”, “videoyu akşama doğru karart”.
+- **Geliştirici: Yunex Teknoloji.** Sohbet menüsünde, BÖRÜ Video ana ekranında ve README'de gösterilir. “Seni kim geliştirdi?” sorusuna BÖRÜ internetsiz cevap verir.
+
 ## Yayınlanmamış — 🔀 GitHub deposundan proje ve Pull Request (Android sürüm 47)
 
 - Sohbete “github.com/sahip/depo bunu geliştir” yaz: BÖRÜ depoyu indirir (herkese açık depolar anahtarsız; özel depolar GitHub anahtarıyla), inceler ve yapılacaklar listesini çıkarır. “/tree/dal” ile belirli bir dal seçilebilir.

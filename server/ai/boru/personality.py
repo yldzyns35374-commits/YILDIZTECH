@@ -96,9 +96,10 @@ class Personality:
 
     def identity(self) -> str:
         if self.formal:
-            return "Ben Yunex Teknoloji'nin yapay zeka asistanı BÖRÜ'yüm."
+            return "Ben Yunex Teknoloji'nin yapay zeka asistanı BÖRÜ'yüm. Geliştiricim Yunex."
         return (
-            "Ben BÖRÜ! Yunex Teknoloji'nin yapay zeka asistanıyım, seninle birlikte büyüyorum. 🐺"
+            "Ben BÖRÜ! Yunex Teknoloji'nin yapay zeka asistanıyım, geliştiricim Yunex. "
+            "Seninle birlikte büyüyorum. 🐺"
         )
 
     def goodbye(self) -> str:

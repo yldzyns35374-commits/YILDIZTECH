@@ -74,7 +74,8 @@ _BULANIK = re.compile(
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
-    r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir)(?!\w)"
+    r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir|"
+    r"aynala|geçsin|geçir|dönsün)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -490,12 +491,29 @@ def coz(metin: str) -> dict | None:
     elif re.search(r"hızlandır|hızlı\s+yap", low):
         ayar["hiz"] = 2.0
 
+    # ↔️ aynala (efekt yuvasını kullanmaz; "ayna efekti" denirse eski efekt kalır)
+    if not re.search(r"ayna\s+efekt", low):
+        if m := re.search(r"dikey\s+(?:çevir|aynala)\w*|baş\s+aşağı\s+aynala\w*", low):
+            ayar["ayna"] = "dikey"
+            low = low.replace(m.group(0), " ")
+        elif m := re.search(r"\baynala\w*|ayna\s+görüntüsü\w*|yatay\s+(?:çevir|aynala)\w*", low):
+            ayar["ayna"] = "yatay"
+            low = low.replace(m.group(0), " ")
+
     if re.search(r"(?:sola|saat\s+yönünün\s+tersine)\s+(?:döndür|çevir)", low):
         ayar["dondur"] = 270
     elif re.search(r"ters\s+çevir|baş\s+aşağı|180", low):
         ayar["dondur"] = 180
     elif re.search(r"döndür", low):
         ayar["dondur"] = 90
+
+    # ◆ renk geçişi: "siyah beyazdan renkliye geçsin", "akşama doğru kararsın"
+    if m := re.search(r"siyah\s*beyaz\w*\s+(?:başla\w*\s+)?renkli\w*", low):
+        ayar["renk_gecisi"] = "sb_renkli"
+        low = low.replace(m.group(0), " ")
+    elif m := re.search(r"akşama\s+doğru|gün\s*batımına\s+doğru|güneş\s+bat\w*\s+gibi", low):
+        ayar["renk_gecisi"] = "aksam"
+        low = low.replace(m.group(0), " ")
 
     # 🎨 renk ince ayarı: "parlaklığı artır", "kontrastı biraz azalt", "renkleri düzelt"
     renk_ayari: dict = {}
@@ -614,6 +632,13 @@ def ozet(ayar: dict) -> list[str]:
         s.append(f"⚡ Hız {ayar['hiz']:g}x".replace(".", ","))
     if "egri" in ayar:
         s.append(f"📈 Hız eğrisi: {EGRI_ADLARI[ayar['egri']]}")
+    if "ayna" in ayar:
+        s.append(
+            "↔️ Aynalanacak" if ayar["ayna"] == "yatay" else "↕️ Baş aşağı çevrilecek (dikey ayna)"
+        )
+    if "renk_gecisi" in ayar:
+        s.append({"sb_renkli": "◆ Renk geçişi: siyah beyazdan renkliye",
+                  "aksam": "◆ Renk geçişi: akşama doğru (sıcak ve koyu)"}[ayar["renk_gecisi"]])  # fmt: skip
     if "dondur" in ayar:
         yon = {90: "sağa", 180: "ters", 270: "sola"}[ayar["dondur"]]
         s.append(f"🔄 {yon.capitalize()} döndürülecek")

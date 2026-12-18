@@ -1,5 +1,7 @@
 # 🐺 BÖRÜ AI — Yunex Teknoloji
 
+**Geliştirici:** Yunex Teknoloji
+
 *Geleceği geliştiriyoruz.*
 
 Türkçe konuşan, kullandıkça öğrenen, **yerel + bulut hibrit** yapay zeka asistanı.

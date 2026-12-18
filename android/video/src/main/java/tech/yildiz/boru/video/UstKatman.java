@@ -69,6 +69,20 @@ final class UstKatman {
         return Math.min(1f, o);
     }
 
+    /**
+     * ⛶ Pencere ↔ tam ekran: başlangıç (ms) ve süre (ms); büyü=true pencereden tam ekrana.
+     * Tam ekran: ortada, genişliği karenin tamamı, açı 0. Öncesi ve sonrası sabit kalır.
+     */
+    static void tamEkranGecisi(UstKatman u, long basMs, long sureMs, boolean buyu) {
+        float[] pencere = {u.x, u.y, u.olcek, u.aci};
+        float[] tam = {0f, 0f, 1f, 0f};
+        float[] ilk = buyu ? pencere : tam, son = buyu ? tam : pencere;
+        u.anaKareler.clear();
+        if (basMs > 0) u.anaKareler.add(new Katman.AnaKare(0, ilk[0], ilk[1], ilk[2], ilk[3]));
+        u.anaKareler.add(new Katman.AnaKare(basMs, ilk[0], ilk[1], ilk[2], ilk[3]));
+        u.anaKareler.add(new Katman.AnaKare(basMs + sureMs, son[0], son[1], son[2], son[3]));
+    }
+
     void anaKareEkle(long ms) {
         Katman.ekle(anaKareler, ms, x, y, olcek, aci);
     }

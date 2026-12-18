@@ -586,7 +586,7 @@ SOHBET_HTML = """
       <button id="android-ayarlar" style="display:none">⚙️ Uygulama ayarları</button>
       <a href="/gizlilik">🔒 Gizlilik politikası</a>
       {% if token_modu %}<button id="cikis">🚪 Bu cihazın eşleşmesini unut</button>{% endif %}
-      <div class="imza">BÖRÜ AI · <b>Yunex Teknoloji</b><br><i>Geleceği geliştiriyoruz</i></div>
+      <div class="imza">BÖRÜ AI · Geliştirici: <b>Yunex Teknoloji</b><br><i>Geleceği geliştiriyoruz</i></div>
     </div>
 
     <div id="tuval" role="dialog" aria-label="Düzenleme alanı">

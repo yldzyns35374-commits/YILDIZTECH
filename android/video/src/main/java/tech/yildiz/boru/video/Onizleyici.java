@@ -237,16 +237,22 @@ final class Onizleyici {
      */
     private void gorunumUygula(Klip k) {
         if (foto == null || video == null || k == null) return;
-        float[] m = k.renkMatrisi();
-        if (Renk.birimMi(m)) foto.clearColorFilter();
-        else foto.setColorFilter(new android.graphics.ColorMatrixColorFilter(Renk.androidMatrisi(m)));
+        renkUygula(k, 0f);
         for (View v : new View[]{foto, video}) {
-            v.setScaleX(k.kadrajOlcek);
-            v.setScaleY(k.kadrajOlcek);
+            v.setScaleX(k.kadrajOlcek * (k.aynaYatay ? -1 : 1));
+            v.setScaleY(k.kadrajOlcek * (k.aynaDikey ? -1 : 1));
             v.setTranslationX(k.kadrajX / 2f * Math.max(1, v.getWidth()));
             v.setTranslationY(-k.kadrajY / 2f * Math.max(1, v.getHeight()));
         }
         vinyetGoster(k.vinyet());
+    }
+
+    /** Fotoğrafa o anın renk matrisini uygular (renk geçişinde oynatırken de güncellenir). */
+    private void renkUygula(Klip k, float oran) {
+        if (foto == null) return;
+        float[] m = k.renkMatrisi(oran);
+        if (Renk.birimMi(m)) foto.clearColorFilter();
+        else foto.setColorFilter(new android.graphics.ColorMatrixColorFilter(Renk.androidMatrisi(m)));
     }
 
     /** Vinyet: kenarlara doğru koyulaşan (eksi değerde açılan) radyal geçiş. */
@@ -674,6 +680,7 @@ final class Onizleyici {
             return;   // video yükleniyor
         }
         if (konum >= bas + k.sureMs()) { sonrakiKlip(); return; }
+        if (k.resim && k.renkGecisiVar()) renkUygula(k, (konum - bas) / (float) Math.max(1, k.sureMs()));
         sesleriZamanla(true);
         ustleriGoster();
         if (proje.muzikGirisMs > 0 || proje.muzikCikisMs > 0 || (proje.kisma && !proje.sesler.isEmpty())) sesiUygula();

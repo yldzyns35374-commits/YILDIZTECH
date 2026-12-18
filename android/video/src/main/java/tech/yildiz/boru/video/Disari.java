@@ -313,6 +313,7 @@ final class Disari {
         if (k.dondur != 0) {
             video.add(new ScaleAndRotateTransformation.Builder().setRotationDegrees(360 - k.dondur).build());
         }
+        if (k.aynaVar()) video.add(ayna(k));
         // küçültüp bulanıklaştırmak hem daha yumuşak hem daha hızlı
         video.add(Presentation.createForWidthAndHeight(Math.max(16, en / 6) & ~1, Math.max(16, boy / 6) & ~1,
                 Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
@@ -324,6 +325,15 @@ final class Disari {
                 .setEffects(new Effects(Collections.emptyList(), video));
         hizUygula(k, b);
         return b.build();
+    }
+
+    /** ↔️ / ↕️ Aynalama: döndürmeden sonra, eksi ölçekle. */
+    /** Aynalama (yatay ve/veya dikey); ayna yoksa null. */
+    static Effect ayna(Klip k) {
+        if (!k.aynaVar()) return null;
+        return new ScaleAndRotateTransformation.Builder()
+                .setScale(k.aynaYatay ? -1f : 1f, k.aynaDikey ? -1f : 1f)
+                .build();
     }
 
     private static MediaItem kaynakOgesi(Klip k) {
@@ -355,9 +365,10 @@ final class Disari {
                     .setRotationDegrees(360 - k.dondur)
                     .build());
         }
-        Effect renk = Renk.efekt(k.renkMatrisi());
-        if (renk != null) video.add(renk);
+        if (k.aynaVar()) video.add(ayna(k));
         long kaynakUs = (k.sonMs - k.basMs) * 1000;
+        Effect renk = k.renkGecisiVar() ? Renk.gecisEfekti(k.kopya(), k.sureMs() * 1000) : Renk.efekt(k.renkMatrisi());
+        if (renk != null) video.add(renk);
         video.addAll(Efektler.efekt(k.efekt, kaynakUs));
         video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
         if (k.kadrajVar()) video.add(kadraj(k));

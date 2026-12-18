@@ -507,7 +507,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         projelerListesi.setOrientation(LinearLayout.VERTICAL);
         projelerListesi.setPadding(dp(16), dp(18), dp(16), 0);
         bosDurum.addView(projelerListesi, new LinearLayout.LayoutParams(-1, -2));
-        TextView imza = yazi("Yunex Teknoloji · Geleceği geliştiriyoruz", 11, 0x889FB3D9, false);
+        TextView imza = yazi("BÖRÜ Video · Geliştirici: Yunex Teknoloji\nGeleceği geliştiriyoruz", 11, 0x889FB3D9, false);
         imza.setGravity(Gravity.CENTER);
         imza.setPadding(0, dp(18), 0, 0);
         bosDurum.addView(imza, new LinearLayout.LayoutParams(-1, -2));
@@ -779,6 +779,18 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             if (k.resim && a.has("foto_sn")) k.sonMs = sinirla((long) (a.optDouble("foto_sn") * 1000), 1000, Klip.FOTO_AZAMI_MS);
             if (a.has("hiz")) k.hiz = (float) Math.max(0.25, Math.min(4, a.optDouble("hiz", 1)));
             if (a.has("dondur")) k.dondur = ((a.optInt("dondur") % 360) + 360) % 360 / 90 * 90;
+            if ("yatay".equals(a.optString("ayna"))) k.aynaYatay = true;
+            if ("dikey".equals(a.optString("ayna"))) k.aynaDikey = true;
+            String rg = a.optString("renk_gecisi");
+            if ("sb_renkli".equals(rg)) {
+                k.ayarSon = k.ayar.clone();
+                k.ayar[2] = -1f;   // başta renksiz, sonda renkli
+                k.ayarSon[2] = Math.max(0f, k.ayarSon[2]);
+            } else if ("aksam".equals(rg)) {
+                k.ayarSon = k.ayar.clone();
+                k.ayarSon[0] = k.ayar[0] - 0.25f;
+                k.ayarSon[3] = Math.min(1f, k.ayar[3] + 0.6f);
+            }
             if (a.has("filtre")) k.filtre = a.optString("filtre", "yok");
             if (a.has("efekt")) k.efekt = a.optString("efekt", "yok");
             if (a.has("egri") && !k.resim) k.hizEgri = a.optString("egri", "yok");
@@ -2180,6 +2192,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 secenekler(new String[]{"0°", "90°", "180°", "270°"}, k.dondur + "°",
                         s -> { gecmiseKaydet(); k.dondur = Integer.parseInt(s.replace("°", "")); projeDegisti(); });
                 not("Saat yönünde döndürür.");
+                aynaBolumu(k);
                 break;
             case "oran":
                 aracBaslik.setText("En-boy oranı");
@@ -2270,16 +2283,52 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     }
 
     /** 🎨 Renk ince ayarları: parlaklık, kontrast, doygunluk, sıcaklık, ton, solgunluk. */
+    /** ↔️ / ↕️ Aynala: döndürmeyle birlikte kullanılabilir, efekt yuvasını işgal etmez. */
+    private void aynaBolumu(Klip k) {
+        LinearLayout r = satir();
+        r.setPadding(0, dp(8), 0, 0);
+        Button yatay = hapDugme("↔️ Aynala", k.aynaYatay);
+        yatay.setOnClickListener(v -> { gecmiseKaydet(); k.aynaYatay = !k.aynaYatay; projeDegisti(); aracGoster("dondur"); });
+        r.addView(yatay);
+        Button dikey = hapDugme("↕️ Baş aşağı", k.aynaDikey);
+        dikey.setOnClickListener(v -> { gecmiseKaydet(); k.aynaDikey = !k.aynaDikey; projeDegisti(); aracGoster("dondur"); });
+        r.addView(dikey);
+        Button hepsi = hapDugme("Tüm kliplere uygula", false);
+        hepsi.setOnClickListener(v -> {
+            gecmiseKaydet();
+            for (Klip x : proje.klipler) { x.aynaYatay = k.aynaYatay; x.aynaDikey = k.aynaDikey; }
+            projeDegisti();
+            Toast.makeText(this, "Aynalama tüm kliplere uygulandı", Toast.LENGTH_SHORT).show();
+        });
+        r.addView(hepsi);
+        aracIcerik.addView(r);
+        not("Aynala sağ ile solu, baş aşağı yukarı ile aşağıyı değiştirir (ön kamera videoları için).");
+    }
+
+    /** ◆ Ayarla panelinde kaydırıcılar başlangıç mı, bitiş (renk geçişi) mi değiştiriyor. */
+    private boolean ayarSonDuzenleniyor;
+
     private void ayarPaneli(Klip k) {
         if (k.ayar.length < Renk.AYARLAR.length) k.ayar = java.util.Arrays.copyOf(k.ayar, Renk.AYARLAR.length);
-        for (int i = 0; i < Renk.AYARLAR.length; i++) {
+        if (k.ayarSon == null) ayarSonDuzenleniyor = false;
+        renkGecisiBolumu(k);
+        float[] hedef = ayarSonDuzenleniyor ? k.ayarSon : k.ayar;
+        int adet = ayarSonDuzenleniyor ? Renk.AYARLAR.length - 1 : Renk.AYARLAR.length;  // vinyet geçişsiz
+        for (int i = 0; i < adet; i++) {
             int sira = i;
-            yuzdeKaydirici(Renk.AYAR_ADLARI[i], Math.round(k.ayar[i] * 100), -100, 100, v -> k.ayar[sira] = v / 100f);
+            yuzdeKaydirici(Renk.AYAR_ADLARI[i], Math.round(hedef[i] * 100), -100, 100, v -> hedef[sira] = v / 100f);
         }
         LinearLayout r = satir();
         r.setPadding(0, dp(6), 0, 0);
         Button sifir = hapDugme("Sıfırla", false);
-        sifir.setOnClickListener(v -> { gecmiseKaydet(); k.ayar = new float[Renk.AYARLAR.length]; projeDegisti(); aracGoster("ayarla"); });
+        sifir.setOnClickListener(v -> {
+            gecmiseKaydet();
+            k.ayar = new float[Renk.AYARLAR.length];
+            k.ayarSon = null;
+            ayarSonDuzenleniyor = false;
+            projeDegisti();
+            aracGoster("ayarla");
+        });
         r.addView(sifir);
         Button oto = hapDugme("✨ Otomatik iyileştir", true);
         oto.setOnClickListener(v -> {
@@ -2293,7 +2342,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         Button hepsi = hapDugme("Tüm kliplere uygula", false);
         hepsi.setOnClickListener(v -> {
             gecmiseKaydet();
-            for (Klip x : proje.klipler) x.ayar = k.ayar.clone();
+            for (Klip x : proje.klipler) {
+                x.ayar = k.ayar.clone();
+                x.ayarSon = k.ayarSon == null ? null : k.ayarSon.clone();
+            }
             projeDegisti();
             Toast.makeText(this, "Ayarlar tüm kliplere uygulandı", Toast.LENGTH_SHORT).show();
         });
@@ -2303,6 +2355,73 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         rk.addView(r);
         aracIcerik.addView(rk);
         if (onizleyici.basitMi()) not("Bu telefonda renk ayarları önizlemede yalnızca fotoğraflarda görünür; dışa aktarılan videoda hepsi vardır.");
+    }
+
+    /**
+     * ◆ Renk geçişi: klibin başındaki ve sonundaki ayarlar ayrı; arası yumuşakça kayar
+     * (ör. siyah beyazdan renkliye, gündüzden akşama).
+     */
+    private void renkGecisiBolumu(Klip k) {
+        LinearLayout r = satir();
+        r.setPadding(0, 0, 0, dp(4));
+        if (k.ayarSon == null) {
+            Button ac = hapDugme("◆ Renk geçişi ekle", false);
+            ac.setOnClickListener(v -> {
+                gecmiseKaydet();
+                k.ayarSon = k.ayar.clone();
+                ayarSonDuzenleniyor = true;
+                projeDegisti();
+                aracGoster("ayarla");
+                Toast.makeText(this, "Şimdi klibin SONUNDAKİ rengi ayarla; başlangıçtan oraya yumuşakça geçer", Toast.LENGTH_LONG).show();
+            });
+            r.addView(ac);
+            Button hazir = hapDugme("⚫→🌈 Siyah beyazdan renkliye", false);
+            hazir.setOnClickListener(v -> {
+                gecmiseKaydet();
+                k.ayarSon = k.ayar.clone();
+                k.ayar[2] = -1f;   // doygunluk: başta renksiz
+                k.ayarSon[2] = Math.max(0f, k.ayarSon[2]);
+                ayarSonDuzenleniyor = false;
+                projeDegisti();
+                aracGoster("ayarla");
+            });
+            r.addView(hazir);
+            Button aksam = hapDugme("🌅 Akşama doğru", false);
+            aksam.setOnClickListener(v -> {
+                gecmiseKaydet();
+                k.ayarSon = k.ayar.clone();
+                k.ayarSon[0] = k.ayar[0] - 0.25f;   // parlaklık
+                k.ayarSon[3] = Math.min(1f, k.ayar[3] + 0.6f);   // sıcaklık
+                ayarSonDuzenleniyor = false;
+                projeDegisti();
+                aracGoster("ayarla");
+            });
+            r.addView(aksam);
+        } else {
+            Button bas = hapDugme("◆ Başlangıç", !ayarSonDuzenleniyor);
+            bas.setOnClickListener(v -> { ayarSonDuzenleniyor = false; aracGoster("ayarla"); });
+            r.addView(bas);
+            Button son = hapDugme("◆ Bitiş", ayarSonDuzenleniyor);
+            son.setOnClickListener(v -> { ayarSonDuzenleniyor = true; aracGoster("ayarla"); });
+            r.addView(son);
+            Button kaldir = hapDugme("Geçişi kaldır", false);
+            kaldir.setOnClickListener(v -> {
+                gecmiseKaydet();
+                k.ayarSon = null;
+                ayarSonDuzenleniyor = false;
+                projeDegisti();
+                aracGoster("ayarla");
+            });
+            r.addView(kaldir);
+        }
+        HorizontalScrollView rk = new HorizontalScrollView(this);
+        rk.setHorizontalScrollBarEnabled(false);
+        rk.addView(r);
+        aracIcerik.addView(rk);
+        if (k.ayarSon != null) {
+            not(ayarSonDuzenleniyor ? "Klibin SONUNDAKİ renk ayarlanıyor; renk başlangıçtan buraya yumuşakça kayar."
+                    : "Klibin BAŞINDAKİ renk ayarlanıyor. Bitiş rengi için ◆ Bitiş'e dokun.");
+        }
     }
 
     /** ✂️ Kadraj: yakınlaştır ve görüntüyü kaydır (çerçeve dışına taşmaz). */
@@ -3662,10 +3781,32 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             temizle.setOnClickListener(v -> { gecmiseKaydet(); u.anaKareler.clear(); projeDegisti(); });
             z.addView(temizle);
         }
+        Button buyu = hapDugme("⛶ Tam ekrana büyü", false);
+        buyu.setOnClickListener(v -> tamEkranGecisi(u, true));
+        z.addView(buyu);
+        Button kucul = hapDugme("⤡ Tam ekrandan küçül", false);
+        kucul.setOnClickListener(v -> tamEkranGecisi(u, false));
+        z.addView(kucul);
         HorizontalScrollView zk = new HorizontalScrollView(this);
         zk.setHorizontalScrollBarEnabled(false);
         zk.addView(z);
         aracIcerik.addView(zk);
+    }
+
+    /**
+     * ⛶ Üst video ile tam ekran arasında geçiş: oynatma çizgisinden başlayarak (üst videonun
+     * içindeyse; değilse başından) 0,7 sn'de pencereden tam ekrana büyür ya da tersine küçülür.
+     */
+    private void tamEkranGecisi(UstKatman u, boolean buyu) {
+        gecmiseKaydet();
+        long yerel = onizleyici.konumMs() - u.konumMs;
+        if (yerel < 0 || yerel > u.sureMs() - 400) yerel = 0;
+        u.anaKareler.clear();
+        UstKatman.tamEkranGecisi(u, yerel, Math.min(700, Math.max(200, u.sureMs() - yerel)), buyu);
+        projeDegisti();
+        aracGoster("ust");
+        Toast.makeText(this, buyu ? "Pencere " + sureOndalik(yerel) + " anında tam ekrana büyüyecek"
+                : "Tam ekrandan pencereye küçülecek", Toast.LENGTH_LONG).show();
     }
 
     /** Ana kareli üst video değişince (taşıma, boyut, açı) o anın ana karesi güncellenir. */

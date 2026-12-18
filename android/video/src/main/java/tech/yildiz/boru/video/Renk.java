@@ -150,6 +150,13 @@ final class Renk {
         return (RgbMatrix) (t, hdr) -> kopya;
     }
 
+    /** ◆ Renk geçişi: klip boyunca ayarlar başlangıçtan bitişe kayar (sureUs: klibin çıktı süresi). */
+    static Effect gecisEfekti(Klip k, long sureUs) {
+        Efektler.Saat s = new Efektler.Saat();
+        long sure = Math.max(1, sureUs);
+        return (RgbMatrix) (t, hdr) -> k.renkMatrisi(s.yerel(t) / (float) sure);
+    }
+
     /** Basit önizleme için Android ColorMatrix (satır sıralı 4x5, öteleme 0..255). */
     static ColorMatrix androidMatrisi(float[] m) {
         float[] a = new float[20];
