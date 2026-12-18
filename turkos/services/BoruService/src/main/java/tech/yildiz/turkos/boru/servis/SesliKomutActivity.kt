@@ -3,11 +3,13 @@ package tech.yildiz.turkos.boru.servis
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
@@ -45,6 +47,11 @@ class SesliKomutActivity : Activity() {
 
     /** null: henüz bilinmiyor (API 33+ denetimi sürüyor). */
     private var cihazUstuTurkce: Boolean? = null
+
+    /** Ağ modunda sırayla denenecek tanıma hizmetleri (null = sistem varsayılanı). */
+    private var agHizmetleri: ArrayDeque<String?>? = null
+    private var simdikiHizmet: String? = null
+    private val denenenler = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -141,15 +148,26 @@ class SesliKomutActivity : Activity() {
         tanici?.destroy()
         dinlenenMod = mod
         val yeni = if (mod == TanimaModu.CIHAZ_USTU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            simdikiHizmet = "cihaz üstü"
             SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         } else {
-            SpeechRecognizer.createSpeechRecognizer(this)
+            val sira = agHizmetleri ?: ArrayDeque(SesTanima.hizmetSirasi(kuruluHizmetler())).also { agHizmetleri = it }
+            val hizmet = sira.removeFirstOrNull()
+            simdikiHizmet = hizmet?.substringBefore('/') ?: "varsayılan"
+            hizmet?.let(ComponentName::unflattenFromString)
+                ?.let { SpeechRecognizer.createSpeechRecognizer(this, it) }
+                ?: SpeechRecognizer.createSpeechRecognizer(this)
         }
+        simdikiHizmet?.let { denenenler += it }
         tanici = yeni
         modMetni.setText(if (mod == TanimaModu.CIHAZ_USTU) R.string.mod_cihaz_ustu else R.string.mod_ag)
         yeni.setRecognitionListener(Dinleyici())
         yeni.startListening(taniNiyeti())
     }
+
+    private fun kuruluHizmetler(): List<String> =
+        packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+            .mapNotNull { it.serviceInfo?.let { si -> ComponentName(si.packageName, si.name).flattenToString() } }
 
     private fun taniNiyeti() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -187,12 +205,19 @@ class SesliKomutActivity : Activity() {
         }
 
         override fun onError(kod: Int) {
-            if (dinlenenMod == TanimaModu.CIHAZ_USTU && SesTanima.dilHatasiMi(kod)) {
-                // Cihaz üstü tanıyıcı Türkçe bilmiyor: ağ moduna (ayrı onayla) geç.
-                cihazUstuTurkce = false
-                ilerle()
-            } else {
-                bilgiyleBitir(SesTanima.hataMesaji(kod))
+            if (isFinishing) return
+            when {
+                // Cihaz üstü tanıyıcı Türkçe bilmiyor ya da hizmet hatası: ağ moduna (ayrı onayla) geç.
+                dinlenenMod == TanimaModu.CIHAZ_USTU && (SesTanima.dilHatasiMi(kod) || SesTanima.baskaHizmetDenenmeli(kod)) -> {
+                    cihazUstuTurkce = false
+                    ilerle()
+                }
+                // Bu hizmet olmadı: kurulu bir sonraki tanıma hizmetini dene (AG_SES_TANIMA onayı zaten var).
+                dinlenenMod == TanimaModu.AG && SesTanima.baskaHizmetDenenmeli(kod) && !agHizmetleri.isNullOrEmpty() ->
+                    dinle(TanimaModu.AG)
+                else -> bilgiyleBitir(
+                    SesTanima.hataMesaji(kod) + "\n(Teknik bilgi: hata $kod; denenen: ${denenenler.joinToString(", ")})",
+                )
             }
         }
     }

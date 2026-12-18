@@ -73,6 +73,29 @@ object SesTanima {
     /** Cihaz üstü tanıyıcı Türkçeyi desteklemiyorsa ağ moduna geçmeyi önermek gerekir. */
     fun dilHatasiMi(kod: Int) = kod == HATA_DIL_DESTEKLENMIYOR || kod == HATA_DIL_KULLANILAMIYOR
 
+    /**
+     * Tanıma hizmetinden kaynaklanan hatalar: başka bir hizmetle yeniden denemeye değer.
+     * Kullanıcı kaynaklı olanlar (duyulmadı, izin yok, çok istek) DEĞİL.
+     * (Vivo V50 Lite'ta varsayılan hizmet Türkçede ağ hatası verdi, klavyenin Google tanıması çalıştı.)
+     */
+    fun baskaHizmetDenenmeli(kod: Int) = kod in setOf(
+        HATA_AG_ZAMAN_ASIMI, HATA_AG, HATA_SUNUCU, HATA_ISTEMCI, HATA_MESGUL,
+        HATA_SUNUCU_KOPTU, HATA_DIL_DESTEKLENMIYOR, HATA_DIL_KULLANILAMIYOR,
+    )
+
+    /** Bilinen, Türkçe destekleyen tanıma hizmeti paketleri: önce bunlar denenir. */
+    private val ONCELIKLI_PAKETLER = listOf("com.google.android.tts", "com.google.android.googlequicksearchbox", "com.google.android.as")
+
+    /**
+     * Ağ modunda denenecek hizmetler: önce sistem varsayılanı (null), sonra kurulu hizmetler
+     * (Google'ınkiler önce), yinelenmeden. Bileşen adları "paket/sınıf" biçimindedir.
+     */
+    fun hizmetSirasi(kurulu: List<String>): List<String?> {
+        val benzersiz = kurulu.distinct()
+        val oncelikli = ONCELIKLI_PAKETLER.flatMap { p -> benzersiz.filter { it.substringBefore('/') == p } }
+        return listOf<String?>(null) + oncelikli + (benzersiz - oncelikli.toSet())
+    }
+
     fun hataMesaji(kod: Int): String = when (kod) {
         HATA_AG_ZAMAN_ASIMI, HATA_AG, HATA_SUNUCU, HATA_SUNUCU_KOPTU -> "İnternet bağlantısıyla ilgili bir sorun oldu."
         HATA_SES -> "Mikrofondan ses alınamadı."

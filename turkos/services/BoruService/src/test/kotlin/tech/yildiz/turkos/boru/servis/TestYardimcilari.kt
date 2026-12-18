@@ -31,12 +31,12 @@ fun sahteUygulamaEkle(etiket: String, paket: String) {
 }
 
 /** Cihazda (ağ tabanlı) bir konuşma tanıma hizmeti varmış gibi gösterir. */
-fun tanimaHizmetiEkle() {
+fun tanimaHizmetiEkle(paket: String = "com.ornek.tanima", sinif: String = "$paket.Servis") {
     val bilgi = ResolveInfo().apply {
         serviceInfo = ServiceInfo().apply {
-            packageName = "com.ornek.tanima"
-            name = "com.ornek.tanima.Servis"
-            applicationInfo = ApplicationInfo().apply { packageName = "com.ornek.tanima" }
+            packageName = paket
+            name = sinif
+            applicationInfo = ApplicationInfo().apply { packageName = paket }
         }
     }
     shadowOf(uygulama.packageManager).addResolveInfoForIntent(

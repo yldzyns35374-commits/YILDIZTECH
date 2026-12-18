@@ -36,7 +36,7 @@
 
 | Cihaz | Ne yapıldı | Sonuç |
 |---|---|---|
-| Vivo V50 Lite (Android 15, stok yazılım; referans cihaz DEĞİL) | Kullanıcının ekran kaydı (18 Aralık 2026). **Kurulu olan, V2 öncesi eski Launcher sürümüydü** (yanıt metinlerinden anlaşıldı) | Ana ekran olarak çalıştı. Yazılı komutlarla Wi-Fi/Bluetooth/genel ayarlar, kamera ve bir uygulama açıldı, saat doğru söylendi. "10 45 e alarm kur" ve "QR ile tara" anlaşılmadı: bu komutlar o eski sürümde yok (güncel kodda ikisi de doğru çözülüyor). Görülen hata: "Ayarlar ayarları açılıyor" → düzeltildi. Güncel APK'larla (BoruService dahil) yeniden denenecek |
+| Vivo V50 Lite (Android 15, stok yazılım; referans cihaz DEĞİL) | Kullanıcının ekran kaydı (18 Aralık 2026). **Kurulu olan, V2 öncesi eski Launcher sürümüydü** (yanıt metinlerinden anlaşıldı) | Ana ekran olarak çalıştı. Yazılı komutlarla Wi-Fi/Bluetooth/genel ayarlar, kamera ve bir uygulama açıldı, saat doğru söylendi. "10 45 e alarm kur" ve "QR ile tara" anlaşılmadı: bu komutlar o eski sürümde yok (güncel kodda ikisi de doğru çözülüyor). Görülen hata: "Ayarlar ayarları açılıyor" → düzeltildi. Güncel sürümde mikrofon düğmesi "İnternet bağlantısıyla ilgili bir sorun oldu" dedi (klavyenin sesli yazması çalışırken). Olası neden: varsayılan tanıma hizmeti. Düzeltme: hizmet hatasında kurulu diğer tanıma hizmetleri (Google önce) sırayla deneniyor, son mesaj hata kodunu ve denenen hizmetleri gösteriyor. **Cihazda yeniden denenmedi.** Güncel APK'larla (BoruService dahil) yeniden denenecek |
 
 ## Doğrulanmayanlar (yazıldı, çalıştırılamadı)
 

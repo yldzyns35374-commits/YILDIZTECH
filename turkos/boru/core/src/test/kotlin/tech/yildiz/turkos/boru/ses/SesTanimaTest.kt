@@ -61,4 +61,13 @@ class SesTanimaTest {
         assertNull(SesTanima.enIyiSonuc(listOf(" ", "")))
         assertNull(SesTanima.enIyiSonuc(emptyList()))
     }
+
+    @Test
+    fun hizmetSirasiVarsayilanSonraGoogle() {
+        val sira = SesTanima.hizmetSirasi(listOf("com.vivo.ses/.S", "com.google.android.tts/.G", "com.vivo.ses/.S"))
+        assertEquals(listOf(null, "com.google.android.tts/.G", "com.vivo.ses/.S"), sira)
+        assertTrue(SesTanima.baskaHizmetDenenmeli(SesTanima.HATA_AG))
+        assertFalse(SesTanima.baskaHizmetDenenmeli(SesTanima.HATA_ESLESME_YOK))
+        assertFalse(SesTanima.baskaHizmetDenenmeli(SesTanima.HATA_IZIN))
+    }
 }

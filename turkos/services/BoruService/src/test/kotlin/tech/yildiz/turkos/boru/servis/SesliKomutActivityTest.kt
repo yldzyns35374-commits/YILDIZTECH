@@ -195,6 +195,52 @@ class SesliKomutActivityTest {
         enSonTanici().triggerOnError(SesTanima.HATA_ESLESME_YOK)
         ShadowLooper.idleMainLooper()
         val (yanit, _) = yanitVeMetin(a)
-        assertEquals(SesTanima.hataMesaji(SesTanima.HATA_ESLESME_YOK), (yanit as Yanit.Bilgi).mesaj)
+        assertTrue((yanit as Yanit.Bilgi).mesaj.startsWith(SesTanima.hataMesaji(SesTanima.HATA_ESLESME_YOK)))
+    }
+
+    private fun agModundaAc(): Activity {
+        kapi.kullaniciOnayladi(Yetki.MIKROFON)
+        kapi.kullaniciOnayladi(Yetki.AG_SES_TANIMA)
+        androidIzni(true)
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(false)
+        return ac().get()
+    }
+
+    /** Vivo V50 Lite: varsayılan hizmet ağ hatası verdi. Diğer kurulu hizmet (Google) sırayla denenmeli. */
+    @Test
+    fun hizmetAgHatasiVerirseSonrakiHizmetDenenir() {
+        tanimaHizmetiEkle("com.google.android.tts", "com.google.android.apps.speech.tts.googletts.service.GoogleTTSRecognitionService")
+        val a = agModundaAc()
+        val ilk = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        shadowOf(ilk).triggerOnError(SesTanima.HATA_AG)
+        ShadowLooper.idleMainLooper()
+        assertTrue("ilk hatada bitmemeli", !a.isFinishing)
+        val ikinci = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
+        assertTrue("yeni tanıyıcı oluşturulmalı", ikinci !== ilk)
+        assertTrue("eskisi kapatılmalı", shadowOf(ilk).isDestroyed)
+        shadowOf(ikinci).triggerOnResults(sonuc("kamerayı aç"))
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitVeMetin(a).first is Yanit.Yurut)
+    }
+
+    @Test
+    fun butunHizmetlerBasarisizsaTeknikBilgiVerilir() {
+        val a = agModundaAc() // varsayılan + com.ornek.tanima
+        repeat(2) {
+            shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnError(SesTanima.HATA_SUNUCU)
+            ShadowLooper.idleMainLooper()
+        }
+        val m = (yanitVeMetin(a).first as Yanit.Bilgi).mesaj
+        assertTrue(m, m.startsWith(SesTanima.hataMesaji(SesTanima.HATA_SUNUCU)))
+        assertTrue(m, m.contains("hata 4") && m.contains("varsayılan") && m.contains("com.ornek.tanima"))
+    }
+
+    @Test
+    fun duyulmadiysaBaskaHizmetDenenmez() {
+        tanimaHizmetiEkle("com.google.android.tts")
+        val a = agModundaAc()
+        enSonTanici().triggerOnError(SesTanima.HATA_KONUSMA_ZAMAN_ASIMI)
+        ShadowLooper.idleMainLooper()
+        assertTrue(a.isFinishing)
     }
 }
