@@ -45,6 +45,20 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.7.0 ile gelenler
+
+- **🟩 Yeşil perde:** üst video panelinde açılır; perde rengi (Yeşil, Mavi, Beyaz, Siyah) ve
+  hassasiyet seçilir. Renk farkı YCbCr'de ölçülür, kenarlar yumuşatılır, yeşil taşma bastırılır.
+  Yalnızca dışa aktarılan videoda görünür (önizleme yüzeyine uygulanamaz).
+- **🖼️ Üst video şekli ve hareketi:** kare, yuvarlak köşe, daire; kenar rengi; açı; ◆ ana kareler
+  (oynatma çizgisinde pencereyi taşı/büyüt, "Bu ana ekle"). Ana kare varken pencereyi sürüklemek
+  o anın ana karesini günceller.
+- **🌑 Vinyet:** Ayarla panelinde yedinci kaydırıcı; GPU gölgelendiricisiyle dışa aktarılır,
+  basit önizlemede radyal geçişle gösterilir.
+- **🌊 Yumuşak başla/bitir:** Ses panelinde klibin kendi sesi için, ses kliplerinde her ses için
+  (0,5–3 sn).
+- **✨ Hazır yazı stilleri:** tek dokunuşla renk, kutu, yazı tipi, kenar, gölge ve giriş animasyonu.
+
 ## 0.6.0 ile gelenler
 
 - **🎨 Ayarla:** parlaklık, kontrast, doygunluk, sıcaklık, renk tonu, solgunluk (−100…+100),
@@ -131,7 +145,7 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
-Örnek: [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
+Örnek: [0.7.0](boru-video/ekran-0.7.0.jpg), [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
 ## Bilinen sınırlar (0.6.0)
 

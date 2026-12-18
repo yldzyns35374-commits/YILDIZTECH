@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.7.0 (Android sürüm 41)
+
+- 🟩 Yeşil perde (chroma key): üst videoda yeşil, mavi, beyaz ya da siyah fonu saydam yapar; hassasiyet ayarı ve yeşil taşma bastırma. BÖRÜ Video'nun kendi GPU gölgelendiricisiyle (Golge.java) yapılır.
+- 🖼️ Üst video: kare / yuvarlak köşe / daire şekli, kenar rengi, açı ve ◆ ana kare hareketi (konum, boyut, açı); önizlemede de şekilli ve kenarlı görünür.
+- 🌑 Vinyet: Ayarla'da yeni kaydırıcı (artıda kenarları karartır, eksi değerde açar); önizlemede de görünür. Sinematik, Anılar ve Gece neon şablonları vinyet kullanıyor.
+- 🌊 Klip sesi ve ses klipleri (seslendirme, efekt, müzik dosyası) için yumuşak başla/bitir.
+- ✨ 10 hazır yazı stili (Klasik, Vurgu, Film, Neon, Etiket, Daktilo, Eğlence, İmza, Haber, Buz), her biri kendi görünüşüyle önizlenir.
+- BÖRÜ sözle "vinyet ekle", "kenarlarını karart" ve "neon/haber/film/imza… yazı" isteklerini anlar.
+
 ## Yayınlanmamış — BÖRÜ Video 0.6.0 (Android sürüm 40)
 
 - 🎨 Ayarla: 6 renk ayarı + otomatik iyileştir; 4 yeni filtre (toplam 13) ve filtre yoğunluğu. Basit önizlemede fotoğraflarda da görünür.

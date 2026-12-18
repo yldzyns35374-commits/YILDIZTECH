@@ -74,7 +74,7 @@ _BULANIK = re.compile(
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
-    r"iyileştir|düzelt|güzelleştir)(?!\w)"
+    r"iyileştir|düzelt|güzelleştir|karart)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -191,7 +191,11 @@ AYAR_ADLARI = {
     "kontrast": "kontrast",
     "doygunluk": "doygunluk",
     "sicaklik": "sıcaklık",
+    "vinyet": "vinyet",
 }
+_VINYET = re.compile(
+    r"vinyet\w*(?:\s+(?:ekle|yap|ver|koy)\w*)?|kenarlar(?:ı|ını)\s+(?:biraz\s+)?(?:karart|koyulaştır)\w*"
+)
 _OTO_IYILESTIR = re.compile(
     r"(?:otomatik\s+)?(?:iyileştir|güzelleştir)|renkleri\s+düzelt|renk\s+düzelt\w*|görüntüyü\s+düzelt"
 )
@@ -213,6 +217,25 @@ YAZI_TIPI_ADLARI = {
     "klasik": "klasik",
     "dar": "dar",
     "eglenceli": "eğlenceli",
+}
+# Hazır yazı stilleri (BÖRÜ Video'daki Katman.HAZIR_STILLER ile aynı kimlikler)
+YAZI_STILLERI = {
+    "neon": r"neon",
+    "haber": r"haber",
+    "film": r"film|sinema",
+    "vurgu": r"vurgu\w*",
+    "daktilo": r"daktilo",
+    "imza": r"imza",
+    "etiket": r"etiket",
+}
+YAZI_STIL_ADLARI = {
+    "neon": "neon",
+    "haber": "haber bandı",
+    "film": "film",
+    "vurgu": "vurgu",
+    "daktilo": "daktilo",
+    "imza": "imza",
+    "etiket": "etiket",
 }
 # Yazı renkleri (BÖRÜ Video'daki Katman.renkAdi ile aynı kimlikler)
 YAZI_RENKLERI = {
@@ -384,6 +407,9 @@ def coz(metin: str) -> dict | None:
     if _OTO_IYILESTIR.search(low):
         renk_ayari = {**OTO_AYAR, **renk_ayari}
         low = _OTO_IYILESTIR.sub(" ", low)
+    if m := _VINYET.search(low):
+        renk_ayari["vinyet"] = 25 if "biraz" in m.group(0) else 45
+        low = _VINYET.sub(" ", low)
     if renk_ayari:
         ayar["ayar"] = renk_ayari
     if _DOLDUR.search(low):
@@ -432,6 +458,13 @@ def coz(metin: str) -> dict | None:
         for ad, kalip in YAZI_TIPLERI.items():
             if re.search(kalip, low):
                 ayar["yazi_tipi"] = ad
+                break
+        for ad, kalip in YAZI_STILLERI.items():
+            if re.search(
+                r"(?<!\w)(?:" + kalip + r")\s+(?:tarzı\w*\s+|stili\w*\s+|gibi\s+)?(?:yazı|başlık)",
+                low,
+            ):
+                ayar["yazi_stil"] = ad
                 break
         if re.search(r"kenarlı|kenar\s+çizgi\w*|çerçeveli\s+(?:yazı|harf)", low):
             ayar["yazi_kenar"] = "siyah"
@@ -510,7 +543,8 @@ def ozet(ayar: dict) -> list[str]:
         renk = f", {YAZI_RENK_ADLARI[ayar['yazi_renk']]}" if "yazi_renk" in ayar else ""
         tip = f", {YAZI_TIPI_ADLARI[ayar['yazi_tipi']]}" if "yazi_tipi" in ayar else ""
         kenar = ", kenarlı" if "yazi_kenar" in ayar else ""
-        s.append(f"🔤 Yazı ({konum}{renk}{tip}{kenar}): {ayar['yazi']}")
+        stil = f", {YAZI_STIL_ADLARI[ayar['yazi_stil']]} stili" if "yazi_stil" in ayar else ""
+        s.append(f"🔤 Yazı ({konum}{renk}{tip}{kenar}{stil}): {ayar['yazi']}")
     if ayar.get("arka") == "bulanik":
         s.append("🌫️ Boşluklar bulanık arka planla dolacak")
     if "oran" in ayar:

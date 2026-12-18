@@ -6,6 +6,9 @@ import android.net.Uri;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * 🖼️ Resim içinde resim: ana videonun üstünde küçük bir pencerede görünen ikinci video ya da
  * fotoğraf. Konum Media3 kare koordinatlarıyla: x, y -1..1; olcek karenin genişliğine oranı.
@@ -23,6 +26,18 @@ final class UstKatman {
     float x = 0.55f, y = 0.55f;
     float olcek = 0.38f;    // 0.15 – 1
     float ses = 1f;         // videonun sesi 0 – 2
+    float aci;              // döndürme (derece, saat yönünde)
+    int sekil = Golge.SEKIL_YOK;   // kare / yuvarlak köşe / daire
+    int kenarRengi;         // 0 = kenar yok
+    boolean perde;          // 🟩 yeşil perde (renk anahtarı)
+    int perdeRengi = 0xFF00B140;
+    float perdeEsik = 0.18f;
+    /** ◆ Ana kareler: konum, boyut (olcek) ve açı zamanla değişir; ms üst videonun başından. */
+    final List<Katman.AnaKare> anaKareler = new ArrayList<>();
+
+    static final String[] SEKIL_ADLARI = {"Kare", "Yuvarlak köşe", "Daire"};
+    static final int[] PERDE_RENKLERI = {0xFF00B140, 0xFF0047BB, 0xFFFFFFFF, 0xFF000000};
+    static final String[] PERDE_ADLARI = {"Yeşil", "Mavi", "Beyaz", "Siyah"};
 
     UstKatman(Uri uri, boolean resim, int en, int boy, long kaynakSureMs, boolean sesVar, Bitmap kucukResim) {
         this.uri = uri;
@@ -42,6 +57,33 @@ final class UstKatman {
 
     long sureMs() { return sonMs - basMs; }
 
+    /** Üst videonun başından ms'deki {x, y, olcek, açı}. */
+    float[] durum(long ms) {
+        return Katman.ara(anaKareler, ms, new float[]{x, y, olcek, aci});
+    }
+
+    /** Ana karelerdeki en büyük ölçek: katman bu boyda hazırlanır, küçükken ölçeklenir (bulanmaz). */
+    float enBuyukOlcek() {
+        float o = olcek;
+        for (Katman.AnaKare a : anaKareler) o = Math.max(o, a.boyut);
+        return Math.min(1f, o);
+    }
+
+    void anaKareEkle(long ms) {
+        Katman.ekle(anaKareler, ms, x, y, olcek, aci);
+    }
+
+    /** GPU efekti: şekil, kenar ve yeşil perde (yoksa null). */
+    Golge golge() {
+        Golge g = new Golge();
+        g.sekil = sekil;
+        g.kenarRengi = kenarRengi;
+        g.perde = perde;
+        g.perdeRengi = perdeRengi;
+        g.perdeEsik = perdeEsik;
+        return g.etkisiz() ? null : g;
+    }
+
     long bitisMs() { return konumMs + sureMs(); }
 
     UstKatman kopya() {
@@ -53,13 +95,22 @@ final class UstKatman {
         u.y = y;
         u.olcek = olcek;
         u.ses = ses;
+        u.aci = aci;
+        u.sekil = sekil;
+        u.kenarRengi = kenarRengi;
+        u.perde = perde;
+        u.perdeRengi = perdeRengi;
+        u.perdeEsik = perdeEsik;
+        for (Katman.AnaKare a : anaKareler) u.anaKareler.add(a.kopya());
         return u;
     }
 
     JSONObject json() throws JSONException {
         return new JSONObject().put("uri", uri.toString()).put("resim", resim).put("konum", konumMs)
                 .put("bas", basMs).put("son", sonMs).put("x", x).put("y", y).put("olcek", olcek)
-                .put("ses", ses);
+                .put("ses", ses).put("aci", aci).put("sekil", sekil).put("kenar", kenarRengi)
+                .put("perde", perde).put("perdeRengi", perdeRengi).put("perdeEsik", perdeEsik)
+                .put("anaKareler", Katman.anaKareJson(anaKareler));
     }
 
     void uygula(JSONObject j) {
@@ -70,5 +121,12 @@ final class UstKatman {
         y = Katman.sinir((float) j.optDouble("y", 0.55));
         olcek = (float) Math.max(0.15, Math.min(1, j.optDouble("olcek", 0.38)));
         ses = (float) Math.max(0, Math.min(2, j.optDouble("ses", 1)));
+        aci = (float) Math.max(-180, Math.min(180, j.optDouble("aci", 0)));
+        sekil = Math.max(0, Math.min(2, j.optInt("sekil", 0)));
+        kenarRengi = j.optInt("kenar", 0);
+        perde = j.optBoolean("perde", false);
+        perdeRengi = j.optInt("perdeRengi", 0xFF00B140);
+        perdeEsik = (float) Math.max(0.05, Math.min(0.5, j.optDouble("perdeEsik", 0.18)));
+        Katman.anaKareOku(j.optJSONArray("anaKareler"), anaKareler, 0.15f, 1f);
     }
 }

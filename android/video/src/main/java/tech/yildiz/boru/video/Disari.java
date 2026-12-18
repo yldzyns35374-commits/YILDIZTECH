@@ -117,7 +117,7 @@ final class Disari {
                     .build();
             EditedMediaItem e = new EditedMediaItem.Builder(mi)
                     .setRemoveVideo(true)
-                    .setEffects(new Effects(sesAyari(s.ses), Collections.emptyList()))
+                    .setEffects(new Effects(sesAyari(s.ses, s.girisMs, s.cikisMs, sureUs / 1000), Collections.emptyList()))
                     .build();
             EditedMediaItemSequence.Builder b = new EditedMediaItemSequence.Builder(Collections.singleton(C.TRACK_TYPE_AUDIO));
             if (basUs > 0) b.addGap(basUs);
@@ -248,10 +248,14 @@ final class Disari {
             if (girdi < ustler.size()) {
                 UstKatman u = ustler.get(girdi);
                 boolean gorunur = zamanUs >= u.konumMs * 1000 && zamanUs < u.bitisMs() * 1000;
+                float[] d = u.durum(Math.max(0, zamanUs / 1000 - u.konumMs));
+                float olcek = d[2] / u.enBuyukOlcek();
                 return new StaticOverlaySettings.Builder()
-                        .setBackgroundFrameAnchor(Katman.sinir(u.x), Katman.sinir(u.y))
+                        .setBackgroundFrameAnchor(Katman.sinir(d[0]), Katman.sinir(d[1]))
                         .setOverlayFrameAnchor(0f, 0f)
                         .setAlphaScale(gorunur ? 1f : 0f)
+                        .setScale(olcek, olcek)
+                        .setRotationDegrees(-d[3])
                         .build();
             }
             return new StaticOverlaySettings.Builder().build();
@@ -260,8 +264,13 @@ final class Disari {
 
     /** Resim içinde resim için katmanın piksel boyutu {en, boy} (çift sayılar). */
     static int[] ustBoyutu(UstKatman u, int ciktiEn) {
-        int w = Math.max(32, Math.round(ciktiEn * u.olcek)) & ~1;
-        int h = Math.max(32, Math.round(w * (float) u.boy / u.en)) & ~1;
+        return ustBoyutu(u, ciktiEn, u.olcek);
+    }
+
+    /** olcek: karenin genişliğine oranı (ana karelerde en büyüğü verilir). Daire kare olur. */
+    static int[] ustBoyutu(UstKatman u, int ciktiEn, float olcek) {
+        int w = Math.max(32, Math.round(ciktiEn * olcek)) & ~1;
+        int h = u.sekil == Golge.SEKIL_DAIRE ? w : Math.max(32, Math.round(w * (float) u.boy / u.en)) & ~1;
         return new int[]{w, h};
     }
 
@@ -277,9 +286,11 @@ final class Disari {
                     .setEndPositionMs(u.basMs + sureUs / 1000)
                     .build());
         }
-        int[] b = ustBoyutu(u, ciktiEn);
+        int[] b = ustBoyutu(u, ciktiEn, u.enBuyukOlcek());
         List<Effect> video = new ArrayList<>();
         video.add(Presentation.createForWidthAndHeight(b[0], b[1], Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
+        Golge g = u.golge();
+        if (g != null) video.add(g);   // şekil, kenar, yeşil perde (saydamlık birleştiricide karışır)
         boolean ses = u.sesVar && u.ses > 0f;
         EditedMediaItem.Builder eb = new EditedMediaItem.Builder(mb.build())
                 .setRemoveAudio(!ses)
@@ -350,12 +361,14 @@ final class Disari {
         video.addAll(Efektler.efekt(k.efekt, kaynakUs));
         video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
         if (k.kadrajVar()) video.add(kadraj(k));
+        if (Math.abs(k.vinyet()) > 0.005f) video.add(Golge.vinyet(k.vinyet()));
         video.addAll(Efektler.gecis(girisGecisi, cikisGecisi, kaynakUs, gecisUs));
         if (k.yaziVar()) video.add(katmanlar(k, boy));
         float ses = orijinalSes ? k.sesSeviyesi() : 0f;
         EditedMediaItem.Builder b = new EditedMediaItem.Builder(mi)
                 .setRemoveAudio(ses <= 0f)
-                .setEffects(new Effects(ses > 0f ? sesAyari(ses) : Collections.emptyList(), video));
+                .setEffects(new Effects(ses > 0f ? sesAyari(ses, k.sesGirisMs, k.sesCikisMs, kaynakUs / 1000)
+                        : Collections.emptyList(), video));
         hizUygula(k, b);
         return b.build();
     }
@@ -381,6 +394,18 @@ final class Disari {
             case "kontrast": return new Contrast(0.35f);
             default: return Efektler.renk(ad);
         }
+    }
+
+    /** Ses seviyesi ve yumuşak başla/bitir (ms; öğenin kendi zamanına göre, sureMs uzunluğunda). */
+    static List<AudioProcessor> sesAyari(float seviye, long girisMs, long cikisMs, long sureMs) {
+        if (girisMs <= 0 && cikisMs <= 0) return sesAyari(seviye);
+        DefaultGainProvider.Builder g = new DefaultGainProvider.Builder(seviye);
+        long gi = Math.min(girisMs, sureMs / 2) * 1000, ci = Math.min(cikisMs, sureMs / 2) * 1000;
+        if (gi > 1) g.addFadeAt(0, gi, (i, n) -> seviye * i / (float) Math.max(1, n));
+        if (ci > 1) g.addFadeAt(sureMs * 1000 - ci, ci, (i, n) -> seviye * (1f - i / (float) Math.max(1, n)));
+        List<AudioProcessor> l = new ArrayList<>();
+        l.add(new GainProcessor(g.build()));
+        return l;
     }
 
     /** Ses seviyesi (1 = olduğu gibi). */

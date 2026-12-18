@@ -73,6 +73,8 @@ final class Onizleyici {
     private boolean muzikHazir;
     private ImageView arka;                 // bulanık arka plan (klibin küçük resmi)
     private FrameLayout ustKutu;            // resim içinde resim (küçük resim olarak)
+    private View vinyetGorunum;             // basit önizlemede vinyet (radyal geçiş)
+    private float sonVinyet = 0f;
     private final Map<SesKlibi, MediaPlayer> sesCalarlar = new HashMap<>();
     private final Map<SesKlibi, Boolean> sesHazir = new HashMap<>();
 
@@ -157,8 +159,11 @@ final class Onizleyici {
         if (Build.VERSION.SDK_INT >= 31) arka.setRenderEffect(RenderEffect.createBlurEffect(40f, 40f, Shader.TileMode.CLAMP));
         arka.setColorFilter(0x55000000);
         kutu.addView(arka, 0, new FrameLayout.LayoutParams(-1, -1));
+        vinyetGorunum = new View(etkinlik);
+        vinyetGorunum.setVisibility(View.GONE);
+        kutu.addView(vinyetGorunum, kutu.indexOfChild(video) + 1, new FrameLayout.LayoutParams(-1, -1));
         ustKutu = new FrameLayout(etkinlik);
-        kutu.addView(ustKutu, kutu.indexOfChild(video) + 1, new FrameLayout.LayoutParams(-1, -1));
+        kutu.addView(ustKutu, kutu.indexOfChild(vinyetGorunum) + 1, new FrameLayout.LayoutParams(-1, -1));
         video.setOnPreparedListener(mp -> {
             videoSesi = mp;
             videoHazir = true;
@@ -240,6 +245,30 @@ final class Onizleyici {
             v.setTranslationX(k.kadrajX / 2f * Math.max(1, v.getWidth()));
             v.setTranslationY(-k.kadrajY / 2f * Math.max(1, v.getHeight()));
         }
+        vinyetGoster(k.vinyet());
+    }
+
+    /** Vinyet: kenarlara doğru koyulaşan (eksi değerde açılan) radyal geçiş. */
+    private void vinyetGoster(float v) {
+        if (vinyetGorunum == null) return;
+        int[] a = alan();
+        if (Math.abs(v) < 0.01f || a == null) {
+            vinyetGorunum.setVisibility(View.GONE);
+            sonVinyet = 0f;
+            return;
+        }
+        if (vinyetGorunum.getVisibility() == View.VISIBLE && v == sonVinyet) return;
+        sonVinyet = v;
+        int guc = Math.round(Math.min(1f, Math.abs(v)) * 235);
+        int kenar = v > 0 ? (guc << 24) : ((guc << 24) | 0xFFFFFF);
+        int orta = v > 0 ? 0x00000000 : 0x00FFFFFF;
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setGradientType(android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT);
+        g.setColors(new int[]{orta, orta, kenar});
+        g.setGradientRadius((float) Math.hypot(a[2], a[3]) * 0.55f);
+        vinyetGorunum.setBackground(g);
+        vinyetGorunum.setLayoutParams(new FrameLayout.LayoutParams(a[2], a[3], Gravity.CENTER));
+        vinyetGorunum.setVisibility(View.VISIBLE);
     }
 
     private void videoBaslat(Klip k) {
@@ -288,16 +317,51 @@ final class Onizleyici {
         int[] cikti = proje.ciktiBoyutu();
         for (UstKatman u : proje.ustler) {
             if (konum < u.konumMs || konum >= u.bitisMs() || u.kucukResim == null) continue;
-            int[] b = Disari.ustBoyutu(u, cikti[0]);
+            float[] d = u.durum(konum - u.konumMs);
+            int[] b = Disari.ustBoyutu(u, cikti[0], d[2]);
             int w = Math.round(b[0] * (float) a[2] / cikti[0]), h = Math.round(b[1] * (float) a[3] / cikti[1]);
             ImageView i = new ImageView(etkinlik);
-            i.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            i.setImageBitmap(u.kucukResim);
+            i.setScaleType(ImageView.ScaleType.FIT_XY);
+            i.setImageBitmap(sekilliResim(u.kucukResim, w, h, u.sekil, u.kenarRengi));
+            i.setRotation(d[3]);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
-            lp.leftMargin = Math.round(a[0] + (u.x + 1) / 2 * a[2] - w / 2f);
-            lp.topMargin = Math.round(a[1] + (1 - u.y) / 2 * a[3] - h / 2f);
+            lp.leftMargin = Math.round(a[0] + (d[0] + 1) / 2 * a[2] - w / 2f);
+            lp.topMargin = Math.round(a[1] + (1 - d[1]) / 2 * a[3] - h / 2f);
             ustKutu.addView(i, lp);
         }
+    }
+
+    /** Küçük resmi kareyi dolduracak biçimde kırpar; şekil (yuvarlak köşe / daire) ve kenar çizer. */
+    static Bitmap sekilliResim(Bitmap kaynak, int w, int h, int sekil, int kenarRengi) {
+        w = Math.max(2, w);
+        h = Math.max(2, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(b);
+        android.graphics.Path yol = new android.graphics.Path();
+        android.graphics.RectF r = new android.graphics.RectF(0, 0, w, h);
+        float kose = Math.min(w, h) * 0.18f;
+        if (sekil == Golge.SEKIL_DAIRE) yol.addOval(r, android.graphics.Path.Direction.CW);
+        else if (sekil == Golge.SEKIL_YUVARLAK) yol.addRoundRect(r, kose, kose, android.graphics.Path.Direction.CW);
+        else yol.addRect(r, android.graphics.Path.Direction.CW);
+        c.save();
+        c.clipPath(yol);
+        float o = Math.max(w / (float) kaynak.getWidth(), h / (float) kaynak.getHeight());
+        float kw = kaynak.getWidth() * o, kh = kaynak.getHeight() * o;
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG | android.graphics.Paint.ANTI_ALIAS_FLAG);
+        c.drawBitmap(kaynak, null, new android.graphics.RectF((w - kw) / 2, (h - kh) / 2, (w + kw) / 2, (h + kh) / 2), p);
+        c.restore();
+        if (kenarRengi != 0) {
+            float k = Math.max(2f, Math.min(w, h) * 0.03f);
+            android.graphics.Paint kp = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            kp.setStyle(android.graphics.Paint.Style.STROKE);
+            kp.setStrokeWidth(k * 2);   // yarısı şeklin dışında kalır, kırpılır
+            kp.setColor(kenarRengi);
+            c.save();
+            c.clipPath(yol);
+            c.drawPath(yol, kp);
+            c.restore();
+        }
+        return b;
     }
 
     private int ustImza(int[] a) {
@@ -305,6 +369,8 @@ final class Onizleyici {
         for (UstKatman u : proje.ustler) {
             boolean g = konum >= u.konumMs && konum < u.bitisMs();
             h = h * 31 + (g ? 1 : 0) + Float.floatToIntBits(u.x) * 7 + Float.floatToIntBits(u.y) * 13 + Float.floatToIntBits(u.olcek);
+            h = h * 31 + u.sekil * 3 + u.kenarRengi + Float.floatToIntBits(u.aci) + u.anaKareler.size();
+            if (g && u.anaKareler.size() >= 2) h = h * 31 + (int) ((konum - u.konumMs) / 40);
         }
         return h;
     }

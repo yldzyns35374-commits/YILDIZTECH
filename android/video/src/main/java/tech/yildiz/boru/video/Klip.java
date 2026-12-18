@@ -38,6 +38,7 @@ final class Klip {
     String gecis = "";
     /** ✂️ Kadraj: yakınlaştırma (1..3) ve kaydırma (-1..1, kare koordinatı). */
     float kadrajOlcek = 1f, kadrajX = 0f, kadrajY = 0f;
+    long sesGirisMs, sesCikisMs;   // klibin sesi yumuşak başla / bitir
     /** Film şeridi için klipten alınmış küçük kareler (kaydedilmez). */
     List<Bitmap> kareler;
 
@@ -159,6 +160,8 @@ final class Klip {
         k.kadrajOlcek = kadrajOlcek;
         k.kadrajX = kadrajX;
         k.kadrajY = kadrajY;
+        k.sesGirisMs = sesGirisMs;
+        k.sesCikisMs = sesCikisMs;
         for (Katman y : katmanlar) k.katmanlar.add(y.kopya());
         return k;
     }
@@ -166,6 +169,12 @@ final class Klip {
     /** Renk matrisi (filtre + ince ayar); birimse renk değişmiyor demektir. */
     float[] renkMatrisi() {
         return Renk.matris(filtre, filtreGuc, ayar);
+    }
+
+    /** Vinyet (-1..1): Renk.AYARLAR'daki son ayar; renk matrisine değil GPU efektine gider. */
+    float vinyet() {
+        int i = Renk.AYARLAR.length - 1;
+        return i < ayar.length ? ayar[i] : 0f;
     }
 
     boolean ayarVar() {
@@ -196,7 +205,7 @@ final class Klip {
         JSONObject j = new JSONObject().put("uri", uri.toString()).put("resim", resim)
                 .put("bas", basMs).put("son", sonMs).put("hiz", hiz).put("sessiz", sessiz).put("ses", ses)
                 .put("dondur", dondur).put("filtre", filtre).put("efekt", efekt).put("egri", hizEgri).put("katmanlar", k);
-        j.put("filtreGuc", filtreGuc).put("gecis", gecis)
+        j.put("filtreGuc", filtreGuc).put("gecis", gecis).put("sesGiris", sesGirisMs).put("sesCikis", sesCikisMs)
                 .put("kadraj", new JSONArray().put(kadrajOlcek).put(kadrajX).put(kadrajY));
         if (ayarVar()) {
             JSONArray a = new JSONArray();
@@ -219,6 +228,8 @@ final class Klip {
         hizEgri = j.optString("egri", "yok");
         filtreGuc = (float) Math.max(0, Math.min(1, j.optDouble("filtreGuc", 1)));
         gecis = j.optString("gecis", "");
+        sesGirisMs = Math.max(0, Math.min(10000, j.optLong("sesGiris", 0)));
+        sesCikisMs = Math.max(0, Math.min(10000, j.optLong("sesCikis", 0)));
         ayar = new float[Renk.AYARLAR.length];
         JSONArray a = j.optJSONArray("ayar");
         if (a != null) for (int i = 0; i < Math.min(a.length(), ayar.length); i++) {

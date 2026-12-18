@@ -21,8 +21,8 @@ final class Renk {
             "Parlak", "Kontrast", "Negatif", "Sinema", "Gece mavisi", "Pastel", "Altın saat"};
 
     /** İnce ayarların adları ve aralıkları (Klip.ayar dizisinin sırasıyla). */
-    static final String[] AYARLAR = {"parlaklik", "kontrast", "doygunluk", "sicaklik", "ton", "solgunluk"};
-    static final String[] AYAR_ADLARI = {"Parlaklık", "Kontrast", "Doygunluk", "Sıcaklık", "Renk tonu", "Solgunluk"};
+    static final String[] AYARLAR = {"parlaklik", "kontrast", "doygunluk", "sicaklik", "ton", "solgunluk", "vinyet"};
+    static final String[] AYAR_ADLARI = {"Parlaklık", "Kontrast", "Doygunluk", "Sıcaklık", "Renk tonu", "Solgunluk", "Vinyet"};
 
     static float[] birim() {
         return new float[]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};

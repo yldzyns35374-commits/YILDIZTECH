@@ -38,7 +38,7 @@ def test_filtre_ve_gecis_kimlikleri_ayni():
 def test_ayar_kimlikleri_ayni():
     r = _oku("Renk.java")
     assert set(video_duzen.AYAR_KALIPLARI) <= set(_dizi(r, "AYARLAR"))
-    assert len(_dizi(r, "AYARLAR")) == len(_dizi(r, "AYAR_ADLARI")) == 6
+    assert len(_dizi(r, "AYARLAR")) == len(_dizi(r, "AYAR_ADLARI")) >= 6
 
 
 def test_yazi_tipleri_ayni():

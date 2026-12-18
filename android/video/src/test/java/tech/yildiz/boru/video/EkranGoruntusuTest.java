@@ -29,6 +29,7 @@ public class EkranGoruntusuTest {
 
     static void kaydet(android.app.Activity a, String ad) throws Exception {
         ShadowLooper.idleMainLooper();
+        ShadowLooper.idleMainLooper(300, java.util.concurrent.TimeUnit.MILLISECONDS);   // gecikmeli önizleme yenilemesi
         View kok = a.getWindow().getDecorView();
         int en = 1080, boy = 2400;
         kok.measure(View.MeasureSpec.makeMeasureSpec(en, View.MeasureSpec.EXACTLY),
@@ -175,6 +176,25 @@ public class EkranGoruntusuTest {
         kaydet(a, "24-yazi-tipi");
         cagir(a, "aracGoster", new Class<?>[]{String.class}, "muzik");
         kaydet(a, "25-muzik-yumusak");
+        // 0.7.0: üst videoda şekil/kenar/yeşil perde, vinyet, ses yumuşatma
+        u.sekil = Golge.SEKIL_DAIRE;
+        u.kenarRengi = 0xFFFFFFFF;
+        u.perde = true;
+        u.aci = 10f;
+        u.konumMs = 0;
+        cagir(a, "projeDegisti", new Class<?>[]{});
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "ust");
+        kaydet(a, "26-ust-sekil");
+        ilk.ayar[Renk.AYARLAR.length - 1] = 0.6f;
+        cagir(a, "projeDegisti", new Class<?>[]{});
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "ayarla");
+        kaydet(a, "27-vinyet");
+        java.lang.reflect.Field ssf = AnaEkran.class.getDeclaredField("seciliSes");
+        ssf.setAccessible(true);
+        ssf.setInt(a, 0);
+        kayit.girisMs = 500;
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "sesklibi");
+        kaydet(a, "28-ses-yumusak");
         Taslaklar.kaydet(a, p);
         Proje p2 = new Proje();
         p2.klipler.add(new Klip(Uri.parse("content://x/4"), 0, 1080, 1350, false, kare(0xFFF7971E, 0xFFFFD200), true));

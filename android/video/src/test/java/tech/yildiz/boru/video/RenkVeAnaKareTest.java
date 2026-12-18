@@ -202,4 +202,86 @@ public class RenkVeAnaKareTest {
         assertTrue(b > 4_000_000 && b < 9_000_000);
         assertEquals(2 * b, AnaEkran.bitHizi(1080, 1920, 30, true));
     }
+
+    @Test
+    public void ustKatmanJsonVeAnaKare() throws Exception {
+        UstKatman u = new UstKatman(android.net.Uri.parse("content://x/1"), true, 1000, 1000, 5000, false, null);
+        u.sekil = Golge.SEKIL_DAIRE;
+        u.kenarRengi = 0xFFFFFFFF;
+        u.perde = true;
+        u.perdeRengi = 0xFF2F6BFF;
+        u.perdeEsik = 0.3f;
+        u.aci = 30;
+        u.x = -0.5f; u.olcek = 0.3f;
+        u.anaKareEkle(0);
+        u.x = 0.5f; u.olcek = 0.6f;
+        u.anaKareEkle(2000);
+        float[] d = u.durum(1000);
+        assertEquals(0f, d[0], E);
+        assertEquals(0.45f, d[2], E);
+        assertEquals(0.6f, u.enBuyukOlcek(), E);
+        UstKatman k = new UstKatman(android.net.Uri.parse("content://x/1"), true, 1000, 1000, 5000, false, null);
+        k.uygula(u.json());
+        assertEquals(Golge.SEKIL_DAIRE, k.sekil);
+        assertEquals(0xFFFFFFFF, k.kenarRengi);
+        assertTrue(k.perde);
+        assertEquals(0xFF2F6BFF, k.perdeRengi);
+        assertEquals(0.3f, k.perdeEsik, E);
+        assertEquals(30f, k.aci, E);
+        assertEquals(2, k.anaKareler.size());
+        assertEquals(0.45f, k.durum(1000)[2], E);
+        assertTrue(k.golge() != null);
+        UstKatman sade = new UstKatman(android.net.Uri.parse("content://x/2"), true, 100, 100, 5000, false, null);
+        assertTrue(sade.golge() == null);
+    }
+
+    @Test
+    public void perdeRenkFarki() {
+        float[] yesil = Golge.cbcr(0xFF00B140);
+        float[] mavi = Golge.cbcr(0xFF2F6BFF);
+        float[] gri = Golge.cbcr(0xFF808080);
+        assertTrue(yesil[0] < 0 && yesil[1] < 0);   // yeşil: iki fark da eksi
+        assertTrue(mavi[0] > 0);                    // mavi: Cb artı
+        assertEquals(0f, gri[0], 0.01f);            // gri: renksiz
+        assertEquals(0f, gri[1], 0.01f);
+    }
+
+    @Test
+    public void yumusatmaAdlari() {
+        assertEquals("Yok", AnaEkran.yumusakAdi(0));
+        assertEquals("0,5 sn", AnaEkran.yumusakAdi(500));
+        assertEquals("2 sn", AnaEkran.yumusakAdi(2000));
+        assertEquals(500, AnaEkran.yumusakMs("0,5 sn"));
+        assertEquals(3000, AnaEkran.yumusakMs("3 sn"));
+        assertEquals(0, AnaEkran.yumusakMs("Yok"));
+    }
+
+    @Test
+    public void hazirYaziStilleri() throws Exception {
+        assertTrue(Katman.HAZIR_STILLER.length >= 8);
+        Katman y = Katman.yazi("Merhaba", "alt");
+        Katman.Hazir neon = Katman.hazir("neon");
+        neon.uygula(y);
+        assertTrue(neon.uyar(y));
+        Katman k = Katman.oku(y.json());
+        assertEquals(y.yaziTipi, k.yaziTipi);
+        assertEquals(y.kenar, k.kenar);
+        for (Katman.Hazir h : Katman.HAZIR_STILLER) {
+            Katman o = Katman.yazi("Aa", "alt");
+            h.uygula(o);
+            assertTrue(h.ad, YaziCizer.ciz(o, h.ad, 40f).getWidth() > 10);
+        }
+    }
+
+    @Test
+    public void onizlemeSekilliResim() {
+        Bitmap k = Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888);
+        k.eraseColor(0xFFFF0000);
+        Bitmap daire = Onizleyici.sekilliResim(k, 100, 100, Golge.SEKIL_DAIRE, 0xFFFFFFFF);
+        assertEquals(0, android.graphics.Color.alpha(daire.getPixel(2, 2)));          // köşe saydam
+        assertEquals(0xFFFF0000, daire.getPixel(50, 50));                             // orta resim
+        assertEquals(0xFFFFFFFF, daire.getPixel(50, 1));                              // kenar beyaz
+        Bitmap kare = Onizleyici.sekilliResim(k, 100, 60, Golge.SEKIL_YOK, 0);
+        assertEquals(0xFFFF0000, kare.getPixel(1, 1));
+    }
 }

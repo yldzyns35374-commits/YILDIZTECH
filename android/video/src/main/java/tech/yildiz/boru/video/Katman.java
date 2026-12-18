@@ -63,7 +63,35 @@ final class Katman {
 
     /** Ana kareyi ekler ya da (aynı ana yakınsa, 150 ms) günceller; şimdiki değerleri kullanır. */
     void anaKareEkle(long ms) {
-        for (AnaKare a : anaKareler) {
+        ekle(anaKareler, ms, x, y, boyut, aci);
+    }
+
+    /** O andaki {x, y, boyut, açı}: ana kareler arasında yumuşak geçiş; ana kare yoksa sabit. */
+    float[] durum(long yerelMs) {
+        return ara(anaKareler, yerelMs, new float[]{x, y, boyut, aci});
+    }
+
+    /** Ana kareler arasında yumuşak (smoothstep) ara değer; liste boşsa varsayılan. */
+    static float[] ara(List<AnaKare> l, long ms, float[] varsayilan) {
+        if (l.isEmpty()) return varsayilan;
+        AnaKare ilk = l.get(0), son = l.get(l.size() - 1);
+        if (ms <= ilk.ms) return new float[]{ilk.x, ilk.y, ilk.boyut, ilk.aci};
+        if (ms >= son.ms) return new float[]{son.x, son.y, son.boyut, son.aci};
+        for (int i = 0; i + 1 < l.size(); i++) {
+            AnaKare a = l.get(i), b = l.get(i + 1);
+            if (ms >= a.ms && ms <= b.ms) {
+                float p = (ms - a.ms) / (float) Math.max(1, b.ms - a.ms);
+                p = p * p * (3 - 2 * p);
+                return new float[]{a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p,
+                        a.boyut + (b.boyut - a.boyut) * p, a.aci + (b.aci - a.aci) * p};
+            }
+        }
+        return varsayilan;
+    }
+
+    /** Listeye ana kare ekler ya da 150 ms yakınındakini günceller (sıralı kalır). */
+    static void ekle(List<AnaKare> l, long ms, float x, float y, float boyut, float aci) {
+        for (AnaKare a : l) {
             if (Math.abs(a.ms - ms) < 150) {
                 a.x = x;
                 a.y = y;
@@ -72,26 +100,28 @@ final class Katman {
                 return;
             }
         }
-        anaKareler.add(new AnaKare(Math.max(0, ms), x, y, boyut, aci));
-        anaKareler.sort((a, b) -> Long.compare(a.ms, b.ms));
+        l.add(new AnaKare(Math.max(0, ms), x, y, boyut, aci));
+        l.sort((a, b) -> Long.compare(a.ms, b.ms));
     }
 
-    /** O andaki {x, y, boyut, açı}: ana kareler arasında yumuşak geçiş; ana kare yoksa sabit. */
-    float[] durum(long yerelMs) {
-        if (anaKareler.isEmpty()) return new float[]{x, y, boyut, aci};
-        AnaKare ilk = anaKareler.get(0), son = anaKareler.get(anaKareler.size() - 1);
-        if (yerelMs <= ilk.ms) return new float[]{ilk.x, ilk.y, ilk.boyut, ilk.aci};
-        if (yerelMs >= son.ms) return new float[]{son.x, son.y, son.boyut, son.aci};
-        for (int i = 0; i + 1 < anaKareler.size(); i++) {
-            AnaKare a = anaKareler.get(i), b = anaKareler.get(i + 1);
-            if (yerelMs >= a.ms && yerelMs <= b.ms) {
-                float p = (yerelMs - a.ms) / (float) Math.max(1, b.ms - a.ms);
-                p = p * p * (3 - 2 * p);
-                return new float[]{a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p,
-                        a.boyut + (b.boyut - a.boyut) * p, a.aci + (b.aci - a.aci) * p};
-            }
+    static org.json.JSONArray anaKareJson(List<AnaKare> l) {
+        JSONArray a = new JSONArray();
+        try {
+            for (AnaKare k : l) a.put(new JSONArray().put(k.ms).put(k.x).put(k.y).put(k.boyut).put(k.aci));
+        } catch (JSONException ignored) { /* sayılar her zaman yazılabilir */ }
+        return a;
+    }
+
+    static void anaKareOku(JSONArray a, List<AnaKare> l, float enAz, float enCok) {
+        l.clear();
+        if (a == null) return;
+        for (int i = 0; i < a.length(); i++) {
+            JSONArray o = a.optJSONArray(i);
+            if (o == null || o.length() < 5) continue;
+            l.add(new AnaKare(Math.max(0, o.optLong(0)), sinir((float) o.optDouble(1)), sinir((float) o.optDouble(2)),
+                    (float) Math.max(enAz, Math.min(enCok, o.optDouble(3, 1))), (float) o.optDouble(4, 0)));
         }
-        return new float[]{x, y, boyut, aci};
+        l.sort((x1, x2) -> Long.compare(x1.ms, x2.ms));
     }
 
     boolean anaKareVar() { return anaKareler.size() >= 2; }
@@ -99,6 +129,55 @@ final class Katman {
     String aile() {
         for (int i = 0; i < YAZI_TIPLERI.length; i++) if (YAZI_TIPLERI[i].equals(yaziTipi)) return YAZI_AILELERI[i];
         return YAZI_AILELERI[0];
+    }
+
+    /** ✨ Hazır yazı stili: tek dokunuşla renk, kutu, yazı tipi, kenar, gölge ve giriş. */
+    static final class Hazir {
+        final String kimlik, ad, stil, yaziTipi, giris;
+        final int renk, kenar;
+        final boolean golge;
+
+        Hazir(String kimlik, String ad, int renk, String stil, String yaziTipi, int kenar, boolean golge, String giris) {
+            this.kimlik = kimlik;
+            this.ad = ad;
+            this.renk = renk;
+            this.stil = stil;
+            this.yaziTipi = yaziTipi;
+            this.kenar = kenar;
+            this.golge = golge;
+            this.giris = giris;
+        }
+
+        void uygula(Katman y) {
+            y.renk = renk;
+            y.stil = stil;
+            y.yaziTipi = yaziTipi;
+            y.kenar = kenar;
+            y.golge = golge;
+            y.giris = giris;
+        }
+
+        boolean uyar(Katman y) {
+            return y.renk == renk && stil.equals(y.stil) && yaziTipi.equals(y.yaziTipi) && y.kenar == kenar && y.golge == golge;
+        }
+    }
+
+    static final Hazir[] HAZIR_STILLER = {
+        new Hazir("klasik", "Klasik", 0xFFFFFFFF, "kutu", "modern", 0, false, "solma"),
+        new Hazir("vurgu", "Vurgu", 0xFFFFD43B, "sade", "kalin", 0xFF000000, true, "ziplama"),
+        new Hazir("film", "Film", 0xFFFFFFFF, "sade", "klasik", 0, true, "solma"),
+        new Hazir("neon", "Neon", 0xFF22B8CF, "sade", "dar", 0xFFFF2D55, true, "buyume"),
+        new Hazir("etiket", "Etiket", 0xFFFFFFFF, "renkli", "kalin", 0, false, "kayma"),
+        new Hazir("daktilo", "Daktilo", 0xFFFFFFFF, "kutu", "daktilo", 0, false, "daktilo"),
+        new Hazir("eglence", "Eğlence", 0xFFFF6B6B, "sade", "eglenceli", 0xFFFFFFFF, true, "ziplama"),
+        new Hazir("imza", "İmza", 0xFFFFFFFF, "sade", "el", 0, true, "solma"),
+        new Hazir("haber", "Haber", 0xFF000000, "renkli", "dar", 0, false, "kayma"),
+        new Hazir("buz", "Buz", 0xFFFFFFFF, "sade", "kalin", 0xFF2F6BFF, false, "buyume"),
+    };
+
+    static Hazir hazir(String kimlik) {
+        for (Hazir h : HAZIR_STILLER) if (h.kimlik.equals(kimlik)) return h;
+        return null;
     }
 
     static final String[] GIRISLER = {"yok", "solma", "kayma", "buyume", "daktilo", "ziplama"};
@@ -156,13 +235,7 @@ final class Katman {
                 .put("boyut", boyut).put("x", x).put("y", y).put("bas", basMs).put("bit", bitMs)
                 .put("giris", giris).put("cikis", cikis).put("altyazi", altyazi).put("sablon", sablon)
                 .put("font", yaziTipi).put("kenar", kenar).put("golge", golge).put("aci", aci);
-        if (!anaKareler.isEmpty()) {
-            JSONArray a = new JSONArray();
-            for (AnaKare k : anaKareler) {
-                a.put(new JSONArray().put(k.ms).put(k.x).put(k.y).put(k.boyut).put(k.aci));
-            }
-            j.put("anaKareler", a);
-        }
+        if (!anaKareler.isEmpty()) j.put("anaKareler", anaKareJson(anaKareler));
         return j;
     }
 
@@ -226,15 +299,7 @@ final class Katman {
         k.kenar = j.optInt("kenar", 0);
         k.golge = j.optBoolean("golge", false);
         k.aci = (float) Math.max(-180, Math.min(180, j.optDouble("aci", 0)));
-        JSONArray a = j.optJSONArray("anaKareler");
-        if (a != null) for (int i = 0; i < a.length(); i++) {
-            JSONArray o = a.optJSONArray(i);
-            if (o == null || o.length() < 5) continue;
-            k.anaKareler.add(new AnaKare(Math.max(0, o.optLong(0)), sinir((float) o.optDouble(1)),
-                    sinir((float) o.optDouble(2)), (float) Math.max(0.3, Math.min(4, o.optDouble(3, 1))),
-                    (float) o.optDouble(4, 0)));
-        }
-        k.anaKareler.sort((x1, x2) -> Long.compare(x1.ms, x2.ms));
+        anaKareOku(j.optJSONArray("anaKareler"), k.anaKareler, 0.3f, 4f);
         return k;
     }
 

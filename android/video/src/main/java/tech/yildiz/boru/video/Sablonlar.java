@@ -90,7 +90,7 @@ final class Sablonlar {
         an.baslikStil = "sade";
         an.yaziTipi = "klasik";
         an.gecis = "kararma";
-        an.ayar = new float[]{0f, -0.05f, -0.2f, 0.15f, 0f, 0.3f};
+        an.ayar = new float[]{0f, -0.05f, -0.2f, 0.15f, 0f, 0.3f, 0.45f};
         an.baslikHareket = true;
 
         Sablon en = new Sablon("enerjik", "⚡ Enerjik", "Hız eğrisi, flaş ve zıplama; spor ve dans için");
@@ -124,6 +124,7 @@ final class Sablonlar {
         sn.baslikHareket = true;
         sn.muzikGiris = 2000;
         sn.muzikCikis = 3000;
+        sn.ayar = new float[]{0f, 0.12f, -0.08f, -0.04f, 0f, 0f, 0.35f};
 
         Sablon rm = new Sablon("romantik", "💕 Romantik", "Yumuşak rüya efekti, pembe yazı ve kalpler");
         rm.fotoEfektleri = new String[]{"ruya", "yakinlas"};
@@ -181,6 +182,7 @@ final class Sablonlar {
         ne.yaziTipi = "kalin";
         ne.baslikHareket = true;
         ne.ses = "bip";
+        ne.ayar = new float[]{0f, 0.15f, 0.1f, 0f, 0f, 0f, 0.3f};
 
         HEPSI = new Sablon[]{dg, gz, hk, vl, an, en, sn, ne, rm, bs};
     }
@@ -207,7 +209,7 @@ final class Sablonlar {
             k.filtre = s.filtre;
             k.filtreGuc = 1f;
             k.gecis = s.gecisler == null ? "" : s.gecisler[n % s.gecisler.length];
-            k.ayar = s.ayar == null ? new float[Renk.AYARLAR.length] : s.ayar.clone();
+            k.ayar = s.ayar == null ? new float[Renk.AYARLAR.length] : java.util.Arrays.copyOf(s.ayar, Renk.AYARLAR.length);
             if (k.resim) {
                 k.sonMs = k.basMs + s.fotoMs;
                 k.efekt = s.fotoEfektleri[fi++ % s.fotoEfektleri.length];
