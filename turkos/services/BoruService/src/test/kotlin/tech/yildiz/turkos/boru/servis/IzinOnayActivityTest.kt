@@ -47,6 +47,7 @@ class IzinOnayActivityTest {
         pencere().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
         ShadowLooper.idleMainLooper()
         assertFalse(BoruCekirdegi.kapi(uygulama).izinliMi(Yetki.KAMERA))
+        assertTrue("açık ret kaydedilir", BoruCekirdegi.kapi(uygulama).reddedildiMi(Yetki.KAMERA))
         assertEquals(Activity.RESULT_CANCELED, shadowOf(a).resultCode)
         assertTrue(a.isFinishing)
     }

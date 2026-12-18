@@ -90,6 +90,14 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 4. Aynı adlı iki kişi → seçim listesi; seçilen numara çeviricide ✔.
 5. BÖRÜ İzinleri → denetim kaydında "rehber ekranı" satırı ✔.
 
+### Doğrudan arama elle kabul testleri (cihazda)
+
+1. İlk "annemi ara" → (kişisel veri onayından sonra) "doğrudan arayayım mı?" sorusu ✔.
+2. "İzin verme" → çevirici açılır; sonraki "ara" komutları bir daha sormaz ✔.
+3. "İzin ver" → Android telefon izni → 3 sn geri sayım → arama başlar ✔.
+4. Geri sayımda "İptal" ya da ana tuş → arama BAŞLAMAZ ✔.
+5. BÖRÜ İzinleri'nden "doğrudan aramak" kapatılınca yeniden yalnızca çevirici ✔.
+
 ### Mesaj taslağı elle kabul testleri (cihazda)
 
 1. "0555 111 22 33'e mesaj at Selam" → mesaj uygulaması numara ve "Selam" ile açılır, mesaj GİTMEZ ✔.
@@ -127,6 +135,7 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 | Mikrofon | Arka planda dinleme, sesin habersiz buluta gitmesi | Bas-konuş, ekran görünmezse iptal; ağ tanıma ayrı onay | V2 ✅ |
 | Bulut | Verinin habersiz gönderilmesi, önizlenenden farklı metnin gitmesi, sunucunun cihazda eylem yaptırması, anahtar sızıntısı | Varsayılan kapalı hassas yetki + her gönderimde önizleme; metin servisin kuyruğundan, tek kullanımlık kimlikle; yanıt yalnızca bilgi; internet izni yalnızca ayrı `BoruBulut` APK'sında; yalnızca https, yönlendirme yok. Sunucu şifresi Keystore AES-GCM ile şifreli; Keystore yoksa kaydedilmez | V3 ✅ (Keystore cihazda ⏳) |
 | Rehber | Rehberin izinsiz okunması, toplu dışarı aktarılması, rehberdeki USSD kodunun çeviriciye gitmesi | KISISEL_VERI + Android READ_CONTACTS (ikisi de kullanıcı onayı), yalnızca ad+numara sütunu, bellekte eşleştirme, saklama/ağ yok, `*`/`#` elenir, yalnızca çevirici açılır | V3 ✅ |
+| Doğrudan arama | Yanlış duyulan komutla istenmeyen arama, ücretli numara, USSD kodu, Launcher'a telefon izni verilmesi | Ayrı hassas yetki (bir kez sorulur, ret kaydedilir); arama yalnızca BoruService ekranında, yetki yeniden denetlenir + CALL_PHONE; 3 sn iptal edilebilir geri sayım, ekrandan çıkınca iptal; numara yalnızca rakam; düşüşte yalnızca aynı numarayla çevirici | V3 ✅ |
 | Mesaj taslağı | Habersiz SMS gönderimi (ücret, dolandırıcılık), metindeki sözcüklerle başka komut çalıştırma, rehber ekranından beklenmeyen eylem | SMS izni yok, yalnızca `ACTION_SENDTO` taslağı (gönderen kullanıcı); metin çözümlenmez, temizlenir ve sınırlanır; numara yalnızca rakam; Launcher yalnızca aynı metinli taslağı kabul eder | V3 ✅ |
 | Takvim | Takvimin izinsiz okunması, ayrıntıların (konum, katılımcı) sızması, takvimin değiştirilmesi, başlıkla ekran sahteciliği | KISISEL_VERI + Android READ_CALENDAR, yalnızca başlık/zaman sütunları, yazma izni yok, saklama/ağ yok, başlıklar temizlenir, sonuç yalnızca bilgi | V3 ✅ |
 | Kamera / fotoğraflar | Görüntünün izinsiz alınması, saklanması; karekoddaki zararlı bağlantının açılması | BÖRÜ'de CAMERA/depolama izni yok: sistem kamera uygulaması ve seçici, kullanıcı başlatır; KAMERA/DOSYA yetkisi her seferinde denetlenir; görüntü yalnızca bellekte, dosya hemen silinir; karekod içeriği yalnızca metin, bağlantı açılmaz, Wi-Fi şifresi gösterilmez | V3 ✅ |

@@ -391,7 +391,24 @@ kendisi almaz:
 4. Tek eşleşmede çevirici numarayla açılır (`ACTION_DIAL`): **aramayı kullanıcı başlatır**.
    Birden çok eşleşmede kullanıcı listeden seçer. Eşleşme yoksa bilgi verilir.
 5. `*` veya `#` içeren rehber numaraları (USSD/MMI) elenir. Uluslararası numaralar için
-   yalnızca baştaki `+` kabul edilir. Launcher bu ekrandan çevirici dışında bir eylem kabul etmez (testli).
+   yalnızca baştaki `+` kabul edilir. Launcher bu ekrandan çevirici ya da doğrudan arama dışında
+   bir eylem kabul etmez (testli).
+
+### 4.10.1 Doğrudan arama ✅ kodda, testli; cihazda doğrulanmadı
+
+Kullanıcı isteği: "ara dediğimde arasın". Varsayılan hâlâ yalnızca çeviricidir; doğrudan arama
+ayrı bir hassas yetkidir (`ARAMA_BASLATMA`):
+
+1. İlk "… ara" komutunda BÖRÜ bir kez sorar. "İzin ver" → bundan sonra doğrudan arar.
+   "İzin verme" **kaydedilir** (`IzinKapisi.kullaniciReddetti`), aynı komut çeviriciyle sürer ve
+   bir daha sorulmaz. BÖRÜ İzinleri ekranından her an değiştirilebilir.
+2. Arama BoruService'in `AramaActivity` ekranında yapılır: yetki **yeniden** denetlenir, Android'in
+   `CALL_PHONE` izni yalnızca burada istenir. Launcher'da telefon izni yoktur.
+3. **3 saniyelik geri sayım** ve büyük bir "İptal" düğmesi: yanlış duyulan bir komutun yanlış
+   kişiyi araması önlenebilir. Kullanıcı ekrandan çıkarsa (ana tuş, gelen arama) arama başlamaz.
+4. Yetki ya da telefon izni yoksa veya arama başlatılamazsa çevirici **aynı numarayla** açılır;
+   Launcher başka bir numarayı kabul etmez (testli). Numara yalnızca rakamdır: `*#06#` gibi
+   kodlar çalıştırılamaz. Acil numaralarda Android çeviriciyi açar.
 
 ## 4.11 Takvim okuma (V3) ✅ kodda, testli; cihazda doğrulanmadı
 

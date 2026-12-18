@@ -37,6 +37,11 @@ object BoruAdresi {
     const val EK_REHBER_MESAJ = "boru.rehber_mesaj"
     fun rehber(ad: String, mesaj: String? = null) = Intent().setClassName(PAKET, REHBER).putExtra(EK_REHBER_AD, ad)
         .apply { if (mesaj != null) putExtra(EK_REHBER_MESAJ, mesaj) }
+    const val ARAMA = "tech.yildiz.turkos.boru.servis.AramaActivity"
+    const val EK_ARAMA_NUMARA = "boru.arama_numara"
+    const val EK_ARAMA_AD = "boru.arama_ad"
+    fun arama(numara: String, ad: String?) = Intent().setClassName(PAKET, ARAMA).putExtra(EK_ARAMA_NUMARA, numara)
+        .apply { if (ad != null) putExtra(EK_ARAMA_AD, ad) }
     const val TAKVIM = "tech.yildiz.turkos.boru.servis.TakvimActivity"
     const val EK_TAKVIM_ILK_GUN = "boru.takvim_ilk_gun"
     const val EK_TAKVIM_GUN_SAYISI = "boru.takvim_gun_sayisi"

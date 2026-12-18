@@ -72,5 +72,10 @@
     <string name="takvim_android_izni_yok">Takvim izni verilmedi; takvimine bakamadım.</string>
     <string name="takvim_okunamadi">Takvim okunamadı.</string>
     <string name="rehber_mesaj_sec">"%1$s" için kime yazayım?</string>
+    <string name="arama_geri_sayim">%1$s aranacak: %2$d…\nYanlışsa İptal\'e bas.</string>
+    <string name="arama_basladi">%1$s aranıyor.</string>
+    <string name="arama_yetki_kapali">Doğrudan arama izni kapalı.</string>
+    <string name="arama_android_izni_yok">Telefon izni verilmedi.</string>
+    <string name="arama_baslatilamadi">Arama başlatılamadı.</string>
     <string name="rehber_sec">"%1$s" için kimi arayayım?</string>
 </resources>

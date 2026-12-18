@@ -36,6 +36,13 @@
       SONRA istenir; yalnızca başlık ve saat okunur. Takvime yazma izni YOKTUR.
     -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!--
+      Doğrudan arama ("annemi ara"): yalnızca AramaActivity'de, BÖRÜ'nün ARAMA_BASLATMA onayından
+      SONRA istenir; arama 3 sn iptal edilebilir geri sayımdan sonra başlar. Reddedilirse çevirici açılır.
+    -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- Telefon donanımı zorunlu değil: yoksa (tablet) arama özelliği çeviriciye düşer -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <queries>
         <!-- "WhatsApp'ı aç" için kurulu uygulamaların adlarını görmek -->
@@ -104,6 +111,13 @@
 
         <activity
             android:name=".RehberActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <activity
+            android:name=".AramaActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:permission="tech.yildiz.turkos.permission.BORU"

@@ -65,4 +65,16 @@ class IzinKapisiTest {
         repeat(10) { k.kontrol(Yetki.AYAR_ACMA, "n$it") }
         assertEquals(listOf("n7", "n8", "n9"), k.denetimKaydi().map { it.neden })
     }
+
+    @Test
+    fun reddetmeKaydedilirAmaYetkiAcmaz() {
+        val k = kapi()
+        assertEquals(false, k.reddedildiMi(Yetki.ARAMA_BASLATMA))
+        k.kullaniciReddetti(Yetki.ARAMA_BASLATMA)
+        assertEquals(true, k.reddedildiMi(Yetki.ARAMA_BASLATMA))
+        assertEquals(false, k.izinliMi(Yetki.ARAMA_BASLATMA))
+        assertEquals("kullanıcı reddetti", k.denetimKaydi().last().sonuc)
+        k.kullaniciOnayladi(Yetki.ARAMA_BASLATMA)
+        assertEquals(false, k.reddedildiMi(Yetki.ARAMA_BASLATMA))
+    }
 }

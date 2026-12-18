@@ -10,6 +10,7 @@ import android.provider.Settings
 import android.view.KeyEvent
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.komut.Ayar
 import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.launcher.R
@@ -55,6 +56,12 @@ class BoruOturumu(
     /** Rehber ekranına gönderilen mesaj metni (null: arama). Dönen sonuç bununla eşleşmelidir. */
     private var rehberMesaji: String? = null
 
+    /** Onay bekleyen yetki: doğrudan arama reddedilirse komut yeniden gönderilir (çevirici açılır). */
+    private var bekleyenYetki: Yetki? = null
+
+    /** Arama ekranına gönderilen numara: yalnızca bu numarayla çevirici sonucu kabul edilir. */
+    private var aramaNumarasi: String? = null
+
     /** Son sesli komutta tanınan cümle; kullanıcı BÖRÜ'nün ne duyduğunu görsün. */
     private var sonSesliMetin: String? = null
 
@@ -87,7 +94,12 @@ class BoruOturumu(
             ISTEK_ONAY -> {
                 val metin = bekleyenMetin
                 bekleyenMetin = null
+                val yetki = bekleyenYetki
+                bekleyenYetki = null
                 if (sonuc == Activity.RESULT_OK && metin != null) {
+                    gonder(metin, bekleyenSesli)
+                } else if (yetki == Yetki.ARAMA_BASLATMA && metin != null) {
+                    // "İzin verme" kaydedildi; aynı komut bu kez çeviriciyi açar
                     gonder(metin, bekleyenSesli)
                 } else {
                     goster(etkinlik.getString(R.string.izin_reddedildi), bekleyenSesli)
@@ -113,6 +125,21 @@ class BoruOturumu(
                     // Rehber ekranından YALNIZCA istenen türde eylem kabul edilir: arama istendiyse çevirici,
                     // mesaj istendiyse AYNI metinle mesaj taslağı (aramayı/göndermeyi kullanıcı yapar)
                     yanit is Yanit.Yurut && rehberSonucuUygun(yanit.eylem) -> {
+                        goster(yanit.mesaj, bekleyenSesli)
+                        yurut(yanit.eylem)
+                    }
+                    else -> goster(etkinlik.getString(R.string.yanit_bozuk), bekleyenSesli)
+                }
+            }
+            ISTEK_ARAMA -> {
+                val yanit = if (sonuc == Activity.RESULT_OK) veri?.extras?.boruYanit() else null
+                val no = aramaNumarasi
+                aramaNumarasi = null
+                when {
+                    sonuc != Activity.RESULT_OK -> goster(etkinlik.getString(R.string.rehber_vazgecildi), bekleyenSesli)
+                    yanit is Yanit.Bilgi -> goster(yanit.mesaj, bekleyenSesli)
+                    // Arama olmadıysa yalnızca AYNI numarayla çevirici kabul edilir
+                    yanit is Yanit.Yurut && yanit.eylem is Eylem.NumaraCevir && (yanit.eylem as Eylem.NumaraCevir).numara == no -> {
                         goster(yanit.mesaj, bekleyenSesli)
                         yurut(yanit.eylem)
                     }
@@ -161,6 +188,7 @@ class BoruOturumu(
             is Yanit.OnayGerekli -> {
                 bekleyenMetin = metin
                 bekleyenSesli = sesli
+                bekleyenYetki = yanit.yetki
                 goster(yanit.mesaj, sesli)
                 baslatSonuclu(BoruAdresi.izinOnay(yanit.yetki.name), ISTEK_ONAY)
             }
@@ -176,7 +204,7 @@ class BoruOturumu(
 
     private fun rehberSonucuUygun(e: Eylem): Boolean {
         val istenen = rehberMesaji
-        return if (istenen == null) e is Eylem.NumaraCevir else e is Eylem.MesajTaslagi && e.metin == istenen
+        return if (istenen == null) e is Eylem.NumaraCevir || e is Eylem.AramaBaslat else e is Eylem.MesajTaslagi && e.metin == istenen
     }
 
     private fun baslatSonuclu(niyet: Intent, istek: Int) {
@@ -203,6 +231,11 @@ class BoruOturumu(
         if (eylem is Eylem.RehberdenAra) {
             rehberMesaji = eylem.mesaj
             baslatSonuclu(BoruAdresi.rehber(eylem.ad, eylem.mesaj), ISTEK_REHBER)
+            return
+        }
+        if (eylem is Eylem.AramaBaslat) {
+            aramaNumarasi = eylem.numara
+            baslatSonuclu(BoruAdresi.arama(eylem.numara, eylem.ad), ISTEK_ARAMA)
             return
         }
         if (eylem is Eylem.TakvimOku) {
@@ -232,7 +265,7 @@ class BoruOturumu(
             is Eylem.MesajTaslagi -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", eylem.numara, null))
                 .putExtra("sms_body", eylem.metin)
             Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol, is Eylem.GoruntuIncele, is Eylem.RehberdenAra,
-            is Eylem.TakvimOku -> null
+            is Eylem.TakvimOku, is Eylem.AramaBaslat -> null
         }
         try {
             if (niyet == null) throw ActivityNotFoundException()
@@ -284,5 +317,6 @@ class BoruOturumu(
         const val ISTEK_GORUNTU = 13
         const val ISTEK_REHBER = 14
         const val ISTEK_TAKVIM = 15
+        const val ISTEK_ARAMA = 16
     }
 }

@@ -69,6 +69,7 @@ class BoruAsistanTest {
 
     @Test
     fun aramaYalnizcaCeviriciyiAcar() {
+        kapi.kullaniciReddetti(Yetki.ARAMA_BASLATMA)
         val y = asistan.isle("0555 123 45 67'yi ara", emptyList()) as Yanit.Yurut
         assertEquals(Eylem.NumaraCevir("05551234567"), y.eylem)
         assertTrue("yeşil tuşa bas" in y.mesaj)
@@ -301,6 +302,9 @@ class BoruAsistanTest {
         val y = asistan.isle("annemi ara", emptyList()) as Yanit.OnayGerekli
         assertEquals(Yetki.KISISEL_VERI, y.yetki)
         kapi.kullaniciOnayladi(Yetki.KISISEL_VERI)
+        // Sonra doğrudan arama bir kez sorulur; karar ne olursa olsun rehber ekranı açılır
+        assertEquals(Yetki.ARAMA_BASLATMA, (asistan.isle("annemi ara", emptyList()) as Yanit.OnayGerekli).yetki)
+        kapi.kullaniciOnayladi(Yetki.ARAMA_BASLATMA)
         assertEquals(Eylem.RehberdenAra("annemi"), (asistan.isle("annemi ara", emptyList()) as Yanit.Yurut).eylem)
     }
 
@@ -327,5 +331,18 @@ class BoruAsistanTest {
         val uzun = asistan.isle("0555 111 22 33'e mesaj at a\u202Eb" + "x".repeat(500), emptyList()) as Yanit.Yurut
         val m = (uzun.eylem as Eylem.MesajTaslagi).metin
         assertTrue(m.length <= BoruAsistan.MESAJ_SINIRI && '\u202E' !in m && m.startsWith("ab"))
+    }
+
+    @Test
+    fun dogrudanAramaBirKezSorulurKarariSaklanir() {
+        val ilk = asistan.isle("112'yi ara", emptyList()) as Yanit.OnayGerekli
+        assertEquals(Yetki.ARAMA_BASLATMA, ilk.yetki)
+        assertTrue("iptal" in ilk.mesaj)
+        // İzin verilirse doğrudan arama
+        kapi.kullaniciOnayladi(Yetki.ARAMA_BASLATMA)
+        assertEquals(Eylem.AramaBaslat("112"), (asistan.isle("112'yi ara", emptyList()) as Yanit.Yurut).eylem)
+        // Geri alınırsa bir daha sormaz, çevirici açar
+        kapi.geriAl(Yetki.ARAMA_BASLATMA)
+        assertEquals(Eylem.NumaraCevir("112"), (asistan.isle("112'yi ara", emptyList()) as Yanit.Yurut).eylem)
     }
 }

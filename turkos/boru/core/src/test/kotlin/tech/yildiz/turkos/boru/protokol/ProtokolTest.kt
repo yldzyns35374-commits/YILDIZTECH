@@ -27,6 +27,8 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.RehberdenAra("annemi"), "rehber"),
         Yanit.Yurut(Eylem.NumaraCevir("+905551112233"), "uluslararası"),
         Yanit.Yurut(Eylem.TakvimOku(1, 1), "takvim"),
+        Yanit.Yurut(Eylem.AramaBaslat("05551112233", "Annem"), "arama başlat"),
+        Yanit.Yurut(Eylem.AramaBaslat("112"), "arama başlat adsız"),
         Yanit.Yurut(Eylem.RehberdenAra("anneme", "Geliyorum"), "rehber mesaj"),
         Yanit.Yurut(Eylem.MesajTaslagi("05551112233", ""), "mesaj"),
     )
@@ -37,6 +39,8 @@ class ProtokolTest {
         assertNull(Protokol.coz(m.toMutableMap().also { it["numara"] = "*21#" }))
         assertNull(Protokol.coz(m.toMutableMap().also { it["mesaj_metni"] = "x".repeat(301) }))
         assertNull(Protokol.coz(m.toMutableMap().also { it.remove("mesaj_metni") }))
+        val a = Protokol.kodla(Yanit.Yurut(Eylem.AramaBaslat("112"), "x")).toMutableMap()
+        assertNull(Protokol.coz(a.toMutableMap().also { it["numara"] = "*#06#" }))
     }
 
     @Test

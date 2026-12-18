@@ -106,7 +106,12 @@ class RehberActivity : Activity() {
 
     private fun cevir(k: RehberKaydi) = bitir(
         mesaj?.let { Yanit.Yurut(Eylem.MesajTaslagi(k.numara, it), "${k.ad}: mesaj taslağı hazır. Göndermek için gönder tuşuna bas.") }
-            ?: Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.ad}: ${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas."),
+            ?: if (BoruCekirdegi.kapi(this).izinliMi(Yetki.ARAMA_BASLATMA)) {
+                // Arama ekranı yetkiyi yeniden denetler ve geri sayım gösterir
+                Yanit.Yurut(Eylem.AramaBaslat(k.numara, k.ad.take(60)), "${k.ad} aranıyor…")
+            } else {
+                Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.ad}: ${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas.")
+            },
     )
 
     private fun bilgi(m: String) = bitir(Yanit.Bilgi(m))

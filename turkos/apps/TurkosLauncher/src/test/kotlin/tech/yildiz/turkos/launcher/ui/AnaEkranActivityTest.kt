@@ -304,4 +304,40 @@ class AnaEkranActivityTest {
         ShadowLooper.idleMainLooper()
         assertNull(shadowOf(etkinlik).nextStartedActivity)
     }
+
+    // --- Doğrudan arama ---
+
+    @Test
+    fun dogrudanAramaBoruServiceEkranindanYapilir() {
+        sesliYanit(Yanit.Yurut(Eylem.AramaBaslat("05551112233", "Annem"), "Annem aranıyor…"), "annemi ara")
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.ARAMA, acilan.intent.component?.className)
+        assertEquals("05551112233", acilan.intent.getStringExtra(BoruAdresi.EK_ARAMA_NUMARA))
+        assertEquals(BoruOturumu.ISTEK_ARAMA, acilan.requestCode)
+        // Launcher kendisi ACTION_CALL başlatmaz (telefon izni yok)
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        // Arama olmadıysa başka numarayla çevirici kabul edilmez
+        val sahte = Intent().putExtras(bundle(Yanit.Yurut(Eylem.NumaraCevir("09001234567"), "x")))
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, sahte)
+        ShadowLooper.idleMainLooper()
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.yanit_bozuk)))
+
+        sesliYanit(Yanit.Yurut(Eylem.AramaBaslat("05551112233"), "x"), "0555 111 22 33 ara")
+        val ikinci = sonucBekleyenBaslatma()
+        val ayni = Intent().putExtras(bundle(Yanit.Yurut(Eylem.NumaraCevir("05551112233"), "Telefon izni verilmedi.")))
+        shadowOf(etkinlik).receiveResult(ikinci.intent, Activity.RESULT_OK, ayni)
+        ShadowLooper.idleMainLooper()
+        assertEquals(Intent.ACTION_DIAL, shadowOf(etkinlik).nextStartedActivity.action)
+    }
+
+    @Test
+    fun rehberdenAramaBaslatKabulEdilir() {
+        sesliYanit(Yanit.Yurut(Eylem.RehberdenAra("annemi"), "x"), "annemi ara")
+        val rehber = sonucBekleyenBaslatma()
+        val sonuc = Intent().putExtras(bundle(Yanit.Yurut(Eylem.AramaBaslat("05551112233", "Annem"), "Annem aranıyor…")))
+        shadowOf(etkinlik).receiveResult(rehber.intent, Activity.RESULT_OK, sonuc)
+        ShadowLooper.idleMainLooper()
+        assertEquals(BoruAdresi.ARAMA, sonucBekleyenBaslatma().intent.component?.className)
+    }
 }

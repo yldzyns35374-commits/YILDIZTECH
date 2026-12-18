@@ -49,6 +49,7 @@ object Protokol {
                     }
                     is Eylem.ZamanlayiciKur -> { m["eylem"] = "zamanlayici"; m["saniye"] = e.saniye.toString() }
                     is Eylem.NumaraCevir -> { m["eylem"] = "arama"; m["numara"] = e.numara }
+                    is Eylem.AramaBaslat -> { m["eylem"] = "arama_baslat"; m["numara"] = e.numara; e.ad?.let { m["ad"] = it } }
                     is Eylem.MedyaKontrol -> { m["eylem"] = "medya"; m["islem"] = e.islem.name }
                     Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
                     is Eylem.GoruntuIncele -> { m["eylem"] = "goruntu"; m["kaynak"] = e.kaynak.kod }
@@ -98,6 +99,11 @@ object Protokol {
         }
         "zamanlayici" -> m["saniye"]?.toIntOrNull()?.takeIf { it in 1..86_400 }?.let { Eylem.ZamanlayiciKur(it) }
         "arama" -> m["numara"]?.takeIf { NUMARA.matches(it) }?.let { Eylem.NumaraCevir(it) }
+        "arama_baslat" -> {
+            val no = m["numara"]?.takeIf { NUMARA.matches(it) }
+            val ad = m["ad"]
+            if (no == null || (ad != null && ad.length > BoruAsistan.REHBER_AD_SINIRI * 2)) null else Eylem.AramaBaslat(no, ad)
+        }
         "medya" -> m["islem"]?.let { ad -> MedyaIslem.entries.firstOrNull { it.name == ad } }
             ?.let { Eylem.MedyaKontrol(it) }
         "dinle" -> Eylem.SesliDinlemeBaslat

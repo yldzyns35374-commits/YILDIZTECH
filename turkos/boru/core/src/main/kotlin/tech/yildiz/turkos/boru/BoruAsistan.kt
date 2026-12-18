@@ -38,6 +38,12 @@ sealed class Eylem {
     /** Çeviriciyi numarayla açar (ACTION_DIAL). Aramayı kullanıcı başlatır. */
     data class NumaraCevir(val numara: String) : Eylem()
 
+    /**
+     * Aramayı başlatır: BoruService'in arama ekranı yetkiyi yeniden denetler, telefon iznini ister,
+     * 3 saniyelik iptal edilebilir geri sayımdan sonra arar. [ad] yalnızca gösterim içindir.
+     */
+    data class AramaBaslat(val numara: String, val ad: String? = null) : Eylem()
+
     data class MedyaKontrol(val islem: MedyaIslem) : Eylem()
 
     /** Sesli komut ekranını açar. Mikrofon izni o ekranda ayrıca denetlenir. */
@@ -193,7 +199,12 @@ class BoruAsistan(
                 Yanit.Yurut(Eylem.ZamanlayiciKur(k.saniye), "${sureMetni(k.saniye)} zamanlayıcı kuruluyor.")
             }
             is Komut.NumaraCevir -> yetkiyle(Yetki.ARAMA, "$cagiran: çevirici") {
-                Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas.")
+                aramaKarari(cagiran) ?: if (kapi.izinliMi(Yetki.ARAMA_BASLATMA)) {
+                    kapi.kontrol(Yetki.ARAMA_BASLATMA, "$cagiran: doğrudan arama")
+                    Yanit.Yurut(Eylem.AramaBaslat(k.numara), "${k.numara} aranıyor…")
+                } else {
+                    Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas.")
+                }
             }
             is Komut.Medya -> yetkiyle(Yetki.MEDYA_KONTROL, "$cagiran: medya ${k.islem.name}") {
                 Yanit.Yurut(Eylem.MedyaKontrol(k.islem), "${k.islem.ad}.")
@@ -213,7 +224,8 @@ class BoruAsistan(
             }
             // Rehber kişisel veridir: KISISEL_VERI onayı + (BoruService ekranında) Android rehber izni
             is Komut.IsimleArama -> yetkiyle(Yetki.KISISEL_VERI, "$cagiran: rehberde arama") {
-                Yanit.Yurut(Eylem.RehberdenAra(k.ad.take(REHBER_AD_SINIRI)), "Rehberde bakıyorum…")
+                // Doğrudan arayıp aramayacağına rehber ekranı yetkiye bakarak karar verir
+                aramaKarari(cagiran) ?: Yanit.Yurut(Eylem.RehberdenAra(k.ad.take(REHBER_AD_SINIRI)), "Rehberde bakıyorum…")
             }
             Komut.AlarmSaatiEksik -> Yanit.Bilgi("Alarmı hangi saate kurayım? Örnek: \"7 30'a alarm kur\".")
             Komut.ZamanlayiciSuresiEksik -> Yanit.Bilgi("Ne kadarlık? Örnek: \"5 dakikalık zamanlayıcı kur\".")
@@ -284,6 +296,20 @@ class BoruAsistan(
         }
         val ozel = if (ozelSayi > 0) "\nÖzel hafızanda $ozelSayi kayıt var (kilitli; ben okuyamam)." else ""
         return Yanit.Bilgi(genel + ozel)
+    }
+
+    /**
+     * Doğrudan arama hiç sorulmadıysa bir kez sorulur. "İzin verme" kaydedilir; sonra hep çevirici açılır.
+     * null: karar verilmiş, devam et.
+     */
+    private fun aramaKarari(cagiran: String): Yanit? {
+        if (kapi.izinliMi(Yetki.ARAMA_BASLATMA) || kapi.reddedildiMi(Yetki.ARAMA_BASLATMA)) return null
+        kapi.kontrol(Yetki.ARAMA_BASLATMA, "$cagiran: doğrudan arama (ilk kez soruluyor)")
+        return Yanit.OnayGerekli(
+            Yetki.ARAMA_BASLATMA,
+            "Söylediğinde doğrudan arayayım mı? Arama 3 saniye sonra başlar, o sürede iptal edebilirsin. " +
+                "İzin vermezsen yalnızca çeviriciyi açarım.",
+        )
     }
 
     private fun mesajYaz(k: Komut.MesajYaz, cagiran: String): Yanit {

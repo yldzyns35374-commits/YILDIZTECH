@@ -22,7 +22,12 @@ object OnayPenceresi {
                 BoruCekirdegi.kapi(activity).kullaniciOnayladi(yetki)
                 sonuc(true)
             }
-            .setNegativeButton(R.string.izin_verme) { _, _ -> sonuc(false) }
+            .setNegativeButton(R.string.izin_verme) { _, _ ->
+                // Açık "hayır" kaydedilir (yetki kapalı kalır). Doğrudan arama gibi bir kez sorulan
+                // yetkiler bu kararla bir daha sormaz.
+                BoruCekirdegi.kapi(activity).kullaniciReddetti(yetki)
+                sonuc(false)
+            }
             .setOnCancelListener { sonuc(false) }
             .create()
         pencere.show()

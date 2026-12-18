@@ -18,6 +18,11 @@ enum class Yetki(val aciklama: String, val hassas: Boolean) {
 
     /** Yalnızca mesaj uygulamasında taslak açılır; mesajı kullanıcı kendisi gönderir. SMS izni YOK. */
     MESAJ_TASLAGI("Mesaj uygulamasında taslak hazırlama", hassas = false),
+    /**
+     * "Annemi ara" denince aramanın kendiliğinden başlaması (3 sn iptal edilebilir geri sayımla).
+     * Kapalıyken yalnızca çevirici açılır. Android'in telefon izni ayrıca istenir.
+     */
+    ARAMA_BASLATMA("Söylediğin kişiyi ya da numarayı doğrudan aramak", hassas = true),
     MIKROFON("Mikrofonu dinleme", hassas = true),
     KAMERA("Kamerayla çektiğin görüntüyü incelemek (karekod, renkler)", hassas = true),
     KISISEL_VERI("Kişiler, mesajlar, takvim gibi kişisel veriler", hassas = true),
@@ -82,6 +87,17 @@ class IzinKapisi(
         depo.yaz(yetki, true)
         kaydet(yetki, "kullanıcı onayladı", "kullanıcı arayüzü")
     }
+
+    /** Kullanıcı onay penceresinde açıkça "İzin verme" dedi: karar kaydedilir (yetki kapalı kalır). */
+    @Synchronized
+    fun kullaniciReddetti(yetki: Yetki) {
+        depo.yaz(yetki, false)
+        kaydet(yetki, "kullanıcı reddetti", "kullanıcı arayüzü")
+    }
+
+    /** Kullanıcı bu yetki için açıkça "hayır" dedi mi (ya da geri aldı mı)? Hiç sorulmadıysa false. */
+    @Synchronized
+    fun reddedildiMi(yetki: Yetki): Boolean = depo.oku()[yetki] == false
 
     @Synchronized
     fun geriAl(yetki: Yetki) {

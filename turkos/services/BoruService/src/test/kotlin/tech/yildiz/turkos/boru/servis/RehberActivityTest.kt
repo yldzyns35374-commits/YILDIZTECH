@@ -131,4 +131,12 @@ class RehberActivityTest {
         ).setup().get().also { bekle() }
         assertEquals(Eylem.MesajTaslagi("05551112233", "Geliyorum"), (yanit(a) as Yanit.Yurut).eylem)
     }
+
+    @Test
+    fun dogrudanAramaIzniVarsaAramaBaslat() {
+        BoruCekirdegi.kapi(uygulama).kullaniciOnayladi(Yetki.KISISEL_VERI)
+        BoruCekirdegi.kapi(uygulama).kullaniciOnayladi(Yetki.ARAMA_BASLATMA)
+        shadowOf(uygulama).grantPermissions(Manifest.permission.READ_CONTACTS)
+        assertEquals(Eylem.AramaBaslat("05551112233", "Annem"), (yanit(ac("annemi")) as Yanit.Yurut).eylem)
+    }
 }
