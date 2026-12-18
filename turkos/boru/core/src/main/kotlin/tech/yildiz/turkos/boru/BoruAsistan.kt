@@ -166,7 +166,9 @@ class BoruAsistan(
                 Yanit.Yurut(Eylem.UygulamaBaslat(k.uygulama), "${k.uygulama.etiket} açılıyor.")
             }
             is Komut.AyarAc -> yetkiyle(Yetki.AYAR_ACMA, "$cagiran: ayar aç ${k.ayar.name}") {
-                Yanit.Yurut(Eylem.AyarEkraniAc(k.ayar), "${k.ayar.ad} ayarları açılıyor.")
+                // "Ayarlar ayarları açılıyor" değil (Vivo V50 Lite denemesinde görüldü)
+                val m = if (k.ayar == Ayar.GENEL) "Ayarlar açılıyor." else "${k.ayar.ad} ayarları açılıyor."
+                Yanit.Yurut(Eylem.AyarEkraniAc(k.ayar), m)
             }
             is Komut.AlarmKur -> yetkiyle(Yetki.ALARM_KURMA, "$cagiran: alarm ${saatMetni(k.saat, k.dakika)}") {
                 Yanit.Yurut(Eylem.AlarmKur(k.saat, k.dakika), "Alarm ${saatMetni(k.saat, k.dakika)} için kuruluyor.")

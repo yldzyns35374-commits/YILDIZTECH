@@ -289,4 +289,10 @@ class BoruAsistanTest {
         // KAMERA onayı galeriyi açmaz
         assertTrue(a.isle("bu resimde ne var", emptyList(), "test") is Yanit.OnayGerekli)
     }
+
+    @Test
+    fun genelAyarMesajiTekrarsiz() {
+        assertEquals("Ayarlar açılıyor.", asistan.isle("ayarları aç", emptyList()).mesaj)
+        assertEquals("Wi-Fi ayarları açılıyor.", asistan.isle("wifi", emptyList()).mesaj)
+    }
 }
