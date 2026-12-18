@@ -25,6 +25,7 @@ object KomutKodu {
         Komut.ZamanlayiciSuresiEksik -> "zamanlayici-eksik"
         is Komut.NumaraCevir -> "numara:${k.numara}"
         is Komut.Medya -> "medya:${k.islem.name}"
+        is Komut.Fener -> "fener:${k.acik}"
         is Komut.IsimleArama -> "isimle:${k.ad}"
         // Niyet modeli takvimi gün bilgisiz "kisisel:takvim" olarak verir; derlemler niyet düzeyinde karşılaştırır
         is Komut.TakvimOku -> "kisisel:takvim"

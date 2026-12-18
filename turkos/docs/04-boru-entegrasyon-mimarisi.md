@@ -446,3 +446,11 @@ ayrı bir hassas yetkidir (`ARAMA_BASLATMA`):
    oluşturulursa bekleyen metin kaybolur ve sonuç güvenli tarafta reddedilir.
 5. Mesaj **okuma** yoktur ("mesajlarımı göster" hâlâ "henüz geliştirilmedi" yanıtı alır).
 
+## 4.13 El feneri (V3) ✅ kodda, testli; cihazda doğrulanmadı
+
+"feneri aç", "el fenerini yak", "flaşı kapat": Launcher arka kameranın flaşını
+`CameraManager.setTorchMode` ile açar/kapatır (yoksa flaşlı ilk kamera). **Kamera izni gerekmez,
+kamera açılmaz, görüntü alınmaz.** Yetki `FENER` (hassas değil). Flaş yoksa ya da kamera başka bir
+uygulamadaysa Türkçe bilgi verilir. Not: Android, feneri açan uygulamanın süreci kapanırsa feneri
+kapatabilir; Launcher ana ekran olduğu için genellikle açık kalır (cihazda ölçülecek).
+

@@ -47,6 +47,9 @@ sealed class Komut {
     data object ZamanlayiciSuresiEksik : Komut()
     data class NumaraCevir(val numara: String) : Komut()
     data class Medya(val islem: MedyaIslem) : Komut()
+
+    /** El feneri (kamera flaşı). Kamera AÇILMAZ, görüntü alınmaz. */
+    data class Fener(val acik: Boolean) : Komut()
     data class IsimleArama(val ad: String) : Komut()
 
     /**
@@ -147,6 +150,7 @@ object KomutCozumleyici {
         if ("saat" in n && (" kac" in " $n" || "soyle" in n)) return Komut.SaatSoyle
         if ("tarih" in n || "ayin kaci" in n || "bugun gunlerden" in n) return Komut.TarihSoyle
         if ("dinle" in n || "sesli komut" in n) return Komut.SesliDinleme
+        fenerCoz(kelimeler)?.let { return it }
         medyaCoz(n, kelimeler)?.let { return Komut.Medya(it) }
 
         takvimCoz(n, kelimeler)?.let { return it }
@@ -321,6 +325,13 @@ object KomutCozumleyici {
         val k = s.trim().split(Regex("\\s+"))
         val i = (0 until minOf(3, k.size)).firstOrNull { normalize(k[it]).let { n -> n.endsWith("e") || n.endsWith("a") } } ?: 0
         return k.take(i + 1).joinToString(" ") to k.drop(i + 1).joinToString(" ")
+    }
+
+    /** "feneri aç", "el fenerini yak", "flaşı kapat", "fener söndür". Yalnızca "fener"/"flaş" kökleri. */
+    private fun fenerCoz(k: List<String>): Komut.Fener? {
+        if (k.none { it.startsWith("fener") || it.startsWith("flas") }) return null
+        val kapat = k.any { w -> listOf("kapat", "sondur", "kapa").any { w.startsWith(it) } }
+        return Komut.Fener(acik = !kapat)
     }
 
     private val TAKVIM_KOKLERI = listOf("takvim", "ajanda", "randevu", "etkinlik")

@@ -18,6 +18,8 @@
     <string name="bulut_gonderilmedi">Tamam, sunucuya göndermedim.</string>
     <string name="goruntu_vazgecildi">Tamam, görüntüye bakmadım.</string>
     <string name="takvim_vazgecildi">Tamam, takvime bakmadım.</string>
+    <string name="fener_yok">Bu cihazda fener (flaş) bulamadım.</string>
+    <string name="fener_acilamadi">Fener şu an açılamıyor; kamera başka bir uygulamada kullanılıyor olabilir.</string>
     <string name="mesaj_vazgecildi">Tamam, mesaj yazmadım.</string>
     <string name="rehber_vazgecildi">Tamam, aramadım.</string>
 </resources>

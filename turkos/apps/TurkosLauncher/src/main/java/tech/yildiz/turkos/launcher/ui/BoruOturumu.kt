@@ -3,6 +3,9 @@ package tech.yildiz.turkos.launcher.ui
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.AlarmClock
@@ -224,6 +227,10 @@ class BoruOturumu(
             sesliKomutBaslat()
             return
         }
+        if (eylem is Eylem.Fener) {
+            fener(eylem.acik)
+            return
+        }
         if (eylem is Eylem.MedyaKontrol) {
             medya(eylem.islem)
             return
@@ -265,7 +272,8 @@ class BoruOturumu(
             is Eylem.MesajTaslagi -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", eylem.numara, null))
                 .putExtra("sms_body", eylem.metin)
             Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol, is Eylem.GoruntuIncele, is Eylem.RehberdenAra,
-            is Eylem.TakvimOku, is Eylem.AramaBaslat -> null
+            is Eylem.TakvimOku, is Eylem.AramaBaslat,
+            is Eylem.Fener -> null
         }
         try {
             if (niyet == null) throw ActivityNotFoundException()
@@ -277,6 +285,32 @@ class BoruOturumu(
     }
 
     /** Medya tuşu olayı ve ses düzeyi: izin gerektirmez, sistem ses arayüzünü gösterir. */
+    /** Arka kameranın flaşı el feneri olarak. CAMERA izni gerekmez; kamera açılmaz, görüntü alınmaz. */
+    private fun fener(acik: Boolean) {
+        val kamera = etkinlik.getSystemService(CameraManager::class.java)
+        val kimlik = try {
+            kamera?.cameraIdList?.firstOrNull { id ->
+                val o = kamera.getCameraCharacteristics(id)
+                o.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                    o.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            } ?: kamera?.cameraIdList?.firstOrNull { kamera.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+        } catch (e: CameraAccessException) {
+            null
+        }
+        if (kamera == null || kimlik == null) {
+            dinleyici.goster(etkinlik.getString(R.string.fener_yok))
+            return
+        }
+        try {
+            kamera.setTorchMode(kimlik, acik)
+        } catch (e: CameraAccessException) {
+            // Kamera başka bir uygulamada kullanılıyorsa fener açılamaz
+            dinleyici.goster(etkinlik.getString(R.string.fener_acilamadi))
+        } catch (e: IllegalArgumentException) {
+            dinleyici.goster(etkinlik.getString(R.string.fener_yok))
+        }
+    }
+
     private fun medya(islem: MedyaIslem) {
         val ses = etkinlik.getSystemService(AudioManager::class.java) ?: return
         fun tus(kod: Int) {

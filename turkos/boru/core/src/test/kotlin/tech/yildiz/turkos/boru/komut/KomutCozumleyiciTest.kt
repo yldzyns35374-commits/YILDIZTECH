@@ -165,4 +165,16 @@ class KomutCozumleyiciTest {
         assertEquals(Komut.KisiselVeri("mesajlar"), coz("mesajlarımı göster"))
         assertEquals(Komut.Anlasilmadi, coz("lütfen mesaj at"))
     }
+
+    @Test
+    fun fener() {
+        assertEquals(Komut.Fener(true), coz("feneri aç"))
+        assertEquals(Komut.Fener(true), coz("el fenerini yak"))
+        assertEquals(Komut.Fener(true), coz("Flaşı aç"))
+        assertEquals(Komut.Fener(false), coz("feneri kapat"))
+        assertEquals(Komut.Fener(false), coz("fener söndür"))
+        assertEquals(Komut.Fener(false), coz("flaşı kapa"))
+        // Kamera açmak fener değildir
+        assertTrue(coz("kamerayı aç") !is Komut.Fener)
+    }
 }

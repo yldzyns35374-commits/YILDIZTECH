@@ -27,6 +27,8 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.RehberdenAra("annemi"), "rehber"),
         Yanit.Yurut(Eylem.NumaraCevir("+905551112233"), "uluslararası"),
         Yanit.Yurut(Eylem.TakvimOku(1, 1), "takvim"),
+        Yanit.Yurut(Eylem.Fener(true), "fener"),
+        Yanit.Yurut(Eylem.Fener(false), "fener kapat"),
         Yanit.Yurut(Eylem.AramaBaslat("05551112233", "Annem"), "arama başlat"),
         Yanit.Yurut(Eylem.AramaBaslat("112"), "arama başlat adsız"),
         Yanit.Yurut(Eylem.RehberdenAra("anneme", "Geliyorum"), "rehber mesaj"),

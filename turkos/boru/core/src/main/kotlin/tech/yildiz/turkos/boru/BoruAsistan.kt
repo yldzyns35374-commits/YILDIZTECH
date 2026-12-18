@@ -46,6 +46,9 @@ sealed class Eylem {
 
     data class MedyaKontrol(val islem: MedyaIslem) : Eylem()
 
+    /** Kamera flaşını el feneri olarak açar/kapatır (izin gerekmez, kamera açılmaz). */
+    data class Fener(val acik: Boolean) : Eylem()
+
     /** Sesli komut ekranını açar. Mikrofon izni o ekranda ayrıca denetlenir. */
     data object SesliDinlemeBaslat : Eylem()
 
@@ -205,6 +208,9 @@ class BoruAsistan(
                 } else {
                     Yanit.Yurut(Eylem.NumaraCevir(k.numara), "${k.numara} çeviricide hazır. Aramak için yeşil tuşa bas.")
                 }
+            }
+            is Komut.Fener -> yetkiyle(Yetki.FENER, "$cagiran: fener ${if (k.acik) "aç" else "kapat"}") {
+                Yanit.Yurut(Eylem.Fener(k.acik), if (k.acik) "Fener açılıyor." else "Fener kapatılıyor.")
             }
             is Komut.Medya -> yetkiyle(Yetki.MEDYA_KONTROL, "$cagiran: medya ${k.islem.name}") {
                 Yanit.Yurut(Eylem.MedyaKontrol(k.islem), "${k.islem.ad}.")

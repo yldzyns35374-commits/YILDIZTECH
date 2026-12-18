@@ -340,4 +340,29 @@ class AnaEkranActivityTest {
         ShadowLooper.idleMainLooper()
         assertEquals(BoruAdresi.ARAMA, sonucBekleyenBaslatma().intent.component?.className)
     }
+
+    // --- Fener ---
+
+    @Test
+    fun fenerArkaFlasiAcipKapatir() {
+        val kamera = etkinlik.getSystemService(android.hardware.camera2.CameraManager::class.java)
+        fun ozellik(yuz: Int, flas: Boolean) = org.robolectric.shadows.ShadowCameraCharacteristics.newCameraCharacteristics().also {
+            val g = shadowOf(it)
+            g.set(android.hardware.camera2.CameraCharacteristics.LENS_FACING, yuz)
+            g.set(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE, flas)
+        }
+        shadowOf(kamera).addCamera("0", ozellik(android.hardware.camera2.CameraCharacteristics.LENS_FACING_FRONT, true))
+        shadowOf(kamera).addCamera("1", ozellik(android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK, true))
+        sesliYanit(Yanit.Yurut(Eylem.Fener(true), "Fener açılıyor."), "feneri aç")
+        assertTrue("arka flaş", shadowOf(kamera).getTorchMode("1"))
+        assertNull("kamera uygulaması açılmaz", shadowOf(etkinlik).nextStartedActivity)
+        sesliYanit(Yanit.Yurut(Eylem.Fener(false), "Fener kapatılıyor."), "feneri kapat")
+        assertTrue(!shadowOf(kamera).getTorchMode("1"))
+    }
+
+    @Test
+    fun flassizCihazdaBilgi() {
+        sesliYanit(Yanit.Yurut(Eylem.Fener(true), "Fener açılıyor."), "feneri aç")
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.fener_yok)))
+    }
 }
