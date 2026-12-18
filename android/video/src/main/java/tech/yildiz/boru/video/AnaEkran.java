@@ -843,6 +843,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         if (a.has("muzik_cikis_sn")) proje.muzikCikisMs = sinirla((long) (a.optDouble("muzik_cikis_sn") * 1000), 0, 10000);
         if (a.has("kare_hizi")) proje.kareHizi = a.optInt("kare_hizi", 0);
         if (a.has("sablon")) bekleyenSablon = a.optString("sablon");
+        if (a.optBoolean("oto_kadraj", false)) ana.postDelayed(() -> otoKadraj(new ArrayList<>(proje.klipler), true), 700);
         if (a.has("oku") && !a.optString("oku", "").trim().isEmpty()) {
             String m = a.optString("oku").trim();
             okuMetni = m;
@@ -2447,9 +2448,26 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
 
     /** ✂️ Kadraj: yakınlaştır ve görüntüyü kaydır (çerçeve dışına taşmaz). */
     private void kadrajPaneli(Klip k) {
+        LinearLayout ot = satir();
+        Button takip = hapDugme(k.takipVar() ? "🎯 Kişi takip ediliyor ✓" : "🎯 Kişiyi takip et", k.takipVar());
+        takip.setOnClickListener(v -> otoKadraj(java.util.Collections.singletonList(k), false));
+        ot.addView(takip);
+        Button dikey = hapDugme("📱 Akıllı dikey video", false);
+        dikey.setOnClickListener(v -> otoKadraj(new ArrayList<>(proje.klipler), true));
+        ot.addView(dikey);
+        if (k.takip != null) {
+            Button kapat = hapDugme("Takibi kapat", false);
+            kapat.setOnClickListener(v -> { gecmiseKaydet(); k.takip = null; projeDegisti(); aracGoster("kadraj"); });
+            ot.addView(kapat);
+        }
+        HorizontalScrollView otk = new HorizontalScrollView(this);
+        otk.setHorizontalScrollBarEnabled(false);
+        otk.addView(ot);
+        aracIcerik.addView(otk);
+        if (k.dondur != 0) not("Döndürülmüş klipte kişi takibi çalışmaz; önce döndürmeyi kaldır.");
         yuzdeKaydirici("Yakınlık %", Math.round(k.kadrajOlcek * 100), 100, 300, v -> { k.kadrajOlcek = v / 100f; k.kadrajSinirla(); });
-        yuzdeKaydirici("Yatay", Math.round(k.kadrajX * 100), -200, 200, v -> { k.kadrajX = v / 100f; k.kadrajSinirla(); });
-        yuzdeKaydirici("Dikey", Math.round(k.kadrajY * 100), -200, 200, v -> { k.kadrajY = v / 100f; k.kadrajSinirla(); });
+        yuzdeKaydirici("Yatay", Math.round(k.kadrajX * 100), -200, 200, v -> { k.takip = null; k.kadrajX = v / 100f; k.kadrajSinirla(); });
+        yuzdeKaydirici("Dikey", Math.round(k.kadrajY * 100), -200, 200, v -> { k.takip = null; k.kadrajY = v / 100f; k.kadrajSinirla(); });
         LinearLayout r = satir();
         r.setPadding(0, dp(6), 0, 0);
         String[] adlar = {"Sığdır", "Doldur", "Yakın", "Çok yakın"};
@@ -2480,6 +2498,97 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         rk.addView(r);
         aracIcerik.addView(rk);
         not("Doldur: oran dışında kalan siyah boşluk kalmayacak kadar yakınlaştırır (ör. yatay videoyu 9:16'da tam ekran yapar). Kaydırarak görüntünün hangi kısmının görüneceğini seç.");
+    }
+
+    /**
+     * 🎯 Otomatik kadraj: kliplerdeki kişiyi bulur, kadrajı onu ortada tutacak biçimde
+     * yumuşakça kaydırır. dikey: proje oranı "orijinal" ise 9:16 yapılır (akıllı dikey video).
+     * Telefonda, internetsiz çalışır (arka plan silmedeki kişi ayırma modeli).
+     */
+    private void otoKadraj(List<Klip> klipler, boolean dikey) {
+        List<Klip> hedef = new ArrayList<>();
+        for (Klip k : klipler) if (k.dondur == 0) hedef.add(k);
+        if (hedef.isEmpty()) { Toast.makeText(this, "Döndürülmüş klipte kişi takibi çalışmaz", Toast.LENGTH_SHORT).show(); return; }
+        onizleyici.durdur();
+        AtomicBoolean iptal = new AtomicBoolean();
+        LinearLayout kutu = new LinearLayout(this);
+        kutu.setOrientation(LinearLayout.VERTICAL);
+        kutu.setPadding(dp(20), dp(16), dp(20), dp(8));
+        TextView bilgi = yazi("Kişi aranıyor…", 13, SOLUK, false);
+        kutu.addView(bilgi);
+        ProgressBar cubuk = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        cubuk.setMax(1000);
+        kutu.addView(cubuk);
+        AlertDialog pencere = new AlertDialog.Builder(this).setTitle("🎯 Otomatik kadraj").setView(kutu).setCancelable(false)
+                .setNegativeButton("İptal", (d, w) -> iptal.set(true)).show();
+        new Thread(() -> {
+            List<float[]> yollar = new ArrayList<>();
+            int bulunamayan = 0;
+            try {
+                KisiAyirici ay = KisiAyirici.yukle(this);
+                for (int i = 0; i < hedef.size() && !iptal.get(); i++) {
+                    Klip k = hedef.get(i);
+                    int sira = i;
+                    float[] yol;
+                    if (k.resim) {
+                        float[] m = KisiTakip.merkez(ay.maske(KisiAyirici.resimYukle(this, k.uri, 512)), KisiAyirici.BOYUT);
+                        yol = m == null ? null : new float[]{0, m[0], m[1]};
+                    } else {
+                        long[] zaman = KisiTakip.ornekZamanlari(k.basMs, k.sonMs);
+                        float[][] olcum = new float[zaman.length][];
+                        MediaMetadataRetriever r = new MediaMetadataRetriever();
+                        try {
+                            r.setDataSource(this, k.uri);
+                            for (int j = 0; j < zaman.length && !iptal.get(); j++) {
+                                Bitmap b = android.os.Build.VERSION.SDK_INT >= 27
+                                        ? r.getScaledFrameAtTime(zaman[j] * 1000, MediaMetadataRetriever.OPTION_CLOSEST, 320, 320)
+                                        : r.getFrameAtTime(zaman[j] * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
+                                if (b != null) {
+                                    olcum[j] = KisiTakip.merkez(ay.maske(b), KisiAyirici.BOYUT);
+                                    b.recycle();
+                                }
+                                int yuzde = (int) (1000L * (sira * zaman.length + j + 1) / ((long) hedef.size() * zaman.length));
+                                String yazi = "Klip " + (sira + 1) + "/" + hedef.size() + ": kişi aranıyor…";
+                                ana.post(() -> { cubuk.setProgress(yuzde); bilgi.setText(yazi); });
+                            }
+                        } finally {
+                            r.release();
+                        }
+                        yol = KisiTakip.yol(zaman, olcum);
+                    }
+                    if (yol == null) bulunamayan++;
+                    yollar.add(yol);
+                }
+            } catch (Exception e) {
+                ana.post(() -> { pencere.dismiss(); if (!iptal.get()) hataGoster("Kişi takibi yapılamadı", e); });
+                return;
+            }
+            int bulunmayan = bulunamayan;
+            ana.post(() -> {
+                pencere.dismiss();
+                if (iptal.get()) return;
+                gecmiseKaydet();
+                if (dikey && "orijinal".equals(proje.oran)) proje.oran = "9:16";
+                int uygulanan = 0;
+                for (int i = 0; i < yollar.size(); i++) {
+                    Klip k = hedef.get(i);
+                    if (yollar.get(i) == null || !proje.klipler.contains(k)) continue;
+                    k.takip = yollar.get(i);
+                    k.kadrajX = 0;
+                    k.kadrajY = 0;
+                    // çıktı ile kaynak aynı yöndeyse (ör. dikey video 9:16'da) takip için biraz yakınlaş
+                    k.kadrajOlcek = Math.max(doldurmaOlcegi(k), Math.max(k.kadrajOlcek, 1.35f));
+                    k.kadrajOlcek = Math.min(3f, k.kadrajOlcek);
+                    uygulanan++;
+                }
+                projeDegisti();
+                aracGoster("kadraj");
+                String m = uygulanan == 0 ? "Videoda kişi bulunamadı"
+                        : "🎯 " + uygulanan + " klipte kişi ortada tutulacak"
+                        + (bulunmayan > 0 ? " (" + bulunmayan + " klipte kişi yok)" : "");
+                Toast.makeText(this, m, Toast.LENGTH_LONG).show();
+            });
+        }, "takip").start();
     }
 
     /** Oran boşluğu kalmayacak yakınlaştırma: çıktı oranı / kaynağın oranı. */

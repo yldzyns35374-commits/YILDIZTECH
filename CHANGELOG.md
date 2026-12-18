@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🎯 BÖRÜ Video 0.14.0 (16): otomatik kadraj ve akıllı dikey video (Android sürüm 53)
+
+- Kadraj aracında **“🎯 Kişiyi takip et”**: videodaki kişi bulunur, kadraj onu her karede ortada tutacak biçimde yumuşakça kayar. Ani kıpırtılar süzülür, kamera hızı sınırlıdır. Kişinin kısa süre kaybolduğu yerler komşu karelerle dolar.
+- **“📱 Akıllı dikey video”**: yatay videoyu 9:16 yapar ve tüm kliplerde konuşanı kadrajda tutar (TikTok/Reels/Shorts için).
+- Önizlemede de takip görünür; dışa aktarılan videoda her karede uygulanır. Klip kırpılsa ya da bölünse de takip geçerli kalır. Elle kaydırınca takip kapanır; “Takibi kapat” düğmesi de var.
+- Telefonda, internetsiz çalışır (arka plan silmedeki kişi ayırma modeli). INTERNET izni yine yok.
+- BÖRÜ ile sözle: “videoyu akıllı dikey yap”, “videoda kişiyi takip et”, “videoda beni ortada tut”, “videoya otomatik kadraj yap”.
+
 ## Yayınlanmamış — Android sürüm 52: zip yönlendirmesi ve mesaj seçimi
 
 - Proje yüklenmemişken “zip'imi geliştir”, “projemi geliştir”, “APK yap” gibi isteklerde BÖRÜ artık “zip'i düzenleyemem” demiyor. Bunun yerine **“📦 Zip dosyasını seç”** düğmesini gösteriyor; seçilen zip'i açıp geliştiriyor ve APK derliyor. Yapay zekâya da bu yeteneği bildiği söylendi.

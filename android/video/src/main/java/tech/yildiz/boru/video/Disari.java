@@ -376,7 +376,7 @@ final class Disari {
         if (renk != null) video.add(renk);
         video.addAll(Efektler.efekt(k.efekt, kaynakUs));
         video.add(Presentation.createForWidthAndHeight(en, boy, Presentation.LAYOUT_SCALE_TO_FIT));
-        if (k.kadrajVar()) video.add(kadraj(k));
+        if (k.kadrajVar()) video.add(kadraj(k, en, boy));
         if (Math.abs(k.vinyet()) > 0.005f) video.add(Golge.vinyet(k.vinyet()));
         video.addAll(Efektler.gecis(girisGecisi, cikisGecisi, kaynakUs, gecisUs));
         if (k.yaziVar()) video.add(katmanlar(k, boy));
@@ -390,12 +390,29 @@ final class Disari {
     }
 
     /** ✂️ Kadraj: kareyi büyütüp kaydırır (çerçeve dışına taşmadan). */
-    static Effect kadraj(Klip k) {
+    static Effect kadraj(Klip k, int en, int boy) {
+        if (k.takipVar()) return takipKadraji(k.kopya(), en, boy);
         float o = k.kadrajOlcek, x = k.kadrajX, y = k.kadrajY;
         return (MatrixTransformation) t -> {
             android.graphics.Matrix m = new android.graphics.Matrix();
             m.postScale(o, o);
             m.postTranslate(x, y);
+            return m;
+        };
+    }
+
+    /** 🎯 Otomatik kadraj: kişiyi her karede ortaya getirir (yol KisiTakip'ten). */
+    static Effect takipKadraji(Klip k, int en, int boy) {
+        float o = k.kadrajOlcek;
+        float[] pay = KisiTakip.sigdirmaPayi(k.gorunenEn(), k.gorunenBoy(), en, boy);
+        Efektler.Saat s = new Efektler.Saat();
+        return (MatrixTransformation) t -> {
+            long kaynak = k.resim ? 0 : k.basMs + k.ciktidanKaynak(s.yerel(t) / 1000);
+            float[] yer = KisiTakip.konum(k.takip, kaynak);
+            float[] p = KisiTakip.kaydirma(yer[0], yer[1], o, pay[0], pay[1], k.aynaYatay, k.aynaDikey);
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.postScale(o, o);
+            m.postTranslate(p[0], p[1]);
             return m;
         };
     }

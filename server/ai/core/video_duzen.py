@@ -87,6 +87,12 @@ _ARKA_SIL = re.compile(
     rf"|{_ARKA_PLAN}\s+bulanıklaştır\w*"
     r"|portre\s+mod\w*"
 )
+# 🎯 otomatik kadraj: kişiyi takip et / ortada tut / akıllı dikey
+_OTO_KADRAJ = re.compile(
+    r"(?<!\w)(?:kişiyi|beni|onu|yüzü|yüzümü|konuşanı|insanı)\s+(?:takip\s+et\w*|izle\w*|ortala\w*|"
+    r"ortada\s+tut\w*|merkeze?\s+al\w*|kadrajda\s+tut\w*)"
+    r"|otomatik\s+kadraj\w*|oto\s+kadraj\w*|akıllı\s+(?:dikey|kadraj|kırp)\w*"
+)
 _ARKA_RENK = {
     "beyaz": r"beyaz",
     "yesil": r"yeşil",
@@ -99,7 +105,7 @@ _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
     r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir|"
-    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir|bulanıklaştır)(?!\w)"
+    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir|bulanıklaştır|tut|ortala|takip\s+et)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -474,6 +480,11 @@ def coz(metin: str) -> dict | None:
             ayar["egri"] = ad
             egri_var = True
             break
+    if m := _OTO_KADRAJ.search(low):
+        ayar["oto_kadraj"] = True
+        if "dikey" in m.group(0):
+            ayar["oran"] = "9:16"
+        low = low.replace(m.group(0), " ")
     # ✂️ arka plan silme (kişi ayırma): "arka planı sil", "arka planı beyaz yap", "portre modu"
     if m := _ARKA_SIL.search(low):
         ifade = m.group(0)
@@ -699,6 +710,8 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if ayar.get("oto_kadraj"):
+        s.append("🎯 Otomatik kadraj: kişi bulunup her karede ortada tutulacak")
     if "arka_sil" in ayar:
         s.append(
             "✂️ Arka plan silme kapatılacak"

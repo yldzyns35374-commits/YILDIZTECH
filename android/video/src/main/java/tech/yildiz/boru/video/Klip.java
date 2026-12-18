@@ -46,6 +46,8 @@ final class Klip {
     String gurultu = "yok";        // 🧹 Gurultu.DUZEYLER
     String arkaSil = "yok";        // ✂️ KisiAyirici.TURLER (kişinin arkasını sil / değiştir)
     String arkaResim = "";         // arkaSil "resim" ise fotoğrafın adresi
+    /** 🎯 Otomatik kadraj yolu (KisiTakip; null = kapalı). Kadraj yakınlığı kadrajOlcek'tir. */
+    float[] takip;
     /** Film şeridi için klipten alınmış küçük kareler (kaydedilmez). */
     List<Bitmap> kareler;
 
@@ -175,6 +177,7 @@ final class Klip {
         k.gurultu = gurultu;
         k.arkaSil = arkaSil;
         k.arkaResim = arkaResim;
+        k.takip = takip == null ? null : takip.clone();
         k.sesCikisMs = sesCikisMs;
         for (Katman y : katmanlar) k.katmanlar.add(y.kopya());
         return k;
@@ -222,8 +225,12 @@ final class Klip {
         return false;
     }
 
+    boolean takipVar() {
+        return takip != null && takip.length >= 3 && dondur == 0;
+    }
+
     boolean kadrajVar() {
-        return kadrajOlcek > 1.001f || Math.abs(kadrajX) > 0.001f || Math.abs(kadrajY) > 0.001f;
+        return takipVar() || kadrajOlcek > 1.001f || Math.abs(kadrajX) > 0.001f || Math.abs(kadrajY) > 0.001f;
     }
 
     /** Kadrajı sınırlar: büyütülmüş kare çerçevenin dışına taşmasın. */
@@ -247,6 +254,11 @@ final class Klip {
                 .put("dondur", dondur).put("filtre", filtre).put("efekt", efekt).put("egri", hizEgri).put("katmanlar", k);
         j.put("filtreGuc", filtreGuc).put("gecis", gecis).put("sesGiris", sesGirisMs).put("sesEfekti", sesEfekti).put("gurultu", gurultu).put("arkaSil", arkaSil).put("arkaResim", arkaResim).put("sesCikis", sesCikisMs)
                 .put("kadraj", new JSONArray().put(kadrajOlcek).put(kadrajX).put(kadrajY));
+        if (takip != null) {
+            JSONArray t = new JSONArray();
+            for (float v : takip) t.put(Math.round(v * 1000) / 1000.0);
+            j.put("takip", t);
+        }
         if (ayarVar()) {
             JSONArray a = new JSONArray();
             for (float v : ayar) a.put(v);
@@ -302,6 +314,12 @@ final class Klip {
             kadrajX = (float) kd.optDouble(1, 0);
             kadrajY = (float) kd.optDouble(2, 0);
             kadrajSinirla();
+        }
+        JSONArray tk = j.optJSONArray("takip");
+        takip = null;
+        if (tk != null && tk.length() >= 3 && tk.length() % 3 == 0) {
+            takip = new float[tk.length()];
+            for (int i = 0; i < takip.length; i++) takip[i] = (float) tk.optDouble(i, 0);
         }
         katmanlar.clear();
         JSONArray k = j.optJSONArray("katmanlar");

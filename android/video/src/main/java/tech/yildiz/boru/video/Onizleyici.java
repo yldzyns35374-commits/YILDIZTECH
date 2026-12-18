@@ -245,6 +245,20 @@ final class Onizleyici {
             v.setTranslationY(-k.kadrajY / 2f * Math.max(1, v.getHeight()));
         }
         vinyetGoster(k.vinyet());
+        if (k.takipVar()) takipGoster(k, k.basMs + (video != null && videoHazir ? Math.max(0, video.getCurrentPosition() - k.basMs) : 0));
+    }
+
+    /** 🎯 Otomatik kadraj önizlemede: kaynak anındaki kaydırmayı uygular. */
+    private void takipGoster(Klip k, long kaynakMs) {
+        if (foto == null || video == null || !k.takipVar()) return;
+        int[] c = proje.ciktiBoyutu();
+        float[] pay = KisiTakip.sigdirmaPayi(k.gorunenEn(), k.gorunenBoy(), c[0], c[1]);
+        float[] yer = KisiTakip.konum(k.takip, k.resim ? 0 : kaynakMs);
+        float[] p = KisiTakip.kaydirma(yer[0], yer[1], k.kadrajOlcek, pay[0], pay[1], k.aynaYatay, k.aynaDikey);
+        for (View v : new View[]{foto, video}) {
+            v.setTranslationX(p[0] / 2f * Math.max(1, v.getWidth()));
+            v.setTranslationY(-p[1] / 2f * Math.max(1, v.getHeight()));
+        }
     }
 
     /** Fotoğrafa o anın renk matrisini uygular (renk geçişinde oynatırken de güncellenir). */
@@ -676,6 +690,7 @@ final class Onizleyici {
             konum = bas + k.kaynaktanCikti(Math.max(0, poz - k.basMs));
             if (poz >= k.sonMs - 30) { sonrakiKlip(); return; }
             if (k.egriVar()) hizAyarla(k, poz - k.basMs, false);
+            if (k.takipVar()) takipGoster(k, poz);
         } else {
             return;   // video yükleniyor
         }
