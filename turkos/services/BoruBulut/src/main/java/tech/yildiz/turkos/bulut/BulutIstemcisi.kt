@@ -10,20 +10,51 @@ import java.net.URL
 import java.util.Base64
 import tech.yildiz.turkos.boru.bulut.BulutSozlesmesi
 
-/** Sunucu ayarı: BoruBulut'un özel SharedPreferences dosyasında (yedeğe girmez). */
-class BulutAyarlari(context: Context) {
+/**
+ * Sunucu ayarı: BoruBulut'un özel SharedPreferences dosyasında (yedeğe girmez).
+ * Şifre DÜZ METİN SAKLANMAZ: Keystore anahtarıyla (AES-GCM) şifrelenir. Keystore kullanılamıyorsa
+ * şifre kaydedilmez. Eski sürümden kalan düz metin şifre ilk okumada şifrelenir ve silinir.
+ */
+class BulutAyarlari(context: Context, private val kasa: SifreKasasi? = kasaFabrikasi()) {
     private val t = context.getSharedPreferences("bulut", Context.MODE_PRIVATE)
+
+    enum class KayitSonucu { TAMAM, ADRES_GECERSIZ, GUVENLI_DEPO_YOK }
 
     val adres: String? get() = t.getString("adres", null)?.let(BulutSozlesmesi::istekAdresi)
     val kullanici: String? get() = t.getString("kullanici", null)?.takeIf { it.isNotEmpty() }
-    val sifre: String? get() = t.getString("sifre", null)?.takeIf { it.isNotEmpty() }
 
-    /** false: adres geçersiz (yalnızca https). */
+    val sifre: String?
+        get() {
+            eskiDuzMetniTasi()
+            val kapali = t.getString(SIFRELI, null) ?: return null
+            val acik = try {
+                kasa?.coz(Base64.getDecoder().decode(kapali))
+            } catch (e: IllegalArgumentException) {
+                null
+            }
+            return acik?.toString(Charsets.UTF_8)?.takeIf { it.isNotEmpty() }
+        }
+
     @SuppressLint("ApplySharedPref") // ayar hemen yazılsın
-    fun kaydet(adres: String, kullanici: String, sifre: String): Boolean {
-        val gecerli = BulutSozlesmesi.istekAdresi(adres) ?: return false
-        t.edit().putString("adres", gecerli).putString("kullanici", kullanici.trim()).putString("sifre", sifre).commit()
-        return true
+    fun kaydet(adres: String, kullanici: String, sifre: String): KayitSonucu {
+        val gecerli = BulutSozlesmesi.istekAdresi(adres) ?: return KayitSonucu.ADRES_GECERSIZ
+        val kapali = if (sifre.isEmpty()) {
+            null
+        } else {
+            kasa?.sifrele(sifre.toByteArray(Charsets.UTF_8))?.let { Base64.getEncoder().encodeToString(it) }
+                ?: return KayitSonucu.GUVENLI_DEPO_YOK
+        }
+        t.edit().putString("adres", gecerli).putString("kullanici", kullanici.trim())
+            .putString(SIFRELI, kapali).remove(ESKI_DUZ).commit()
+        return KayitSonucu.TAMAM
+    }
+
+    @SuppressLint("ApplySharedPref")
+    private fun eskiDuzMetniTasi() {
+        val eski = t.getString(ESKI_DUZ, null) ?: return
+        val kapali = kasa?.sifrele(eski.toByteArray(Charsets.UTF_8))?.let { Base64.getEncoder().encodeToString(it) }
+        // Güvenli depo yoksa eski düz metin şifre yine de SİLİNİR; kullanıcı yeniden girer
+        t.edit().remove(ESKI_DUZ).putString(SIFRELI, kapali).commit()
     }
 
     @SuppressLint("ApplySharedPref")
@@ -32,6 +63,14 @@ class BulutAyarlari(context: Context) {
     }
 
     fun istemci(): BulutIstemcisi? = adres?.let { BulutIstemcisi(it, kullanici, sifre) }
+
+    companion object {
+        private const val SIFRELI = "sifre_sifreli"
+        private const val ESKI_DUZ = "sifre"
+
+        /** Testlerde sahte kasa vermek için. */
+        internal var kasaFabrikasi: () -> SifreKasasi? = { KeystoreKasasi.olustur() }
+    }
 }
 
 /** Ağ isteğinin sonucu. */

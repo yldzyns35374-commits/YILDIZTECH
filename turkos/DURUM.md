@@ -11,7 +11,7 @@
 | Bulanık sağlamlık testi | ✅ 5.000 rastgele girdi (sabit tohum): çökme yok, deterministik, protokolden bozulmadan geçer, onaysız hassas yetki verilmez. **İlk çalıştırmada gerçek bir çökme buldu** (Int'e sığmayan sayı), düzeltildi |
 | GitHub CI (`CI` + `TÜRKOS` iş akışları) | ✅ push'larda yeşil (Python testleri, Gradle test/lint/APK, betik kontrolleri) |
 | Launcher birim testleri (`UygulamaFiltresi`) | ✅ 5/5 |
-| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **81/81**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), hafıza servisi 7, bulut önizleme 7, binder üzerinden niyet modeli 1, görüntü ekranı 8 (gerçek PNG çözümü), rehber ekranı 5, ses hizmeti yedekleme 3, BoruBulut istemci 7 (yerel sahte HTTP sunucusu) + servis 4, Launcher yürütücüsü 15, asistan paneli 7. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
+| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **85/85**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), hafıza servisi 7, bulut önizleme 7, binder üzerinden niyet modeli 1, görüntü ekranı 8 (gerçek PNG çözümü), rehber ekranı 5, ses hizmeti yedekleme 3, BoruBulut istemci 7 (yerel sahte HTTP sunucusu) + servis 4 + şifreli ayar 4, Launcher yürütücüsü 15, asistan paneli 7. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
 | APK'larda androidx yok | ✅ dex taramasıyla doğrulandı (AndroidX yalnızca test bağımlılığı; AOSP `Android.bp` ile aynı kaynaklar derlenir) |
 | `assembleDebug` | ✅ `BoruService`, `BoruBulut` ve `TurkosLauncher` debug APK'ları |
 | `lintDebug` (üç uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
@@ -49,7 +49,7 @@
 | AOSP `Android.bp` dosyaları (`turkos-boru-core`, `BoruService`, Launcher, AIDL filegroup) | AOSP ağacı indirilemedi |
 | SELinux taslağı (`aosp/device/turkos/common/sepolicy`) | Derlenmedi; bilinçli olarak etkin değil |
 | Özel hafızanın Keystore anahtarı, BiometricPrompt akışı, FLAG_SECURE'un gerçek etkisi | Robolectric Keystore'u taklit etmez; cihaz gerekli. Elle testler: `docs/05` "Özel hafıza elle kabul testleri" |
-| Bulut: gerçek sunucuyla TLS bağlantısı, imza izninin iki APK arasında uygulanması | Ağ ve cihaz gerekli; istemci yerel sahte sunucuyla sınandı. Elle testler: `docs/05` "Bulut elle kabul testleri". Sunucu şifresi Keystore ile şifrelenmiyor (bilinen eksik) |
+| Bulut: gerçek sunucuyla TLS bağlantısı, imza izninin iki APK arasında uygulanması | Ağ ve cihaz gerekli; istemci yerel sahte sunucuyla sınandı. Elle testler: `docs/05` "Bulut elle kabul testleri". Sunucu şifresi artık Keystore AES-GCM ile şifreleniyor; gerçek Keystore cihazda denenmedi (testler sahte kasayla: düz metin saklanmıyor, Keystore yoksa kaydedilmiyor, eski düz metin taşınıyor) |
 | Görüntü inceleme: gerçek kamera uygulamalarının `EXTRA_OUTPUT`'a yazması, gerçek fotoğraflarda karekod okuma oranı, renk adlarının doğruluğu, `zxing-core` AOSP modül adı | Cihaz ve AOSP ağacı gerekli. Elle testler: `docs/05` "Görüntü inceleme elle kabul testleri" |
 | Niyet modelinin gerçek kullanıcı cümleleri ve konuşma tanıma çıktısıyla doğruluğu, cihazda ilk eğitim süresi | Cihaz ve gerçek kullanıcılar gerekli; iki derlemi de aynı geliştirici yazdı |
 | **Referans cihaz: Redmi Note 12 Pro 5G** | Seçildi; özellikleri henüz cihazdan okunmadı. İlk adım (risksiz): `aosp/scripts/cihaz_bilgisi.sh` + stok yazılımda APK testleri, bkz. `docs/07` |
@@ -81,7 +81,7 @@
   SELinux alanının etkinleştirilmesi, referans cihazda (Redmi Note 12 Pro 5G) ölçüm, `arm64` GSI hedefi
 - **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da ayrı uygulama çekmecesi, simge paketleri yok
   (arama kutusu ve uzun basma menüsü eklendi)
-- **V3:** büyük yerel dil modeli (sözleşme ve küçük niyet modeli hazır), rehber dışı kişisel veri (mesaj, takvim), nesne tanıma ve OCR, tamamen yerel (Vosk/whisper) ses tanıma, bulut şifresinin Keystore'a taşınması
+- **V3:** büyük yerel dil modeli (sözleşme ve küçük niyet modeli hazır), rehber dışı kişisel veri (mesaj, takvim), nesne tanıma ve OCR, tamamen yerel (Vosk/whisper) ses tanıma
 - **V4–V5:** uygulama kapatma, doğrudan Wi-Fi kontrolü, SystemUI, OTA, doğrulanmış önyükleme
 
 ## Bilinen kısıtlar

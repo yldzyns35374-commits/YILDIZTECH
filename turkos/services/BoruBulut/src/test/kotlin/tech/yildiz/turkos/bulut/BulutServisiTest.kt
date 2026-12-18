@@ -44,8 +44,8 @@ class BulutServisiTest {
     @Test
     fun ayarYalnizcaHttpsKabulEder() {
         val a = BulutAyarlari(uygulama)
-        assertEquals(false, a.kaydet("http://boru.ornek.tr", "u", "s"))
-        assertEquals(true, a.kaydet("https://boru.ornek.tr", "u", "s"))
+        assertEquals(BulutAyarlari.KayitSonucu.ADRES_GECERSIZ, a.kaydet("http://boru.ornek.tr", "u", "s"))
+        assertEquals(BulutAyarlari.KayitSonucu.TAMAM, a.kaydet("https://boru.ornek.tr", "u", ""))
         assertEquals("https://boru.ornek.tr/ask", a.adres)
         shadowOf(uygulama).grantPermissions(BulutServisi.IZIN)
         shadowOf(uygulama.packageManager).setPackagesForUid(Binder.getCallingUid(), BulutServisi.BORU_SERVIS)

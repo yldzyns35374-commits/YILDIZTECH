@@ -51,7 +51,7 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Araç çağırma sözleşmesi ve şema doğrulaması (kısıtlı JSON, izin listesi, aynı izin kapısı; `YerelModel` arayüzü) — **gerçek model bağlanmadı**
 - [x] Genel + şifreli özel hafıza (BÖRÜ yalnızca yazabilir; Keystore + BiometricPrompt ile okuma) — **Keystore/biyometri kısmı cihazda doğrulanmadı**
 - [x] Kullanıcı onaylı öğrenme (hafızadan soru yanıtlama, öğretilen kısayollar); öğrenilenleri görüntüleme/silme (BÖRÜ İzinleri ekranı)
-- [x] İsteğe bağlı bulut bağlantısı (varsayılan kapalı, her gönderimde önizleme, internet izni ayrı `BoruBulut` APK'sında, yanıt yalnızca bilgi) — **gerçek sunucu ve cihazla denenmedi; sunucu şifresi henüz Keystore'suz**
+- [x] İsteğe bağlı bulut bağlantısı (varsayılan kapalı, her gönderimde önizleme, internet izni ayrı `BoruBulut` APK'sında, yanıt yalnızca bilgi) — **gerçek sunucu ve cihazla denenmedi; sunucu şifresi Keystore ile şifreli (cihazda doğrulanmadı)**
 - [x] Görüntü inceleme (ilk adım): kullanıcı başlatır, cihaz üstü karekod/barkod okuma ve renkler; BÖRÜ'de kamera/depolama izni yok — **cihazda denenmedi**
 - [x] İsimle arama (rehber; KISISEL_VERI + Android izni, yalnızca çevirici) — **cihazda denenmedi**
 - [ ] Nesne tanıma ve yazı okuma (OCR): cihaz üstü ML çalışma zamanı, referans cihazda ölçümle

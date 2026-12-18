@@ -15,4 +15,5 @@
     <string name="kaydedildi">Kaydedildi.</string>
     <string name="silindi">Sunucu ayarı silindi; bulut kullanılamaz.</string>
     <string name="deneniyor">Deneniyor…</string>
+    <string name="guvenli_depo_yok">Bu cihazda güvenli anahtar deposu kullanılamıyor; şifre kaydedilmedi.</string>
 </resources>

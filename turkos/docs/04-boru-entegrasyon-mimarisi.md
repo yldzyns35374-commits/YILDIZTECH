@@ -273,8 +273,13 @@ sequenceDiagram
   sorgu veya parça reddedilir), yönlendirme izlenmez, 10 sn zaman aşımı, yanıt en çok
   16 KB okunur, sunucu hata gövdesi kullanıcıya gösterilmez.
 - **Kimlik bilgisi:** sunucu kullanıcı adı/şifresi BoruBulut'un özel uygulama depolamasında
-  (SharedPreferences, `allowBackup=false`) tutulur. **Keystore ile şifrelenmez**; root
-  erişimi olan biri okuyabilir. Bu, V3'te kalan bilinen bir eksiktir.
+  (SharedPreferences, `allowBackup=false`) tutulur. Şifre **düz metin saklanmaz**: Android
+  Keystore'daki çıkarılamaz bir AES-256-GCM anahtarıyla (`boru_bulut_sifre`) şifrelenir.
+  Keystore kullanılamıyorsa şifre hiç kaydedilmez ve kullanıcıya söylenir. Eski sürümden kalan
+  düz metin şifre ilk okumada şifrelenip silinir. Anahtar kullanıcı doğrulaması istemez (şifre
+  her istekte gerekir); bu nedenle kilidi açık, kök erişimli bir cihazda saldırgan uygulama
+  adına çözdürebilir. Bu kalan risk kabul edilmiştir. Keystore'un gerçek cihazda çalışması
+  doğrulanmadı (Robolectric Keystore'u taklit etmez; testler sahte kasayla).
 - **Kullanıcıya açıklama:** Önizleme, sunucunun soruyu kendi ayarına göre başka bir yapay
   zekâ hizmetine iletebileceğini söyler. Bu, kullanıcının sunucusundaki ayardır; TÜRKOS
   bunu denetleyemez.

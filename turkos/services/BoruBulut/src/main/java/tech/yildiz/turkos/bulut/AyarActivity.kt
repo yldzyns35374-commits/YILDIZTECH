@@ -25,7 +25,11 @@ class AyarActivity : Activity() {
         findViewById<Button>(R.id.kaydet).setOnClickListener {
             val yeniSifre = sifre.text.toString().ifEmpty { ayar.sifre.orEmpty() }
             durum.setText(
-                if (ayar.kaydet(adres.text.toString(), kullanici.text.toString(), yeniSifre)) R.string.kaydedildi else R.string.adres_gecersiz,
+                when (ayar.kaydet(adres.text.toString(), kullanici.text.toString(), yeniSifre)) {
+                    BulutAyarlari.KayitSonucu.TAMAM -> R.string.kaydedildi
+                    BulutAyarlari.KayitSonucu.ADRES_GECERSIZ -> R.string.adres_gecersiz
+                    BulutAyarlari.KayitSonucu.GUVENLI_DEPO_YOK -> R.string.guvenli_depo_yok
+                },
             )
             sifre.text.clear()
         }
