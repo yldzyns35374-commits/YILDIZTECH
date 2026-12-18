@@ -2109,7 +2109,7 @@ SOHBET_HTML = """
     }
     async function projeIndir(tur) {
       if (!sohbetId) return;
-      durumYaz(tur === 'apk' ? 'APK hazırlanıyor…' : 'zip hazırlanıyor…', 'yaziyor');
+      durumYaz(tur === 'apk' ? 'APK hazırlanıyor…' : (tur === 'imza' ? 'İmza anahtarı hazırlanıyor…' : 'zip hazırlanıyor…'), 'yaziyor');
       try {
         const res = await fetch('/v1/kod-proje/' + sohbetId + '/indir?tur=' + tur, { headers: basliklar() });
         const d = await res.json().catch(() => ({ hata: 'HTTP ' + res.status }));
@@ -2149,10 +2149,20 @@ SOHBET_HTML = """
         projeDugmesi(kutu, '🚀 Hepsini uygula', () => { kutu.remove(); projeKomut('hepsi'); });
         projeDugmesi(kutu, '📦 Zip olarak ver', () => projeKomut('zip'));
         if (son.kod_projesi.tur === 'android') projeDugmesi(kutu, '📲 APK yap', () => projeKomut('apk'));
+        if (son.kod_projesi.tur === 'android') projeDugmesi(kutu, '🔏 İmzalı APK', () => projeKomut('imzali'));
+        if (['python', 'node', 'android'].includes(son.kod_projesi.tur)) projeDugmesi(kutu, '🧪 Testleri çalıştır', () => projeKomut('test'));
         if (son.kod_projesi.depo) projeDugmesi(kutu, '🔀 PR aç', () => projeKomut('pr'));
       }
       if (son.kod_projesi_onay === 'pr') {
         projeDugmesi(kutu, '✅ Onaylıyorum, PR aç', () => { kutu.remove(); projeKomut('pr_onay'); });
+        projeDugmesi(kutu, 'Vazgeç', () => kutu.remove());
+      }
+      if (son.kod_projesi_onay === 'imzali') {
+        projeDugmesi(kutu, '✅ Onaylıyorum, imzalı derle', () => { kutu.remove(); projeKomut('imzali_onay'); });
+        projeDugmesi(kutu, 'Vazgeç', () => kutu.remove());
+      }
+      if (son.kod_projesi_onay === 'test') {
+        projeDugmesi(kutu, '✅ Onaylıyorum, test et', () => { kutu.remove(); projeKomut('test_onay'); });
         projeDugmesi(kutu, 'Vazgeç', () => kutu.remove());
       }
       if (son.kod_projesi_onay === 'apk') {
@@ -2181,7 +2191,8 @@ SOHBET_HTML = """
             const kutu = document.createElement('div');
             kutu.className = 'oneriler';
             if (d.tur === 'apk' && d.apk) projeDugmesi(kutu, '📲 APK’yı indir', () => projeIndir('apk'));
-            if (d.tur === 'uygula') {
+            if (d.tur === 'apk' && d.apk && String(d.sonuc).includes('İmzalı APK hazır')) projeDugmesi(kutu, '🔑 İmza anahtarını yedekle', () => projeIndir('imza'));
+            if (d.tur === 'uygula' || d.tur === 'test') {
               projeDugmesi(kutu, '📦 Zip olarak ver', () => projeIndir('zip'));
               projeDugmesi(kutu, '↩️ Geri al', () => projeKomut('geri'));
             }

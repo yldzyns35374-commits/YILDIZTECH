@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🧪 Proje geliştirici: test döngüsü ve imzalı APK (Android sürüm 51)
+
+- **🧪 Testleri çalıştır:** Python, Node ve Android projelerinin testleri GitHub Actions'ta çalışır. Kalan testler için BÖRÜ uygulama kodunu düzeltir ve yeniden dener (en fazla 3 tur).
+- **Testler zayıflatılamaz:** test silen, atlayan ya da doğrulamayı azaltan düzeltme geri alınır.
+- **🔏 İmzalı APK:** projeye özel kalıcı anahtarla imzalanmış release APK derlenir. Anahtar ve parola depo sırlarına şifreli (sealed box) yazılır. “🔑 İmza anahtarını yedekle” ile anahtar ve parola zip olarak alınır.
+- Gizli anahtar taraması, `"$PAROLA"` gibi değişken başvurularını artık anahtar saymaz.
+
 ## Yayınlanmamış — ✂️ BÖRÜ Video 0.13.0 (15): arka plan silme (Android sürüm 50)
 
 - Yeni araç **“Arkayı sil”**: videodaki kişiyi yapay zekâ ayırır, arkasını 🌫️ bulanık (portre modu), ⬛ siyah, ⬜ beyaz, 🟩 yeşil perde, 🟦 mavi ya da 🖼️ kendi fotoğrafınla değiştirir. Tüm kliplere tek dokunuşla uygulanabilir.

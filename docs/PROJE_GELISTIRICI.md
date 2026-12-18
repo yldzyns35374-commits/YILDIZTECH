@@ -45,6 +45,32 @@ sunucularında kurar:
 Settings → Developer settings → Personal access tokens → Tokens (classic) → **repo** ve
 **workflow** izinleri. Anahtar yalnızca telefonda saklanır (BÖRÜ menüsü → GitHub anahtarı).
 
+## Testleri çalıştırma ve düzeltme
+
+“🧪 Testleri çalıştır” (ya da “testleri çalıştır”) Python (pytest), Node (`npm test`) ve
+Android (`testDebugUnitTest`) projelerinde çalışır. Kod telefonda değil, aynı özel depoda
+`.github/workflows/boru-test.yml` ile GitHub'da çalıştırılır.
+
+- Günlükten geçen/kalan test sayıları okunur (pytest, jest, mocha, node:test, Gradle).
+- Kalan test varsa hata satırları yapay zekâya **veri** olarak verilir, **uygulama kodu** düzeltilir
+  ve yeniden denenir (en fazla 3 tur).
+- **Testleri zayıflatmak yasaktır:** düzeltme bir test dosyasından test siler, `skip`/`xfail`/
+  `@Ignore`/`.only` ekler ya da doğrulama (`assert`, `expect`) sayısını azaltırsa geri alınır ve
+  “Testleri zayıflatıyordu, geri alındı” notu düşülür.
+
+## İmzalı APK
+
+“🔏 İmzalı APK” (ya da “imzalı APK yap”) yayınlanabilir **release** APK derler:
+
+1. Projeye yalnızca BÖRÜ'nün başlattığı (`workflow_dispatch`) `boru-imzali.yml` eklenir.
+2. İlk seferde GitHub'da `keytool` ile projeye özel kalıcı bir anahtar (PKCS12, takma ad `boru`)
+   üretilir. Anahtar 1 gün saklanan bir eser olarak alınır, telefonda saklanır, eser hemen silinir.
+3. Parola ve anahtar, deponun **Actions secrets** alanına deponun açık anahtarıyla mühürlenerek
+   (libsodium “sealed box”; `server/ai/core/muhur.py`, saf Python) yazılır. Açık metin olarak
+   hiçbir isteğe girmez.
+4. Sonraki derlemeler aynı anahtarla imzalanır; yüklü uygulamanın üstüne güncelleme kurulur.
+5. “🔑 İmza anahtarını yedekle” / “imza anahtarını ver” anahtar ve parolayı zip olarak verir.
+
 ## Güvenlik kuralları
 
 - Zip'teki hiçbir kod BÖRÜ'de çalıştırılmaz; dosyalar yalnızca okunur ve yazı olarak düzenlenir.

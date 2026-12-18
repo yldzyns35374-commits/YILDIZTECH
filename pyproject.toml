@@ -22,6 +22,8 @@ dev = [
     "pytest-cov>=5.0",
     "ruff>=0.6",
     "black>=24.0",
+    "pynacl>=1.5",  # yalnız testte: mühürlü kutu (depo sırrı) doğrulaması
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]

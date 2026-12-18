@@ -1205,6 +1205,8 @@ def _maddeleri_uygula(sohbet_id: int, numaralar: list[int]) -> str:
     metin += (f"\n\n📋 {yapilan}/{len(durum['maddeler'])} madde tamam. "
               "“zip olarak ver” ile geliştirilmiş projeyi al"
               + (", “APK yap” ile derlet" if durum["analiz"]["tur"] == "android" else "")
+              + (", “testleri çalıştır” ile dene"
+                 if durum["analiz"]["tur"] in ("python", "node", "android") else "")
               + ", beğenmezsen “geri al”.")  # fmt: skip
     return metin
 
@@ -1217,9 +1219,16 @@ def _kod_projesi_islem(sohbet_id: int, tur: str, arg=None, kaydet: bool = True) 
     projem, durum = kayit
     isler = proje_gelistir.isler
     ek: dict = {}
-    if tur in ("uygula", "hepsi", "ozel", "apk_onay", "geri", "atla") and isler.calisiyor_mu(
-        sohbet_id
-    ):
+    if tur in (
+        "uygula",
+        "hepsi",
+        "ozel",
+        "apk_onay",
+        "test_onay",
+        "imzali_onay",
+        "geri",
+        "atla",
+    ) and isler.calisiyor_mu(sohbet_id):
         return Reply("⏳ Proje üzerinde bir iş sürüyor: " + (isler.durum(sohbet_id) or {}).get("adim", ""),
                      ek={"kod_projesi_is": True})  # fmt: skip
     if tur == "liste":
@@ -1283,6 +1292,63 @@ def _kod_projesi_islem(sohbet_id: int, tur: str, arg=None, kaydet: bool = True) 
         isler.baslat(sohbet_id, "apk", _is_bitince_kaydet(_apk_isi))
         metin = "⏳ APK derleme başladı; birkaç dakika sürer. İlerlemeyi burada göstereceğim."
         ek["kod_projesi_is"] = True
+    elif tur == "test":
+        if durum["analiz"]["tur"] not in ("python", "node", "android"):
+            metin = "Testleri yalnızca Python, Node.js ve Android projelerinde çalıştırabiliyorum."
+        elif not proje_gelistir.test_var_mi(projem, durum["analiz"]["tur"]):
+            metin = ("🧪 Bu projede çalıştırılacak test bulamadım. “bu projeye testler yaz” dersen "
+                     "önce testleri yazarım, sonra “testleri çalıştır” ile denerim.")  # fmt: skip
+        elif not github_derleme.anahtar():
+            metin = ("🧪 Testleri GitHub'ın ücretsiz sunucularında çalıştırıyorum (kodun "
+                     "telefonunda çalıştırılmaz).\n\n" + github_derleme.ANAHTAR_YARDIM)  # fmt: skip
+            ek["github_anahtar"] = True
+        else:
+            depo = durum.get("derleme", {}).get("depo") or github_derleme.depo_adi(projem.ad)
+            metin = (f"🧪 Projeyi GitHub hesabında **özel** bir depoya (**{depo}**) gönderip testleri "
+                     "orada çalıştıracağım. Kalan test olursa günlüğü okuyup **uygulama kodunu** "
+                     f"düzeltir, en fazla {github_derleme.AZAMI_DENEME} kez denerim. Testleri silmem, "
+                     "atlamam, gevşetmem. Gizli dosyalar gönderilmez. Onaylıyor musun?")  # fmt: skip
+            ek["kod_projesi_onay"] = "test"
+    elif tur == "test_onay":
+        if durum["analiz"]["tur"] not in ("python", "node", "android"):
+            return Reply("Bu projede test çalıştıramıyorum.")
+        if not github_derleme.anahtar():
+            return Reply(github_derleme.ANAHTAR_YARDIM, ek={"github_anahtar": True})
+        isler.baslat(sohbet_id, "test", _is_bitince_kaydet(_test_isi))
+        metin = "⏳ Testler başlıyor; birkaç dakika sürer. İlerlemeyi burada göstereceğim."
+        ek["kod_projesi_is"] = True
+    elif tur == "imzali":
+        if durum["analiz"]["tur"] != "android":
+            metin = "İmzalı APK yalnızca Android projelerinden derlenebilir."
+        elif not github_derleme.anahtar():
+            metin = "🔏 İmzalı APK'yı GitHub'da derliyorum.\n\n" + github_derleme.ANAHTAR_YARDIM
+            ek["github_anahtar"] = True
+        else:
+            ilk = not (durum.get("imza") or {}).get("anahtar")
+            metin = ("🔏 Projeyi GitHub hesabındaki **özel** depoya gönderip **release** APK derleyeceğim. "
+                     + ("Bu projeye ilk kez **kalıcı bir imza anahtarı** üretilecek; anahtar telefonunda "
+                        "ve deponun şifreli sırlarında (Actions secrets) saklanır, sonraki sürümler aynı "
+                        "anahtarla imzalanır. " if ilk else "Proje kendi imza anahtarıyla imzalanır. ")
+                     + f"Hata olursa düzeltip en fazla {github_derleme.AZAMI_DENEME} kez denerim. "
+                     "Onaylıyor musun?")  # fmt: skip
+            ek["kod_projesi_onay"] = "imzali"
+    elif tur == "imzali_onay":
+        if durum["analiz"]["tur"] != "android":
+            return Reply("Bu bir Android projesi değil.")
+        if not github_derleme.anahtar():
+            return Reply(github_derleme.ANAHTAR_YARDIM, ek={"github_anahtar": True})
+        isler.baslat(sohbet_id, "apk", _is_bitince_kaydet(_imzali_isi))
+        metin = (
+            "⏳ İmzalı APK derleme başladı; birkaç dakika sürer. İlerlemeyi burada göstereceğim."
+        )
+        ek["kod_projesi_is"] = True
+    elif tur == "imza_indir":
+        if (durum.get("imza") or {}).get("anahtar"):
+            metin = ("🔑 İmza anahtarının yedeği indiriliyor (anahtar + parola, zip). Güvenli bir yerde "
+                     "sakla ve kimseyle paylaşma: uygulamanın güncellemeleri bu anahtarla imzalanır.")  # fmt: skip
+            ek["kod_projesi_indir"] = "imza"
+        else:
+            metin = "Bu projenin henüz imza anahtarı yok. “İmzalı APK yap” dersen üretirim."
     elif tur == "pr":
         kaynak = durum.get("kaynak") or {}
         if not kaynak.get("depo"):
@@ -1321,6 +1387,20 @@ def _kod_projesi_islem(sohbet_id: int, tur: str, arg=None, kaydet: bool = True) 
 def _apk_isi(sohbet_id: int) -> str:
     try:
         return github_derleme.apk_derle(sohbet_id)
+    except github_derleme.GitHubHatasi as e:
+        return "⚠️ " + str(e)
+
+
+def _imzali_isi(sohbet_id: int) -> str:
+    try:
+        return github_derleme.apk_derle(sohbet_id, imzali=True)
+    except github_derleme.GitHubHatasi as e:
+        return "⚠️ " + str(e)
+
+
+def _test_isi(sohbet_id: int) -> str:
+    try:
+        return github_derleme.test_et(sohbet_id)
     except github_derleme.GitHubHatasi as e:
         return "⚠️ " + str(e)
 
@@ -1438,7 +1518,8 @@ def kod_projesi_komut(sohbet_id: int):
     data = _json()
     komut = str(data.get("komut") or "")
     if komut not in ("liste", "uygula", "hepsi", "atla", "geri", "zip", "apk", "apk_onay",
-                     "apk_indir", "pr", "pr_onay", "durum"):  # fmt: skip
+                     "apk_indir", "pr", "pr_onay", "test", "test_onay", "imzali", "imzali_onay",
+                     "imza_indir", "durum"):  # fmt: skip
         return jsonify({"hata": "Bilinmeyen komut."}), 400
     arg = data.get("arg")
     if komut in ("uygula", "atla"):
@@ -1479,6 +1560,13 @@ def kod_projesi_indir(sohbet_id: int):
         if apk is None:
             return jsonify({"hata": "Henüz APK yok."}), 404
         ad, bayt, mime = apk[0], apk[1], "application/vnd.android.package-archive"
+    elif request.args.get("tur") == "imza":
+        kayit = pd.al(sohbet_id)
+        imza = (kayit[1].get("imza") or {}) if kayit else {}
+        if not imza.get("anahtar"):
+            return jsonify({"hata": "Bu projenin imza anahtarı yok."}), 404
+        ad, bayt = github_derleme.imza_paketi(kayit[0].ad, imza)
+        mime = "application/zip"
     else:
         kayit = pd.al(sohbet_id)
         if kayit is None:

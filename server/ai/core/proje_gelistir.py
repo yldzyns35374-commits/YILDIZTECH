@@ -72,7 +72,7 @@ _GIZLI_DESEN = re.compile(
     r"|xox[abprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*"
     r"PRIVATE KEY-----"
     r"|(?<=[\"'])(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{32,}(?=[\"'])"
-    r"|(?i:(?:store|key)?password|passwd|api_?key|secret|token)\s*[=:]?\s*[\"'](?P<v>[^\"'\s]{4,})[\"']"
+    r"|(?i:(?:store|key)?password|passwd|api_?key|secret|token)\s*[=:]?\s*[\"'](?P<v>(?!\$)[^\"'\s]{4,})[\"']"  # $DEGISKEN gizli değil
 )
 _MASKE_RE = re.compile(r"«GİZLİ-(\d+)»")
 
@@ -537,23 +537,201 @@ jobs:
 """
 
 
+IMZALI_IS_AKISI = "boru-imzali.yml"
+
+
+def imzali_is_akisi(proje: Proje) -> str:
+    """İmzalı (release) APK iş akışı: yalnızca BÖRÜ tetikler (workflow_dispatch).
+
+    İmza anahtarı deponun BORU_IMZA_ANAHTARI sırrından gelir; yoksa bir kez üretilir ve
+    1 gün saklanan "imza-anahtari" eseri olarak yüklenir (BÖRÜ alıp sırra yazar, eseri siler).
+    Android Studio'nun kullandığı "injected signing" ile projenin kendi imza ayarı gerekmez.
+    """
+    kok = android_koku(proje)
+    alt = kok[len(proje.kok) :] if kok.startswith(proje.kok) else kok
+    dizin = f"\n        working-directory: {alt.rstrip('/')}" if alt else ""
+    sarmalayici = f"{kok}gradlew" in proje.dosyalar and (
+        f"{kok}gradle/wrapper/gradle-wrapper.jar" in proje.dosyalar
+    )
+    gradle = "chmod +x ./gradlew\n          ./gradlew" if sarmalayici else "gradle"
+    kurulum = "" if sarmalayici else "\n        with:\n          gradle-version: '8.11.1'"
+    cn = re.sub(r"[^A-Za-z0-9 ]", "", proje.ad.rsplit(".", 1)[0])[:40] or "BORU"
+    return f"""# BÖRÜ tarafından eklendi: imzalı (yayınlanabilir) APK. Yalnızca BÖRÜ başlatır.
+name: BÖRÜ imzalı APK
+on:
+  workflow_dispatch:
+jobs:
+  imzali:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4{kurulum}
+      - name: İmza anahtarı
+        env:
+          ANAHTAR: ${{{{ secrets.BORU_IMZA_ANAHTARI }}}}
+          PAROLA: ${{{{ secrets.BORU_IMZA_PAROLA }}}}
+        run: |
+          if [ -z "$PAROLA" ]; then echo "BORU_PAROLA_YOK"; exit 1; fi
+          if [ -n "$ANAHTAR" ]; then
+            echo "$ANAHTAR" | base64 -d > "$RUNNER_TEMP/boru.jks"
+          else
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/boru.jks" -storetype PKCS12 \\
+              -storepass "$PAROLA" -keypass "$PAROLA" -alias boru -keyalg RSA -keysize 2048 \\
+              -validity 10000 -dname "CN={cn}, O=BORU"
+            mkdir -p "$RUNNER_TEMP/imza"
+            base64 -w0 "$RUNNER_TEMP/boru.jks" > "$RUNNER_TEMP/imza/boru.jks.b64"
+            echo "YENI_ANAHTAR=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: env.YENI_ANAHTAR == '1'
+        with:
+          name: imza-anahtari
+          path: ${{{{ runner.temp }}}}/imza/
+          retention-days: 1
+      - name: İmzalı APK derle{dizin}
+        env:
+          PAROLA: ${{{{ secrets.BORU_IMZA_PAROLA }}}}
+        run: |
+          {gradle} assembleRelease --stacktrace --no-daemon \\
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/boru.jks" \\
+            -Pandroid.injected.signing.store.password="$PAROLA" \\
+            -Pandroid.injected.signing.key.alias=boru \\
+            -Pandroid.injected.signing.key.password="$PAROLA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: '**/build/outputs/apk/release/*.apk'
+          if-no-files-found: error
+"""
+
+
+TEST_IS_AKISI = "boru-test.yml"
+_TEST_ADI = "BÖRÜ test"
+
+
+def test_var_mi(proje: Proje, tur: str) -> bool:
+    """Projede çalıştırılacak test var mı (dosya ya da npm "test" betiği)."""
+    if tur == "python":
+        return bool(_bul(proje, r"(^|/)(test_[^/]*|[^/]*_test)\.py$"))
+    if tur == "node":
+        paket = proje.dosyalar.get(f"{proje.kok}package.json")
+        try:
+            betik = (json.loads(paket or b"{}").get("scripts") or {}).get("test", "")
+        except ValueError:
+            return False
+        return bool(betik) and "no test specified" not in betik
+    if tur == "android":
+        return bool(_bul(proje, r"(^|/)src/test/.*\.(java|kt)$"))
+    return False
+
+
+def test_is_akisi(proje: Proje, tur: str) -> str:
+    """Testleri GitHub Actions'ta çalıştıran iş akışı. Test yoksa "BORU_TEST_YOK" yazıp başarılı biter."""
+    bas = (f"# BÖRÜ tarafından eklendi: her gönderimde testler çalışır.\nname: {_TEST_ADI}\n"
+           "on:\n  push:\n  workflow_dispatch:\njobs:\n  test:\n    runs-on: ubuntu-latest\n"
+           "    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@v4\n")  # fmt: skip
+    if tur == "python":
+        return bas + """      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Bağımlılıklar
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; fi
+          if [ -f pyproject.toml ] || [ -f setup.py ]; then pip install -e . || true; fi
+          pip install pytest
+      - name: Testler
+        run: |
+          set +e
+          python -m pytest -q -rfE --tb=short
+          kod=$?
+          if [ $kod -eq 5 ]; then echo "BORU_TEST_YOK"; exit 0; fi
+          exit $kod
+"""
+    if tur == "node":
+        return bas + """      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Bağımlılıklar
+        run: if [ -f package-lock.json ]; then npm ci; else npm install; fi
+      - name: Testler
+        env:
+          CI: 'true'
+        run: npm test
+"""
+    if tur == "android":
+        kok = android_koku(proje)
+        alt = kok[len(proje.kok) :] if kok.startswith(proje.kok) else kok
+        dizin = f"\n        working-directory: {alt.rstrip('/')}" if alt else ""
+        sarmalayici = f"{kok}gradlew" in proje.dosyalar
+        gradle = ("chmod +x ./gradlew\n          ./gradlew testDebugUnitTest --no-daemon --continue"
+                  if sarmalayici else "gradle testDebugUnitTest --no-daemon --continue")  # fmt: skip
+        kurulum = "" if sarmalayici else "\n        with:\n          gradle-version: '8.11.1'"
+        return bas + f"""      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4{kurulum}
+      - name: Testler{dizin}
+        run: |
+          {gradle}
+"""
+    raise ValueError(f"{tur} projesi için test iş akışı yok")
+
+
 def _yerel_ci(proje: Proje, a: dict) -> dict[str, str]:
     yol = f"{proje.kok}.github/workflows/"
     if a["tur"] == "android":
         return {yol + "boru-apk.yml": apk_is_akisi(proje)}
-    if a["tur"] == "python":
-        kur = ("pip install -r requirements.txt" if _bul(proje, r"(^|/)requirements\.txt$")
-               else "pip install -e . || true")  # fmt: skip
-        return {yol + "boru-test.yml": "name: BÖRÜ test\non: [push, workflow_dispatch]\njobs:\n"
-                "  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
-                "      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n"
-                f"      - run: {kur}\n      - run: pip install pytest && pytest -q\n"}  # fmt: skip
-    if a["tur"] == "node":
-        return {yol + "boru-test.yml": "name: BÖRÜ test\non: [push, workflow_dispatch]\njobs:\n"
-                "  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n"
-                "      - uses: actions/setup-node@v4\n        with:\n          node-version: '20'\n"
-                "      - run: npm install\n      - run: npm test --if-present\n"}  # fmt: skip
+    if a["tur"] in ("python", "node"):
+        return {yol + TEST_IS_AKISI: test_is_akisi(proje, a["tur"])}
     return {}
+
+
+# Testi geçirmek için testi bozmak yasak: düzeltme testleri silerse, atlarsa ya da
+# doğrulamalarını azaltırsa reddedilir (BÖRÜ ilkesi: başarısız testi gizleme).
+_TEST_DOSYASI = re.compile(
+    r"(^|/)(tests?/|__tests__/|src/test/|test_[^/]*\.py$|[^/]*_test\.(py|go)$|[^/]*\.(test|spec)\.[cm]?[jt]sx?$)"
+)
+_ATLAMA = re.compile(
+    r"@pytest\.mark\.(skip|skipif|xfail)|pytest\.(skip|xfail)\(|unittest\.skip|"
+    r"\b(it|test|describe)\.(skip|only|todo)\(|\bx(it|describe|test)\(|@Ignore\b|@Disabled\b|"
+    r"if\s+False\s*:|return\s*;?\s*//\s*skip"
+)
+_DOGRULAMA = re.compile(
+    r"\bassert\w*|\bexpect\s*\(|\.should\b|\bassert_called\w*|\bself\.fail\(|pytest\.raises|"
+    r"\.toThrow|\.rejects\b"
+)
+
+
+def test_dosyasi_mi(yol: str) -> bool:
+    return bool(_TEST_DOSYASI.search(yol))
+
+
+def testleri_zayiflatir(once: dict[str, bytes], sonra: dict[str, bytes]) -> str | None:
+    """Düzeltme testleri zayıflatıyorsa nedenini, yoksa None döndürür."""
+    for yol in sorted(set(once) | set(sonra)):
+        if not test_dosyasi_mi(yol):
+            continue
+        a, b = once.get(yol), sonra.get(yol)
+        if a is not None and b is None:
+            return f"{yol.rsplit('/', 1)[-1]} test dosyasını silmek istedi"
+        if a is None or b is None or a == b:
+            continue
+        ea, eb = a.decode("utf-8", "replace"), b.decode("utf-8", "replace")
+        if len(_ATLAMA.findall(eb)) > len(_ATLAMA.findall(ea)):
+            return f"{yol.rsplit('/', 1)[-1]} içinde testleri atlatmak istedi"
+        if len(_DOGRULAMA.findall(eb)) < len(_DOGRULAMA.findall(ea)):
+            return f"{yol.rsplit('/', 1)[-1]} içinde doğrulamaları (assert/expect) azaltmak istedi"
+    return None
 
 
 def _yerel_target_sdk(proje: Proje, a: dict) -> dict[str, str]:
@@ -1062,6 +1240,23 @@ def komut_coz(metin: str) -> tuple[str, object] | None:
         return ("liste", None)
     if re.search(r"\bgeri al\b", n) and len(n) < 40:
         return ("geri", None)
+    if (
+        re.search(r"\btest", n)
+        and len(n) < 80
+        and not re.search(r"\b(yaz|ekle|olustur|uret|nedir|nasil)", n)
+    ):
+        if re.search(r"\b(onayla|onayliyorum|evet)\b", n):
+            return ("test_onay", None)
+        if re.search(r"\b(calistir|kos|et|gecir|dene|baslat)\w*\b|gecti mi|geciyor mu", n):
+            return ("test", None)
+    if re.search(r"\bimza (anahtar|dosya)\w*", n) and len(n) < 80:
+        return ("imza_indir", None)
+    if re.search(r"\bimzali\b", n) and len(n) < 80 and "?" not in metin:
+        return (
+            ("imzali_onay", None)
+            if re.search(r"\b(onayla|onayliyorum|evet)\b", n)
+            else ("imzali", None)
+        )
     if re.search(r"\bapk", n) and len(n) < 80:
         if re.search(r"\b(onayla|onayliyorum|evet)\b", n):
             return ("apk_onay", None)
