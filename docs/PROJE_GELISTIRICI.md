@@ -32,7 +32,9 @@ sunucularında kurar:
    Projeye `.github/workflows/boru-apk.yml` eklenir (Java 17, Android SDK, Gradle; `gradlew`
    yoksa Gradle 8.11.1).
 2. GitHub Actions `assembleDebug` çalıştırır; BÖRÜ ilerlemeyi sohbette gösterir.
-3. Başarılıysa APK indirilir, *İndirilenler* klasörüne kaydedilir.
+3. Başarılıysa APK indirilir, *İndirilenler* klasörüne kaydedilir. **Tam sürümde** kurulum
+   ekranı doğrudan açılır (ilk seferde "bilinmeyen uygulamaları yükle" izni istenir); Play
+   sürümünde bu izin yoktur, APK Dosyalar uygulamasından açılır.
 4. Hata olursa derleme günlüğünün hata satırları yapay zekâya **veri** olarak verilir, düzeltme
    uygulanır ve yeniden denenir (en fazla 3 tur).
 

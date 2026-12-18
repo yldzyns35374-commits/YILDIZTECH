@@ -28,6 +28,8 @@
     <string name="menu_github_key">GitHub anahtarı (APK derleme)</string>
     <string name="github_key_title">GitHub anahtarı</string>
     <string name="github_key_message">Yüklediğin zip projelerden APK derlemek için (isteğe bağlı, ücretsiz). github.com → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token: repo ve workflow izinlerini seç, ghp_ ile başlayan anahtarın TAMAMINI buraya yapıştır. BÖRÜ projeyi yalnızca senin onayınla, hesabında özel bir depoya gönderir. Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan silinir.</string>
+    <string name="apk_izin">Kurulum için BÖRÜ\'ye "bilinmeyen uygulamaları yükle" izni ver, sonra geri dön.</string>
+    <string name="apk_acilamadi">Kurulum ekranı açılamadı; APK\'yı Dosyalar uygulamasından (İndirilenler) aç.</string>
     <string name="github_key_cleared">GitHub anahtarı kaldırıldı</string>
     <string name="resim_key_cleared">Resim anahtarı kaldırıldı</string>
     <string name="no_tts">Sesli okuma motoru bulunamadı (Ayarlar → Erişilebilirlik → Metin okuma).</string>

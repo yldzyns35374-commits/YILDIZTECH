@@ -625,3 +625,19 @@ def test_arayuz_ve_android_baglantilari():
     java = (kok / "java/tech/yildiz/boru/MainActivity.java").read_text(encoding="utf-8")
     assert "public String dosyaKaydetB64" in java and "set_github_anahtari" in java
     assert "def set_github_anahtari" in (kok / "python/boru_android.py").read_text(encoding="utf-8")
+
+
+def test_apk_kurulumu_yalnizca_tam_surumde():
+    from pathlib import Path
+
+    from server.ai.interfaces.sohbet_sayfasi import SOHBET_HTML
+
+    src = Path(__file__).resolve().parents[3] / "android/app/src"
+    izin = "android.permission.REQUEST_INSTALL_PACKAGES"
+    assert izin in (src / "tam/AndroidManifest.xml").read_text(encoding="utf-8")
+    assert izin not in (src / "main/AndroidManifest.xml").read_text(encoding="utf-8")
+    assert izin not in (src / "play/AndroidManifest.xml").read_text(encoding="utf-8")
+    java = (src / "main/java/tech/yildiz/boru/MainActivity.java").read_text(encoding="utf-8")
+    assert '"tam".equals(BuildConfig.DAGITIM)' in java and "canRequestPackageInstalls" in java
+    assert "ACTION_MANAGE_UNKNOWN_APP_SOURCES" in java and "FLAG_GRANT_READ_URI_PERMISSION" in java
+    assert "apkKurulabilir" in SOHBET_HTML and "Şimdi kur" in SOHBET_HTML

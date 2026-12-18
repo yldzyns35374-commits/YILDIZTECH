@@ -80,6 +80,9 @@ public class MainActivity extends Activity {
     private static final String KARSILAMA = "karsilama_v1";
 
     private SharedPreferences prefs;
+    /** Proje geliştiricide en son indirilen APK (İndirilenler'deki kaydı) ve kurulum bekliyor mu. */
+    private volatile Uri sonApk;
+    private boolean kurulumBekliyor;
     private WebView web;
     private TextToSpeech tts;
     private boolean ttsHazir = false;
@@ -304,6 +307,49 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (!kilitli && kilit.kilitlenmeli()) kilitle();
+        if (kurulumBekliyor && kurulumIzniVar()) {
+            kurulumBekliyor = false;  // "bilinmeyen uygulamalar" izni verilip geri dönüldü
+            apkKurulumunuAc();
+        }
+    }
+
+    // ------------------------------------------------------------ 📲 APK kurulumu (tam sürüm)
+
+    static final String APK_MIME = "application/vnd.android.package-archive";
+
+    private boolean tamSurum() {
+        return "tam".equals(BuildConfig.DAGITIM);
+    }
+
+    private boolean kurulumIzniVar() {
+        return getPackageManager().canRequestPackageInstalls();
+    }
+
+    /** İndirilen APK için Android'in kurulum ekranını açar; izin yoksa önce izin ekranına gider. */
+    void apkKurulumunuAc() {
+        Uri uri = sonApk;
+        if (!tamSurum() || uri == null) return;
+        if (!kurulumIzniVar()) {
+            kurulumBekliyor = true;
+            Toast.makeText(this, R.string.apk_izin, Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                kurulumBekliyor = false;
+                Log.w(TAG, "Bilinmeyen uygulama izni ekranı açılamadı", e);
+            }
+            return;
+        }
+        Intent kur = new Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, APK_MIME)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(kur);
+        } catch (Exception e) {
+            Log.w(TAG, "Kurulum ekranı açılamadı", e);
+            Toast.makeText(this, R.string.apk_acilamadi, Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
@@ -578,6 +624,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean githubAnahtariVar() {
             return !prefs.getString("github_key", "").isEmpty();
+        }
+
+        /** Tam sürümde, az önce indirilen APK kurulabilir mi (Android 10+). */
+        @JavascriptInterface
+        public boolean apkKurulabilir() {
+            return tamSurum() && sonApk != null;
+        }
+
+        /** 📲 İndirilen APK'nın kurulum ekranını açar (gerekirse önce izin ister). */
+        @JavascriptInterface
+        public void apkKur() {
+            runOnUiThread(MainActivity.this::apkKurulumunuAc);
         }
 
         /** İkili dosyayı (zip, APK) İndirilenler klasörüne kaydeder; veri base64. */
@@ -939,6 +997,7 @@ public class MainActivity extends Activity {
                     if (out == null) return "hata:dosya yazılamadı";
                     out.write(bayt);
                 }
+                if (APK_MIME.equals(mime)) sonApk = uri;
                 return "kaydedildi";
             }
             File klasor = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);

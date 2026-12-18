@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 📲 APK'yı doğrudan kur (Android sürüm 46, yalnızca tam sürüm)
+
+- Proje geliştiricinin derlediği APK indirilince Android'in kurulum ekranı doğrudan açılır; ayrıca "📲 Şimdi kur" düğmesi.
+- İlk seferde "bilinmeyen uygulamaları yükle" izni ekranına gider; izin verip geri dönünce kurulum kendiliğinden açılır.
+- REQUEST_INSTALL_PACKAGES izni yalnızca tam sürümde; Google Play paketinde yok.
+
 ## Yayınlanmamış — 📦 Proje geliştirici (Android sürüm 45)
 
 - 📎 → **Belge ya da proje**: bir yazılım projesini .zip olarak yükle (en fazla 12 MB). BÖRÜ projeyi inceler: türü (Android, Python, Node, Flutter, web), dosya ve satır sayısı, diller.

@@ -2124,8 +2124,18 @@ SOHBET_HTML = """
           a.download = d.ad;
           document.body.appendChild(a); a.click(); a.remove();
         }
-        if (String(sonuc).startsWith('hata')) addBubble('Kaydedilemedi: ' + String(sonuc).slice(5), 'ai');
-        else addBubble('✅ **' + d.ad + '** İndirilenler (Download) klasörüne kaydedildi.' + (tur === 'apk' ? ' Dosyalar uygulamasından açıp kurabilirsin (bilinmeyen kaynaklardan yüklemeye izin vermen gerekebilir).' : ''), 'ai');
+        if (String(sonuc).startsWith('hata')) { addBubble('Kaydedilemedi: ' + String(sonuc).slice(5), 'ai'); return; }
+        const kurulur = tur === 'apk' && window.BoruAndroid && window.BoruAndroid.apkKurulabilir && window.BoruAndroid.apkKurulabilir();
+        const balon = addBubble('✅ **' + d.ad + '** İndirilenler (Download) klasörüne kaydedildi.' + (kurulur
+          ? ' Kurulum ekranını açıyorum; açılmazsa aşağıdaki düğmeye bas.'
+          : (tur === 'apk' ? ' Dosyalar uygulamasından açıp kurabilirsin (bilinmeyen kaynaklardan yüklemeye izin vermen gerekebilir).' : '')), 'ai');
+        if (kurulur) {
+          const kutu = document.createElement('div');
+          kutu.className = 'oneriler';
+          projeDugmesi(kutu, '📲 Şimdi kur', () => window.BoruAndroid.apkKur());
+          if (balon && balon.appendChild) { balon.appendChild(kutu); scrollBottom(); }
+          window.BoruAndroid.apkKur();
+        }
       } catch (e) {
         addBubble('İndirme hatası: ' + e.message, 'ai');
       } finally { durumYaz('Çevrimiçi'); }
