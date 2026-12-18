@@ -6,4 +6,5 @@
     <item android:id="@+id/menu_privacy" android:title="@string/menu_privacy" android:showAsAction="never" />
     <item android:id="@+id/menu_key" android:title="@string/menu_key" android:showAsAction="never" />
     <item android:id="@+id/menu_resim_key" android:title="@string/menu_resim_key" android:showAsAction="never" />
+    <item android:id="@+id/menu_github_key" android:title="@string/menu_github_key" android:showAsAction="never" />
 </menu>

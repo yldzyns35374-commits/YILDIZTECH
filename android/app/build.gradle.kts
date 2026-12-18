@@ -12,7 +12,7 @@ val boruVersion: String = Regex("""(?m)^version\s*=\s*"([^"]+)"""")
 val boruVersionCode: Int = boruVersion.split(".").map { it.toInt() }
     .let { (a, b, c) -> a * 10000 + b * 100 + c }
 // Aynı BÖRÜ sürümünün kaçıncı APK'sı (pyproject sürümü artınca 1'e döndür)
-val androidBuild = 44
+val androidBuild = 45
 
 // Kalıcı imza anahtarı (varsa). Yoksa debug anahtarıyla imzalanır.
 val keystoreProps = Properties().apply {

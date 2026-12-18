@@ -25,6 +25,10 @@
     <string name="key_kesik">Anahtar eksik kopyalanmış (sonunda … var). Sitede yeni anahtar oluşturup tamamını kopyala.</string>
     <string name="resim_key_title">Resim çizme anahtarı</string>
     <string name="resim_key_message">Resim çizmek için gerekli, ücretsiz. enter.pollinations.ai → giriş yap → Oluştur → sk_ ile başlayan anahtarın TAMAMINI kopyala (yalnızca oluşturulunca bir kez gösterilir) ve buraya yapıştır. Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan anahtar silinir.</string>
+    <string name="menu_github_key">GitHub anahtarı (APK derleme)</string>
+    <string name="github_key_title">GitHub anahtarı</string>
+    <string name="github_key_message">Yüklediğin zip projelerden APK derlemek için (isteğe bağlı, ücretsiz). github.com → Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token: repo ve workflow izinlerini seç, ghp_ ile başlayan anahtarın TAMAMINI buraya yapıştır. BÖRÜ projeyi yalnızca senin onayınla, hesabında özel bir depoya gönderir. Anahtar yalnızca bu telefonda saklanır. Boş bırakırsan silinir.</string>
+    <string name="github_key_cleared">GitHub anahtarı kaldırıldı</string>
     <string name="resim_key_cleared">Resim anahtarı kaldırıldı</string>
     <string name="no_tts">Sesli okuma motoru bulunamadı (Ayarlar → Erişilebilirlik → Metin okuma).</string>
     <string name="no_tts_tr">Türkçe ses paketi yüklü değil; Ayarlar → Metin okuma\'dan Türkçe sesi indir.</string>

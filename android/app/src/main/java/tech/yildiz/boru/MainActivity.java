@@ -568,6 +568,30 @@ public class MainActivity extends Activity {
                     R.string.resim_key_message, "sk_…", "set_resim_anahtari"));
         }
 
+        /** Proje geliştirici: APK derlemek için GitHub anahtarı penceresi. */
+        @JavascriptInterface
+        public void githubAnahtari() {
+            runOnUiThread(() -> anahtarSor("github_key", R.string.github_key_title,
+                    R.string.github_key_message, "ghp_…", "set_github_anahtari"));
+        }
+
+        @JavascriptInterface
+        public boolean githubAnahtariVar() {
+            return !prefs.getString("github_key", "").isEmpty();
+        }
+
+        /** İkili dosyayı (zip, APK) İndirilenler klasörüne kaydeder; veri base64. */
+        @JavascriptInterface
+        public String dosyaKaydetB64(String ad, String mime, String b64) {
+            byte[] bayt;
+            try {
+                bayt = android.util.Base64.decode(b64 == null ? "" : b64, android.util.Base64.DEFAULT);
+            } catch (IllegalArgumentException e) {
+                return "hata:bozuk veri";
+            }
+            return ikiliKaydet(ad, mime, bayt);
+        }
+
         @JavascriptInterface
         public boolean resimAnahtariVar() {
             return !prefs.getString("resim_key", "").isEmpty();
@@ -605,33 +629,8 @@ public class MainActivity extends Activity {
          */
         @JavascriptInterface
         public String dosyaKaydet(String ad, String mime, String icerik) {
-            String guvenliAd = ad == null ? "boru.json" : ad.replaceAll("[^A-Za-z0-9._-]", "_");
             byte[] bayt = (icerik == null ? "" : icerik).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ContentValues cv = new ContentValues();
-                    cv.put(MediaStore.MediaColumns.DISPLAY_NAME, guvenliAd);
-                    cv.put(MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
-                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
-                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                    if (uri == null) return "hata:kayıt yeri açılamadı";
-                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                        if (out == null) return "hata:dosya yazılamadı";
-                        out.write(bayt);
-                    }
-                    return "kaydedildi";
-                }
-                File klasor = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
-                if (klasor == null) return "hata:depolama yok";
-                File f = new File(klasor, guvenliAd);
-                try (FileOutputStream out = new FileOutputStream(f)) {
-                    out.write(bayt);
-                }
-                return f.getAbsolutePath();
-            } catch (Exception e) {
-                Log.w(TAG, "Dosya kaydedilemedi", e);
-                return "hata:" + e.getMessage();
-            }
+            return ikiliKaydet(ad == null ? "boru.json" : ad, mime, bayt);
         }
 
         /** 🖨️ Sohbeti yazdırma ekranında açar ("PDF olarak kaydet" seçilebilir). */
@@ -892,6 +891,10 @@ public class MainActivity extends Activity {
             anahtarSor("resim_key", R.string.resim_key_title, R.string.resim_key_message,
                     "sk_…", "set_resim_anahtari");
             return true;
+        } else if (id == R.id.menu_github_key) {
+            anahtarSor("github_key", R.string.github_key_title, R.string.github_key_message,
+                    "ghp_…", "set_github_anahtari");
+            return true;
         } else if (id == R.id.menu_privacy) {
             if (baseUrl != null) web.loadUrl(baseUrl + "gizlilik");
             return true;
@@ -919,6 +922,36 @@ public class MainActivity extends Activity {
                     if (baseUrl != null) web.loadUrl(baseUrl + "gizlilik");
                 })
                 .show();
+    }
+
+    /** Dosyayı İndirilenler'e yazar: "kaydedildi", dosya yolu ya da "hata:…". */
+    String ikiliKaydet(String ad, String mime, byte[] bayt) {
+        String guvenliAd = (ad == null || ad.isEmpty() ? "boru.bin" : ad).replaceAll("[^A-Za-z0-9._-]", "_");
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues cv = new ContentValues();
+                cv.put(MediaStore.MediaColumns.DISPLAY_NAME, guvenliAd);
+                cv.put(MediaStore.MediaColumns.MIME_TYPE, mime == null ? "application/octet-stream" : mime);
+                cv.put(MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                if (uri == null) return "hata:kayıt yeri açılamadı";
+                try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                    if (out == null) return "hata:dosya yazılamadı";
+                    out.write(bayt);
+                }
+                return "kaydedildi";
+            }
+            File klasor = getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+            if (klasor == null) return "hata:depolama yok";
+            File f = new File(klasor, guvenliAd);
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                out.write(bayt);
+            }
+            return f.getAbsolutePath();
+        } catch (Exception e) {
+            Log.w(TAG, "Dosya kaydedilemedi", e);
+            return "hata:" + e.getMessage();
+        }
     }
 
     private void askGroqKey() {
@@ -949,7 +982,8 @@ public class MainActivity extends Activity {
                         Python.getInstance().getModule("boru_android").callAttr(pyFonksiyon, key);
                     }
                     int bilgi = key.isEmpty()
-                            ? ("groq_key".equals(tercih) ? R.string.key_cleared : R.string.resim_key_cleared)
+                            ? ("groq_key".equals(tercih) ? R.string.key_cleared
+                                : "github_key".equals(tercih) ? R.string.github_key_cleared : R.string.resim_key_cleared)
                             : R.string.key_saved;
                     Toast.makeText(this, bilgi, Toast.LENGTH_SHORT).show();
                     if (web != null) {

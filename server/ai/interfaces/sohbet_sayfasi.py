@@ -625,14 +625,14 @@ SOHBET_HTML = """
         <button id="foto-ekle">🖼️ Fotoğraf ekle</button>
         <button id="video-ekle">🎬 Video ekle</button>
         <button id="video-duzenle">✂️ Video düzenle (BÖRÜ Video)</button>
-        <button id="belge-ekle">📄 Belge ekle (PDF, Word)</button>
+        <button id="belge-ekle">📄 Belge ya da 📦 proje (PDF, Word, zip)</button>
         <button id="resim-ciz">🎨 Resim çiz</button>
         <button id="sesli-sohbet">🎙️ Sesli sohbet</button>
         <button id="derin-dugme">🧠 Derin düşün</button>
         <button id="arastirma-dugme">🔬 Derin araştırma</button>
         <button id="test-dugme">🎓 Test hazırla</button>
       </div>
-      <input type="file" id="belge-dosya" multiple accept=".pdf,.docx,.xlsx,.txt,.md,.csv,.tsv,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      <input type="file" id="belge-dosya" multiple accept=".zip,application/zip,.pdf,.docx,.xlsx,.txt,.md,.csv,.tsv,application/pdf,text/plain,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
       <input type="file" id="foto-dosya" accept="image/*" multiple hidden>
       <input type="file" id="kamera-dosya" accept="image/*" capture="environment" hidden>
       <input type="file" id="video-dosya" accept="video/*" hidden>
@@ -1389,6 +1389,7 @@ SOHBET_HTML = """
         hatirlaticiOlaylari(son);
         gorevOlaylari(son);
         videoOlaylari(son);
+        kodProjesiOlaylari(balon, son);
         if (son && son.gorsel_yok) gorselModu(false);
         otomatikSeslendir(balon);
         durumYaz('Çevrimiçi');
@@ -2015,6 +2016,12 @@ SOHBET_HTML = """
       onerileriKaldir();
       dosyalar = Array.from(dosyalar || []).filter(Boolean);
       if (!dosyalar.length) return;
+      const zipler = dosyalar.filter((d) => /\\.zip$/i.test(d.name));
+      if (zipler.length) {
+        await kodProjesiGonder(zipler[0]);
+        dosyalar = dosyalar.filter((d) => !/\\.zip$/i.test(d.name));
+        if (!dosyalar.length) return;
+      }
       if (geciciMod) {
         addBubble('🕶️ Geçici sohbette belge eklenemez, çünkü belgeler sohbete kaydedilir. Belge için geçici sohbetten çık (✕).', 'ai');
         return;
@@ -2051,6 +2058,122 @@ SOHBET_HTML = """
         balonuDoldur(balon, 'Bağlantı hatası: ' + err.message);
         durumYaz('Bağlantı yok', 'yok');
       }
+    }
+    // 📦 Kod projesi: zip yükle → yapılacaklar listesi → uygula → zip / APK teslim
+    const PROJE_AZAMI = 12 * 1024 * 1024;
+    let projeIzleyici = null;
+    function projeDugmesi(kutu, yazi, is) {
+      const b = document.createElement('button');
+      b.className = 'oneri'; b.type = 'button'; b.textContent = yazi;
+      b.addEventListener('click', is);
+      kutu.appendChild(b);
+      return b;
+    }
+    async function kodProjesiGonder(dosya) {
+      if (geciciMod) { addBubble('🕶️ Geçici sohbette proje yüklenemez; geçici sohbetten çık (✕).', 'ai'); return; }
+      if (dosya.size > PROJE_AZAMI) {
+        addBubble(dosya.name + ' çok büyük (en fazla 12 MB). build, .gradle ve node_modules klasörlerini çıkarıp yeniden sıkıştır.', 'ai');
+        return;
+      }
+      const soru = input.value.trim();
+      input.value = '';
+      dugmeyiGuncelle();
+      gorselModu(false);
+      const etiket = '📦 ' + dosya.name + (soru ? '\\n' + soru : '');
+      const benim = addBubble(etiket, 'user');
+      const balon = yaziyorBalonu();
+      durumYaz('proje inceleniyor…', 'yaziyor');
+      try {
+        const veri = await dosyaOku(dosya);
+        const res = await fetch('/v1/kod-proje', { method: 'POST', headers: basliklar(), body: JSON.stringify({ ad: dosya.name, veri, soru, sohbet: sohbetId }) });
+        const d = await res.json().catch(() => ({ reply: 'Proje gönderilemedi (HTTP ' + res.status + ').' }));
+        if (d.sohbet) sohbetiAyarla(d.sohbet);
+        balonuDoldur(balon, d.reply || d.hata || 'Cevap alınamadı.', etiket);
+        if (res.ok) { benim.querySelector('.tik').classList.add('okundu'); belgeModu(true); }
+        kodProjesiOlaylari(balon, d);
+        durumYaz('Çevrimiçi');
+      } catch (e) {
+        balonuDoldur(balon, 'Bağlantı hatası: ' + e.message);
+        durumYaz('Bağlantı yok', 'yok');
+      }
+    }
+    async function projeKomut(komut, arg) {
+      if (!sohbetId) return;
+      const balon = yaziyorBalonu();
+      try {
+        const res = await fetch('/v1/kod-proje/' + sohbetId + '/komut', { method: 'POST', headers: basliklar(), body: JSON.stringify({ komut, arg }) });
+        const d = await res.json().catch(() => ({ reply: 'İstek başarısız (HTTP ' + res.status + ').' }));
+        balonuDoldur(balon, d.reply || d.hata || 'Cevap alınamadı.');
+        kodProjesiOlaylari(balon, d);
+      } catch (e) { balonuDoldur(balon, 'Bağlantı hatası: ' + e.message); }
+    }
+    async function projeIndir(tur) {
+      if (!sohbetId) return;
+      durumYaz(tur === 'apk' ? 'APK hazırlanıyor…' : 'zip hazırlanıyor…', 'yaziyor');
+      try {
+        const res = await fetch('/v1/kod-proje/' + sohbetId + '/indir?tur=' + tur, { headers: basliklar() });
+        const d = await res.json().catch(() => ({ hata: 'HTTP ' + res.status }));
+        if (!res.ok) { addBubble(d.hata || 'İndirilemedi.', 'ai'); return; }
+        let sonuc = 'indirildi';
+        if (window.BoruAndroid && window.BoruAndroid.dosyaKaydetB64) {
+          sonuc = window.BoruAndroid.dosyaKaydetB64(d.ad, d.mime, d.veri);
+        } else {
+          const bayt = Uint8Array.from(atob(d.veri), (c) => c.charCodeAt(0));
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([bayt], { type: d.mime }));
+          a.download = d.ad;
+          document.body.appendChild(a); a.click(); a.remove();
+        }
+        if (String(sonuc).startsWith('hata')) addBubble('Kaydedilemedi: ' + String(sonuc).slice(5), 'ai');
+        else addBubble('✅ **' + d.ad + '** İndirilenler (Download) klasörüne kaydedildi.' + (tur === 'apk' ? ' Dosyalar uygulamasından açıp kurabilirsin (bilinmeyen kaynaklardan yüklemeye izin vermen gerekebilir).' : ''), 'ai');
+      } catch (e) {
+        addBubble('İndirme hatası: ' + e.message, 'ai');
+      } finally { durumYaz('Çevrimiçi'); }
+    }
+    function kodProjesiOlaylari(balon, son) {
+      if (!son || !balon) return;
+      if (son.kod_projesi_indir) projeIndir(son.kod_projesi_indir);
+      const kutu = document.createElement('div');
+      kutu.className = 'oneriler';
+      if (son.kod_projesi && !son.kod_projesi_is) {
+        projeDugmesi(kutu, '🚀 Hepsini uygula', () => { kutu.remove(); projeKomut('hepsi'); });
+        projeDugmesi(kutu, '📦 Zip olarak ver', () => projeKomut('zip'));
+        if (son.kod_projesi.tur === 'android') projeDugmesi(kutu, '📲 APK yap', () => projeKomut('apk'));
+      }
+      if (son.kod_projesi_onay === 'apk') {
+        projeDugmesi(kutu, '✅ Onaylıyorum, derle', () => { kutu.remove(); projeKomut('apk_onay'); });
+        projeDugmesi(kutu, 'Vazgeç', () => kutu.remove());
+      }
+      if (son.github_anahtar && window.BoruAndroid && window.BoruAndroid.githubAnahtari) {
+        projeDugmesi(kutu, '🔑 GitHub anahtarını ekle', () => window.BoruAndroid.githubAnahtari());
+      }
+      if (kutu.children.length) { balon.appendChild(kutu); scrollBottom(); }
+      if (son.kod_projesi_is) projeIsiniIzle();
+    }
+    function projeIsiniIzle() {
+      if (projeIzleyici || !sohbetId) return;
+      const sid = sohbetId;
+      projeIzleyici = setInterval(async () => {
+        try {
+          const res = await fetch('/v1/kod-proje/' + sid + '/is', { headers: basliklar() });
+          const d = await res.json();
+          if (d.durum === 'calisiyor') { if (sid === sohbetId) durumYaz(d.adim || 'çalışıyor…', 'yaziyor'); return; }
+          clearInterval(projeIzleyici); projeIzleyici = null;
+          durumYaz('Çevrimiçi');
+          if ((d.durum === 'bitti' || d.durum === 'hata') && d.sonuc && sid === sohbetId) {
+            const balon = yaziyorBalonu();
+            balonuDoldur(balon, d.sonuc);
+            const kutu = document.createElement('div');
+            kutu.className = 'oneriler';
+            if (d.tur === 'apk' && d.apk) projeDugmesi(kutu, '📲 APK’yı indir', () => projeIndir('apk'));
+            if (d.tur === 'uygula') {
+              projeDugmesi(kutu, '📦 Zip olarak ver', () => projeIndir('zip'));
+              projeDugmesi(kutu, '↩️ Geri al', () => projeKomut('geri'));
+            }
+            if (kutu.children.length) { balon.appendChild(kutu); scrollBottom(); }
+          }
+        } catch (e) { /* bağlantı koptu: bir sonraki turda yeniden sor */ }
+      }, 2500);
     }
     $('belge-ekle').addEventListener('click', () => { ekleMenu.classList.remove('acik'); $('belge-dosya').click(); });
     $('belge-dosya').addEventListener('change', (e) => { belgeGonder(e.target.files); e.target.value = ''; });

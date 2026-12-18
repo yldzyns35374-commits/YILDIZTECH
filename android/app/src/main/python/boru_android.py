@@ -164,6 +164,15 @@ def set_resim_anahtari(key: str) -> None:
         os.environ.pop("BORU_RESIM_ANAHTARI", None)
 
 
+def set_github_anahtari(key: str) -> None:
+    """GitHub anahtarı (isteğe bağlı): zip projelerden APK derlemek için (GitHub Actions)."""
+    key = (key or "").strip()
+    if key:
+        os.environ["BORU_GITHUB_ANAHTARI"] = key
+    else:
+        os.environ.pop("BORU_GITHUB_ANAHTARI", None)
+
+
 def set_groq_key(key: str) -> None:
     """Bulut anahtarını ayarlar; boşsa bulut kapanır (cloud.py her istekte okur)."""
     key = (key or "").strip()

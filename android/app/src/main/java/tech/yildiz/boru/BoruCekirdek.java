@@ -76,6 +76,7 @@ final class BoruCekirdek {
                 prefs(app).getString("groq_key", ""), BuildConfig.DAGITIM,
                 BuildConfig.BILDIRIM_FORMU).toInt();
         kopru().callAttr("set_resim_anahtari", prefs(app).getString("resim_key", ""));
+        kopru().callAttr("set_github_anahtari", prefs(app).getString("github_key", ""));
         return port;
     }
 

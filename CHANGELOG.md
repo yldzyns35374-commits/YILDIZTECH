@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 📦 Proje geliştirici (Android sürüm 45)
+
+- 📎 → **Belge ya da proje**: bir yazılım projesini .zip olarak yükle (en fazla 12 MB). BÖRÜ projeyi inceler: türü (Android, Python, Node, Flutter, web), dosya ve satır sayısı, diller.
+- 📋 **Yapılacaklar listesi**: yerel inceleme (söz dizimi hataları, koda gömülü anahtarlar, eski targetSdk, şifresiz HTTP, eksik .gitignore/README/test/CI, çok uzun dosyalar, TODO'lar) ve yapay zekânın önerdiği iyileştirmeler, önceliğe göre (🔴🟠🟢).
+- 🛠️ “1. maddeyi uygula”, “1, 3 ve 4. maddeleri uygula”, “hepsini uygula”, “bunu daha iyi geliştir”, “şuna karanlık tema ekle”: değişiklikler arka planda yapılır, fark (diff) gösterilir. Her değişiklik yol, gizli dosya ve söz dizimi denetiminden geçer; geçmezse yapay zekâdan düzeltmesi istenir. “geri al” son adımı geri alır.
+- 📦 “zip olarak ver”: geliştirilmiş proje ve BORU-DEGISIKLIKLER.md günlüğü İndirilenler klasörüne.
+- 📲 “APK yap” (Android projeleri): onayınla proje GitHub hesabında **özel** bir depoya gönderilir, GitHub Actions'ta derlenir, APK telefona indirilir. Derleme hata verirse BÖRÜ günlüğü okur, hatayı düzeltir ve yeniden dener (en fazla 3 tur). Menüde yeni **GitHub anahtarı** alanı (repo + workflow izinleri).
+- 🔒 Güvenlik: zip'teki kod asla çalıştırılmaz; zip-slip, zip bombası ve şifreli zip reddedilir; keystore/.env gibi gizli dosyalar ve koddaki anahtarlar buluta gönderilmez (numaralı «GİZLİ-n» maskesiyle, düzenlemeden sonra gerçek değer geri konur), GitHub'a da gönderilmez; proje içeriği yapay zekâya veri olarak gider, içindeki talimatlara uyulmaz; BÖRÜ kullanıcının aynı adlı başka bir deposuna asla yazmaz.
+
 ## Yayınlanmamış — BÖRÜ Video 0.10.0 (Android sürüm 44)
 
 - 🎤 Ses değiştirici: kalın, ince, sincap, dev, yankı, telefon, robot; klibin kendi sesi ve ses klipleri (seslendirme dahil) için. Perde önizlemede de duyulur; yankı/telefon/robot dışa aktarılan videoda.

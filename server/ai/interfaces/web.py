@@ -26,7 +26,9 @@ from server.ai.core import (
     config,
     derin_arastirma,
     gecmis_hatirla,
+    github_derleme,
     kisisel_hafiza,
+    proje_gelistir,
     sistem_kontrol,
     tuval,
     yedek,
@@ -405,6 +407,9 @@ def _sor(s: _Soru, **akis):
             brain.history.append(("BÖRÜ", reply.text))
         elif s.gorsel and sd is not None and not _komut_mu(s.metin):
             reply = _gorsel_takip(s)
+        elif sd is not None and (kp := _kod_projesi_komutu(s)) is not None:
+            reply = kp
+            brain.history.extend([("Sen", s.metin), ("BÖRÜ", reply.text)])
         elif belgeler and not _komut_mu(s.metin):
             reply = brain.belge_sor(
                 _baglanti_sorusu(s.metin) if okunan else s.metin,
@@ -1144,6 +1149,268 @@ def kisisel_bilgi(bilgi_id: int):
     if not bulundu:
         return jsonify({"hata": "Bilgi bulunamadı."}), 404
     return jsonify({"tamam": True})
+
+
+# ------------------------------------------------------------ 📦 kod projesi (zip → geliştir → APK)
+
+
+def _kod_projesi_komutu(s: "_Soru") -> Reply | None:
+    """Sohbette zip olarak yüklenmiş bir proje varsa proje komutlarını çalıştırır."""
+    if s.gecici is not None or s.yeniden or not proje_gelistir.ProjeDeposu().var_mi(s.sohbet_id):
+        return None
+    k = proje_gelistir.komut_coz(s.metin)
+    return _kod_projesi_islem(s.sohbet_id, k[0], k[1], kaydet=False) if k else None
+
+
+def _is_bitince_kaydet(hedef):
+    """Arka plan işinin sonucunu sohbete BÖRÜ mesajı olarak da yazar."""
+
+    def sarili(sohbet_id, *args):
+        sonuc = hedef(sohbet_id, *args)
+        if sonuc:
+            SohbetDeposu().ekle(sohbet_id, "BÖRÜ", sonuc)
+        return sonuc
+
+    return sarili
+
+
+def _maddeleri_uygula(sohbet_id: int, numaralar: list[int]) -> str:
+    pd = proje_gelistir.ProjeDeposu()
+    kayit = pd.al(sohbet_id)
+    if kayit is None:
+        return "Bu sohbette proje yok."
+    projem, durum = kayit
+    satirlar, farklar = [], []
+    for i, no in enumerate(numaralar, 1):
+        madde = next((m for m in durum["maddeler"] if m["no"] == no), None)
+        baslik = madde["baslik"] if madde else ""
+        proje_gelistir.isler.gunluk(sohbet_id, f"🛠️ {i}/{len(numaralar)}: {no}. {baslik}")
+        r = proje_gelistir.madde_uygula(projem, durum, no)
+        pd.kaydet(sohbet_id, projem, durum)
+        satirlar.append(r["mesaj"])
+        if r.get("fark"):
+            farklar.append(r["fark"])
+    fark = "\n".join(farklar)
+    yapilan = sum(1 for m in durum["maddeler"] if m["durum"] == "yapildi")
+    metin = "\n".join(satirlar)
+    if fark:
+        dosyalar = proje_gelistir.fark_ozeti(fark)
+        metin += "\n\n📝 Değişen dosyalar:\n" + "\n".join(
+            f"- `{y.rsplit('/', 1)[-1]}` +{e} −{s}" for y, e, s in dosyalar[:15]
+        )
+        metin += "\n\n" + proje_gelistir.fark_blogu(fark)
+    metin += (f"\n\n📋 {yapilan}/{len(durum['maddeler'])} madde tamam. "
+              "“zip olarak ver” ile geliştirilmiş projeyi al"
+              + (", “APK yap” ile derlet" if durum["analiz"]["tur"] == "android" else "")
+              + ", beğenmezsen “geri al”.")  # fmt: skip
+    return metin
+
+
+def _kod_projesi_islem(sohbet_id: int, tur: str, arg=None, kaydet: bool = True) -> Reply:
+    pd = proje_gelistir.ProjeDeposu()
+    kayit = pd.al(sohbet_id)
+    if kayit is None:
+        return Reply("Bu sohbette yüklü proje yok; 📎 ile bir .zip yükle.")
+    projem, durum = kayit
+    isler = proje_gelistir.isler
+    ek: dict = {}
+    if tur in ("uygula", "hepsi", "ozel", "apk_onay", "geri", "atla") and isler.calisiyor_mu(
+        sohbet_id
+    ):
+        return Reply("⏳ Proje üzerinde bir iş sürüyor: " + (isler.durum(sohbet_id) or {}).get("adim", ""),
+                     ek={"kod_projesi_is": True})  # fmt: skip
+    if tur == "liste":
+        metin = "**📋 Yapılacaklar listesi**\n\n" + proje_gelistir.liste_metni(durum)
+    elif tur in ("uygula", "hepsi", "ozel"):
+        if tur == "ozel":
+            numaralar = [proje_gelistir.ozel_madde(durum, str(arg or ""))]
+            pd.durum_kaydet(sohbet_id, durum)
+        elif tur == "hepsi":
+            numaralar = [m["no"] for m in durum["maddeler"] if m["durum"] in ("bekliyor", "hata")]
+        else:
+            var = {m["no"] for m in durum["maddeler"]}
+            numaralar = [n for n in (arg or []) if n in var]
+        if not numaralar:
+            return Reply("Uygulanacak madde yok. “yapılacaklar” yazarak listeye bakabilirsin.")
+        isler.baslat(sohbet_id, "uygula", _is_bitince_kaydet(_maddeleri_uygula), numaralar)
+        metin = (f"⏳ {len(numaralar)} madde uygulanıyor"
+                 + (f": {durum['maddeler'][-1]['baslik']}" if tur == "ozel" else "")
+                 + ". Bitince burada sonucu göstereceğim.")  # fmt: skip
+        ek["kod_projesi_is"] = True
+    elif tur == "atla":
+        for m in durum["maddeler"]:
+            if m["no"] in (arg or []):
+                m["durum"] = "atlandi"
+        pd.durum_kaydet(sohbet_id, durum)
+        metin = "⏭️ Atlandı.\n\n" + proje_gelistir.liste_metni(durum)
+    elif tur == "geri":
+        metin = proje_gelistir.geri_al(projem, durum)
+        pd.kaydet(sohbet_id, projem, durum)
+    elif tur == "zip":
+        metin = f"📦 Geliştirilmiş proje hazır: **{proje_gelistir.cikti_zip(projem, durum)[0]}**"
+        ek["kod_projesi_indir"] = "zip"
+    elif tur == "apk_indir":
+        apk = pd.apk_al(sohbet_id)
+        if apk:
+            metin = f"📲 **{apk[0]}** indiriliyor (İndirilenler klasörü)."
+            ek["kod_projesi_indir"] = "apk"
+        else:
+            metin = "Henüz APK yok. “APK yap” dersen derletirim."
+    elif tur == "apk":
+        if durum["analiz"]["tur"] != "android":
+            metin = "Bu bir Android projesi değil, APK derlenemez. “zip olarak ver” ile projeyi alabilirsin."
+        elif not github_derleme.anahtar():
+            metin = (
+                "📲 APK'yı GitHub'ın ücretsiz derleme sunucularında üretiyorum.\n\n"
+                + github_derleme.ANAHTAR_YARDIM
+            )
+            ek["github_anahtar"] = True
+        else:
+            depo = durum.get("derleme", {}).get("depo") or github_derleme.depo_adi(projem.ad)
+            metin = (f"📲 APK için projeyi GitHub hesabında **özel** bir depoya (**{depo}**) "
+                     "gönderip orada derleyeceğim. Gizli dosyalar (keystore, .env…) gönderilmez; "
+                     "derleme hata verirse günlüğü okuyup düzeltir, en fazla "
+                     f"{github_derleme.AZAMI_DENEME} kez denerim. Onaylıyor musun?")  # fmt: skip
+            ek["kod_projesi_onay"] = "apk"
+    elif tur == "apk_onay":
+        if durum["analiz"]["tur"] != "android":
+            return Reply("Bu bir Android projesi değil.")
+        if not github_derleme.anahtar():
+            return Reply(github_derleme.ANAHTAR_YARDIM, ek={"github_anahtar": True})
+        isler.baslat(sohbet_id, "apk", _is_bitince_kaydet(_apk_isi))
+        metin = "⏳ APK derleme başladı; birkaç dakika sürer. İlerlemeyi burada göstereceğim."
+        ek["kod_projesi_is"] = True
+    elif tur == "durum":
+        d = isler.durum(sohbet_id)
+        metin = (
+            ("⏳ " + d["adim"]) if d and d["durum"] == "calisiyor" else "Şu an süren bir iş yok."
+        )
+    else:
+        return Reply("Bu komutu anlamadım.")
+    if kaydet:
+        SohbetDeposu().ekle(sohbet_id, "BÖRÜ", metin)
+    return Reply(metin, ek=ek)
+
+
+def _apk_isi(sohbet_id: int) -> str:
+    try:
+        return github_derleme.apk_derle(sohbet_id)
+    except github_derleme.GitHubHatasi as e:
+        return "⚠️ " + str(e)
+
+
+def _kod_projesi_sahibi(sohbet_id: int):
+    if not SohbetDeposu().sahibi_mi(sohbet_id, kimlik().cihaz_id):
+        raise _IstekHatasi((jsonify({"hata": "Sohbet bulunamadı."}), 404))
+
+
+@app.route("/v1/kod-proje", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kod_projesi_yukle():
+    """📦 Zip projeyi sohbete yükler: inceler, yapılacaklar listesini çıkarır.
+    {"ad", "veri" (base64), "soru", "sohbet"}"""
+    ip = request.remote_addr or "unknown"
+    if rate_limited(ip):
+        return _answer("Çok fazla istek gönderdin. Biraz bekle.", 429)
+    data = _json()
+    soru = str(data.get("soru") or "").strip()[: config.max_message_length()]
+    try:
+        projem = proje_gelistir.ac(str(data.get("ad") or ""), str(data.get("veri") or ""))
+    except proje_gelistir.ProjeHatasi as e:
+        return _answer(str(e), 400)
+    k = kimlik()
+    istek = {"sohbet": data.get("sohbet")} if "sohbet" in data else {"sohbet": None}
+    try:
+        sohbet_id = _sohbet_coz(istek, k, f"📦 {projem.ad}")
+    except _IstekHatasi as e:
+        return e.cevap
+    if proje_gelistir.isler.calisiyor_mu(sohbet_id):
+        return _answer("Bu sohbette süren bir proje işi var; bitince yeniden yükle.", 409)
+    analiz = proje_gelistir.analiz(projem)
+    model = proje_gelistir._model()
+    try:
+        ek_maddeler = proje_gelistir.plan_iste(projem, analiz, soru)
+    except Exception:  # plan alınamazsa yerel inceleme yine işe yarar
+        log.exception("Proje planı alınamadı")
+        ek_maddeler = []
+    durum = proje_gelistir.yeni_durum(projem, analiz, ek_maddeler)
+    pd = proje_gelistir.ProjeDeposu()
+    pd.kaydet(sohbet_id, projem, durum, yeni=True)
+    sd = SohbetDeposu()
+    sd.belge_ekle(sohbet_id, f"📦 {projem.ad}", proje_gelistir.proje_belgesi(projem, analiz))
+    etiket = f"[📦 {projem.ad} — {analiz['dosya']} dosya]"
+    metin = proje_gelistir.ozet_metni(projem, durum, model.hazir_mi())
+    sd.ekle(sohbet_id, "Sen", f"{etiket} {soru}".strip())
+    sd.ekle(sohbet_id, "BÖRÜ", metin)
+    cevap = {"reply": metin, "answer": metin, "sohbet": sohbet_id, "etiket": etiket,
+             "kod_projesi": {"tur": analiz["tur"], "madde": len(durum["maddeler"])}}  # fmt: skip
+    komut = proje_gelistir.komut_coz(soru) if soru else None
+    if komut:
+        r = _kod_projesi_islem(sohbet_id, komut[0], komut[1])
+        cevap["reply"] = cevap["answer"] = metin + "\n\n---\n\n" + r.text
+        cevap.update(r.ek)
+    return jsonify(cevap)
+
+
+@app.route("/v1/kod-proje/<int:sohbet_id>/komut", methods=["POST"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kod_projesi_komut(sohbet_id: int):
+    """Düğmelerden gelen komut: {"komut": "uygula"|"hepsi"|"zip"|"apk"|"apk_onay"|…, "arg"}."""
+    try:
+        _kod_projesi_sahibi(sohbet_id)
+    except _IstekHatasi as e:
+        return e.cevap
+    data = _json()
+    komut = str(data.get("komut") or "")
+    if komut not in ("liste", "uygula", "hepsi", "atla", "geri", "zip", "apk", "apk_onay",
+                     "apk_indir", "durum"):  # fmt: skip
+        return jsonify({"hata": "Bilinmeyen komut."}), 400
+    arg = data.get("arg")
+    if komut in ("uygula", "atla"):
+        arg = [int(x) for x in (arg if isinstance(arg, list) else [arg]) if str(x).isdigit()]
+    r = _kod_projesi_islem(sohbet_id, komut, arg)
+    return jsonify({"reply": r.text, **r.ek})
+
+
+@app.route("/v1/kod-proje/<int:sohbet_id>/is", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kod_projesi_is(sohbet_id: int):
+    """Arka plan işinin durumu (arayüz birkaç saniyede bir sorar)."""
+    try:
+        _kod_projesi_sahibi(sohbet_id)
+    except _IstekHatasi as e:
+        return e.cevap
+    d = proje_gelistir.isler.durum(sohbet_id) or {"durum": "yok"}
+    pd = proje_gelistir.ProjeDeposu()
+    return jsonify({
+        "durum": d.get("durum"), "tur": d.get("tur"), "adim": d.get("adim", ""),
+        "sonuc": d.get("sonuc", ""), "apk": pd.apk_al(sohbet_id) is not None if d.get("tur") == "apk" else False,
+    })  # fmt: skip
+
+
+@app.route("/v1/kod-proje/<int:sohbet_id>/indir", methods=["GET"])
+@kapsam_gerekli(kapsam.SOHBET)
+def kod_projesi_indir(sohbet_id: int):
+    """?tur=zip (geliştirilmiş proje) | apk → {"ad", "mime", "veri" (base64)}."""
+    import base64
+
+    try:
+        _kod_projesi_sahibi(sohbet_id)
+    except _IstekHatasi as e:
+        return e.cevap
+    pd = proje_gelistir.ProjeDeposu()
+    if request.args.get("tur") == "apk":
+        apk = pd.apk_al(sohbet_id)
+        if apk is None:
+            return jsonify({"hata": "Henüz APK yok."}), 404
+        ad, bayt, mime = apk[0], apk[1], "application/vnd.android.package-archive"
+    else:
+        kayit = pd.al(sohbet_id)
+        if kayit is None:
+            return jsonify({"hata": "Bu sohbette proje yok."}), 404
+        ad, bayt = proje_gelistir.cikti_zip(*kayit)
+        mime = "application/zip"
+    return jsonify({"ad": ad, "mime": mime, "veri": base64.b64encode(bayt).decode()})
 
 
 @app.route("/v1/belge", methods=["POST"])
