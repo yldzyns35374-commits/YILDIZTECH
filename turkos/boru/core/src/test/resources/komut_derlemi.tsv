@@ -1,0 +1,88 @@
+# TÜRKOS V2 Türkçe komut derlemi: cümle <TAB> beklenen sonuç.
+# Konuşma tanıyıcı çıktısına benzer biçimler bilerek karışık: noktalama yok, rakam/kelime sayılar,
+# ekli rakamlar ("7de"), Türkçe karaktersiz yazım. Yeni bir hata bulunduğunda buraya eklenir.
+#
+# --- Uygulama açma ---
+kamerayı aç	uygulama:Kamera
+Kamera aç	uygulama:Kamera
+whatsapp'ı açar mısın	uygulama:WhatsApp
+youtube aç	uygulama:YouTube
+haritaları aç	uygulama:Haritalar
+hesap makinesini aç	uygulama:Hesap Makinesi
+spotify'ı başlat	uygulama:Spotify
+instagramı açsana	uygulama:Instagram
+galeriyi aç	uygulama:Galeri
+chrome u aç	uygulama:Chrome
+lütfen kamera uygulamasını aç	uygulama:Kamera
+instagram açar mısın lütfen	uygulama:Instagram
+netflixi aç	bulunamadi
+# --- Ayar ekranları ---
+wifi ayarlarını aç	ayar:WIFI
+wi-fi ayarları	ayar:WIFI
+bluetooth'u aç	ayar:BLUETOOTH
+parlaklığı ayarla	ayar:EKRAN
+ekran parlaklığı	ayar:EKRAN
+ses ayarlarını aç	ayar:SES
+pil durumunu göster	ayar:PIL
+şarj ayarları	ayar:PIL
+konum ayarlarını aç	ayar:KONUM
+ayarları aç	ayar:GENEL
+ayarlar	ayar:GENEL
+# --- Saat / tarih ---
+saat kaç	saat
+saat kac oldu	saat
+bana saati söyle	saat
+şu an saat kaç	saat
+bugün ayın kaçı	tarih
+bugünün tarihi ne	tarih
+bugün günlerden ne	tarih
+# --- Alarm ---
+yarın sabah 7'de uyandır	alarm:07:00
+7de alarm kur	alarm:07:00
+7:30'a alarm kur	alarm:07:30
+akşam 8'de alarm kur	alarm:20:00
+6 buçukta alarm kur	alarm:06:30
+saat 9'a alarm kur	alarm:09:00
+sabah yedide uyandır	alarm:07:00
+akşam sekizde alarm kur	alarm:20:00
+yedi otuzda alarm kur	alarm:07:30
+altı buçukta uyandır beni	alarm:06:30
+alarm kur	alarm-eksik
+# --- Zamanlayıcı ---
+5 dakikalık zamanlayıcı kur	zamanlayici:300
+10 dakika sayaç kur	zamanlayici:600
+1 saat 30 dakika zamanlayıcı	zamanlayici:5400
+90 saniyelik geri sayım başlat	zamanlayici:90
+beş dakikalık zamanlayıcı	zamanlayici:300
+on beş dakikalık zamanlayıcı kur	zamanlayici:900
+yarım saatlik zamanlayıcı kur	zamanlayici:1800
+iki buçuk dakikalık zamanlayıcı	zamanlayici:150
+5dk zamanlayıcı	zamanlayici:300
+zamanlayıcı kur	zamanlayici-eksik
+# --- Arama (yalnızca çevirici) ---
+112'yi ara	numara:112
+112yi ara	numara:112
+0555 123 45 67'yi ara	numara:05551234567
+annemi ara	isimle:annemi
+babamı arar mısın	isimle:babami
+# --- Medya ---
+müziği durdur	medya:DURAKLAT
+şarkıyı duraklat	medya:DURAKLAT
+müziği çal	medya:OYNAT
+sonraki şarkı	medya:SONRAKI
+şarkıyı geç	medya:SONRAKI
+önceki şarkıya geç	medya:ONCEKI
+önceki şarkı	medya:ONCEKI
+sesi aç	medya:SES_ARTIR
+sesi kıs	medya:SES_AZALT
+sesi biraz yükselt	medya:SES_ARTIR
+sessize al	medya:SESSIZ
+sesi kapat	medya:SESSIZ
+# --- Kişisel veri (onay gerektirir) ---
+rehberimi göster	kisisel:rehber
+mesajlarımı oku	kisisel:mesajlar
+fotoğraflarımı göster	kisisel:fotoğraflar
+# --- Diğer ---
+dinle	dinle
+spotify'ı kapat	desteklenmiyor
+merhaba	anlasilmadi

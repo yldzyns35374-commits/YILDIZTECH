@@ -76,11 +76,15 @@ object KomutCozumleyici {
         "mesajlarim" to "mesajlar", "fotograflarim" to "fotoğraflar", "takvimim" to "takvim",
     )
 
-    /** Türkçe küçük harf + noktalama temizliği + ASCII'ye katlama ("Şarjı" → "sarji"). */
+    /**
+     * Türkçe küçük harf + noktalama temizliği + ASCII'ye katlama ("Şarjı" → "sarji").
+     * Rakama yapışık ek ayrılır: "7de" → "7 de", "112yi" → "112 yi", "5dk" → "5 dk".
+     */
     fun normalize(metin: String): String {
         val kucuk = metin.lowercase(TR)
         val katli = buildString {
             for (c in kucuk) {
+                if (c.isLetter() && isNotEmpty() && last() in '0'..'9') append(' ')
                 append(
                     when (c) {
                         'ç' -> 'c'; 'ğ' -> 'g'; 'ı' -> 'i'; 'ö' -> 'o'; 'ş' -> 's'; 'ü' -> 'u'
@@ -95,16 +99,17 @@ object KomutCozumleyici {
     }
 
     fun coz(metin: String, uygulamalar: List<Uygulama>): Komut {
-        val n = normalize(metin)
+        // "lütfen" cümlenin her yerinde olabilir ("instagram açar mısın lütfen"); anlam taşımaz.
+        val n = normalize(metin).split(' ').filter { it != "lutfen" }.joinToString(" ")
         if (n.isEmpty()) return Komut.Bos
         val kelimeler = n.split(' ')
 
         // Alarm ve zamanlayıcı "saat" kelimesini içerebilir; saat sorusundan önce bakılır.
         if (kelimeler.any { it.startsWith("zamanlayici") || it.startsWith("sayac") } || "geri sayim" in n) {
-            return sureCoz(kelimeler)?.let { Komut.ZamanlayiciKur(it) } ?: Komut.ZamanlayiciSuresiEksik
+            return sureCoz(SayiKelimeleri.rakamla(kelimeler))?.let { Komut.ZamanlayiciKur(it) } ?: Komut.ZamanlayiciSuresiEksik
         }
         if (kelimeler.any { it.startsWith("alarm") || it.startsWith("uyandir") }) {
-            return alarmCoz(n, kelimeler) ?: Komut.AlarmSaatiEksik
+            return alarmCoz(n, SayiKelimeleri.rakamla(kelimeler)) ?: Komut.AlarmSaatiEksik
         }
         aramaCoz(n, kelimeler)?.let { return it }
 
@@ -175,7 +180,7 @@ object KomutCozumleyici {
         return Komut.AlarmKur(saat, dakika)
     }
 
-    /** "5 dakika", "1 saat 30 dakika", "90 saniye", "2 bucuk dakika" → toplam saniye. */
+    /** "5 dakika", "1 saat 30 dakika", "90 saniye", "2 bucuk dakika", "yarim saat" → toplam saniye. */
     fun sureCoz(kelimeler: List<String>): Int? {
         var toplam = 0L // Long: çok sayıda büyük değer toplanınca taşma olmasın
         var sayi: Double? = null
@@ -183,6 +188,7 @@ object KomutCozumleyici {
             val deger = k.sayi()
             when {
                 deger != null && k.length <= 5 -> sayi = deger.toDouble()
+                k.startsWith("yarim") -> sayi = 0.5
                 k.startsWith("bucuk") && sayi != null -> sayi += 0.5
                 sayi != null && (k.startsWith("dakika") || k == "dk") -> { toplam += (sayi * 60).toLong(); sayi = null }
                 sayi != null && (k.startsWith("saniye") || k == "sn") -> { toplam += sayi.toLong(); sayi = null }
@@ -210,8 +216,9 @@ object KomutCozumleyici {
 
         val medya = kelimeler.any { k -> MEDYA_ISIMLERI.any { k.startsWith(it) } }
         if (n == "duraklat" || (medya && var_("durdur", "duraklat", "kapat", "dur"))) return MedyaIslem.DURAKLAT
-        if (medya && var_("sonraki", "ileri", "gec", "atla")) return MedyaIslem.SONRAKI
+        // "önceki şarkıya geç": "geç" fiili sonrakini de çağrıştırdığı için önceki önce sınanır
         if (medya && var_("onceki", "geri")) return MedyaIslem.ONCEKI
+        if (medya && var_("sonraki", "ileri", "gec", "atla")) return MedyaIslem.SONRAKI
         if (n == "devam et" || (medya && var_("cal", "oynat", "baslat", "devam", "ac"))) return MedyaIslem.OYNAT
         return null
     }

@@ -1,0 +1,42 @@
+# AYRILMIŞ KÜME: çözümleyici bu cümlelere bakılarak AYARLANMADI. İlk ölçüm DURUM.md'ye yazılır.
+# Bu dosyadaki bir hata düzeltilirse cümle ana derleme taşınır, buraya yenileri eklenir.
+# İlk ölçüm (2026-12-18): 39/40 (%97,5). Tek hata "instagram açar mısın lütfen" düzeltildi, ana derleme taşındı.
+youtube'u açar mısın	uygulama:YouTube
+haritalar uygulamasını başlat	uygulama:Haritalar
+saat uygulamasını aç	uygulama:Saat
+telefonu aç	uygulama:Telefon
+mesajlar aç	uygulama:Mesajlar
+bluetooth ayarları	ayar:BLUETOOTH
+kablosuz ağ ayarlarını aç	ayar:WIFI
+ekran ayarlarını aç	ayar:EKRAN
+batarya ayarları	ayar:PIL
+gps ayarlarını aç	ayar:KONUM
+saat kaç acaba	saat
+saati söyler misin	saat
+tarih ne	tarih
+bugün ayın kaçı acaba	tarih
+sabah 6'da alarm kur	alarm:06:00
+saat 8 15'e alarm kur	alarm:08:15
+yarın sabah dokuzda uyandır	alarm:09:00
+akşam yedi buçukta alarm	alarm:19:30
+beni 5'te uyandır	alarm:05:00
+3 dakikalık zamanlayıcı	zamanlayici:180
+yirmi dakika zamanlayıcı kur	zamanlayici:1200
+bir saatlik zamanlayıcı kur	zamanlayici:3600
+30 saniye geri sayım	zamanlayici:30
+iki saat zamanlayıcı	zamanlayici:7200
+155'i ara	numara:155
+0212 555 00 00 numarasını ara	numara:02125550000
+ablamı ara	isimle:ablami
+müziği duraklat	medya:DURAKLAT
+şarkıyı durdur	medya:DURAKLAT
+müziği başlat	medya:OYNAT
+bir sonraki şarkıya geç	medya:SONRAKI
+önceki parçaya dön	medya:ONCEKI
+sesi artır	medya:SES_ARTIR
+sesi azalt	medya:SES_AZALT
+sesi biraz kıs	medya:SES_AZALT
+kişilerimi göster	kisisel:kişiler
+takvimimi aç	kisisel:takvim
+sesli komut	dinle
+youtube'u kapat	desteklenmiyor
