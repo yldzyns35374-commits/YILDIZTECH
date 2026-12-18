@@ -168,6 +168,7 @@ final class Onizleyici {
             videoSesi = mp;
             videoHazir = true;
             sonHiz = 1f;
+            sonPerde = 1f;
             sesiUygula();
             Klip k = klip(calan);
             long hedef = bekleyenKonumMs >= 0 ? bekleyenKonumMs : (k == null ? 0 : k.basMs);
@@ -228,7 +229,7 @@ final class Onizleyici {
         }
     }
 
-    private float sonHiz = 1f;
+    private float sonHiz = 1f, sonPerde = 1f;
 
     /**
      * 🎨 Basit önizlemede renk (filtre + ayarlar) ve kadraj. Renk fotoğraflarda görünür (video
@@ -279,11 +280,13 @@ final class Onizleyici {
     /** Hız eğrisinde oynatma hızını kaynağın o anki parçasına göre ayarlar. */
     private void hizAyarla(Klip k, long kaynakOfset, boolean zorla) {
         float h = k.anlikHiz(kaynakOfset);
-        if (videoSesi == null || (!zorla && Math.abs(h - sonHiz) < 0.01f)) return;
-        if (zorla && h == 1f && sonHiz == 1f) return;
+        float pp = SesDegistir.perde(k.sesEfekti);   // 🎤 ses değiştiricinin perdesi önizlemede de duyulur
+        if (videoSesi == null || (!zorla && Math.abs(h - sonHiz) < 0.01f && pp == sonPerde)) return;
+        if (zorla && h == 1f && sonHiz == 1f && pp == sonPerde) return;
         try {
-            videoSesi.setPlaybackParams(new PlaybackParams().setSpeed(h));
+            videoSesi.setPlaybackParams(new PlaybackParams().setSpeed(h).setPitch(pp));
             sonHiz = h;
+            sonPerde = pp;
         } catch (Exception e) {
             Log.w(ETIKET, "hız önizlenemedi", e);
         }
@@ -414,6 +417,10 @@ final class Onizleyici {
                     float v = sessizMod ? 0f : Math.min(1f, s.ses);
                     m.setVolume(v, v);
                     m.seekTo((int) (konum - s.konumMs));
+                    float pp = SesDegistir.perde(s.sesEfekti);
+                    if (pp != 1f) {
+                        try { m.setPlaybackParams(new PlaybackParams().setPitch(pp).setSpeed(1f)); } catch (Exception ignored) { }
+                    }
                     m.start();
                 } else if (!icinde && m.isPlaying()) {
                     m.pause();

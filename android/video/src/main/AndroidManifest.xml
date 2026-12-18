@@ -57,5 +57,9 @@
     <!-- Android 11+: BÖRÜ yüklü mü (altyazı) bakabilmek için -->
     <queries>
         <package android:name="tech.yildiz.boru" />
+        <!-- 🗣️ Yazıyı seslendir: telefonun metin okuma motoruna bağlanmak için -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 </manifest>

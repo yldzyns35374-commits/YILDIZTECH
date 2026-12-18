@@ -74,7 +74,7 @@ _BULANIK = re.compile(
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
-    r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle)(?!\w)"
+    r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -231,6 +231,30 @@ CIKARTMA_HAREKETLERI = {
     "titreme": r"titreyen|titresin",
     "nabiz": r"hareketli|canlı|atan|nabız",
 }
+# 🎤 Ses değiştirici (BÖRÜ Video'daki SesDegistir.EFEKTLER ile aynı kimlikler)
+SES_EFEKTLERI = {
+    "sincap": r"sincap",
+    "robot": r"robot",
+    "yanki": r"yankı\w*|eko(?!\w)",
+    "telefon": r"telefon\s+(?:sesi|gibi|ağzı)",
+    "dev": r"dev\s+(?:sesi|gibi)|canavar\s+sesi",
+    "kalin": r"kalınlaştır\w*|(?:sesi\w*|ses)\s+(?:daha\s+)?kalın|kalın\s+ses",
+    "ince": r"incelt\w*|(?:sesi\w*|ses)\s+(?:daha\s+)?ince|ince\s+ses",
+}
+SES_EFEKT_ADLARI = {
+    "sincap": "sincap",
+    "robot": "robot",
+    "yanki": "yankı",
+    "telefon": "telefon",
+    "dev": "dev",
+    "kalin": "kalın",
+    "ince": "ince",
+}
+_SES_BAGLAM = re.compile(r"ses|yankı|eko(?!\w)")
+_OKU = re.compile(
+    r"(?:diye\s+|yazısını\s+|metnini\s+|cümlesini\s+)?(?:sesli\s+oku\w*|seslendir\w*|okut\w*|"
+    r"yapay\s+(?:zeka\s+)?ses\w*\s+(?:ekle|koy)\w*|seslendirme\s+(?:ekle|koy|yap)\w*)"
+)
 _VINYET = re.compile(
     r"vinyet\w*(?:\s+(?:ekle|yap|ver|koy)\w*)?|kenarlar(?:ı|ını)\s+(?:biraz\s+)?(?:karart|koyulaştır)\w*"
 )
@@ -364,6 +388,20 @@ def coz(metin: str) -> dict | None:
         for ad, kalip in SABLONLAR.items():
             if re.search(r"(?<!\w)(?:" + kalip + r")", low):
                 ayar["sablon"] = ad
+                break
+
+    # 🗣️ yazıyı seslendir: 'videoya "Merhaba arkadaşlar" diye seslendirme ekle'
+    if tirnakli and _OKU.search(low):
+        ayar["oku"] = tirnakli.group(1).strip()
+        low = _OKU.sub(" ", low)
+        tirnakli = None  # yazı olarak da eklenmesin
+
+    # 🎤 ses değiştirici: "sesi robot yap", "yankı ekle", "sesimi kalınlaştır"
+    if _SES_BAGLAM.search(low):
+        for ad, kalip in SES_EFEKTLERI.items():
+            if m := re.search(r"(?<!\w)(?:" + kalip + r")", low):
+                ayar["ses_efekti"] = ad
+                low = low.replace(m.group(0), " ")
                 break
 
     # 🐺 çıkartma: "videoya hareketli kalp çıkartması ekle"
@@ -593,6 +631,10 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "ses_efekti" in ayar:
+        s.append(f"🎤 Ses değiştirici: {SES_EFEKT_ADLARI[ayar['ses_efekti']]}")
+    if "oku" in ayar:
+        s.append(f"🗣️ Seslendirme eklenecek: {ayar['oku']}")
     if "cikartma" in ayar:
         hareket = {
             "nabiz": ", nabız gibi atan",

@@ -25,6 +25,7 @@ final class SesKlibi {
     long kaynakSureMs;  // dosyanın tamamı (0 = bilinmiyor)
     float ses = 1f;     // 0 – 2
     long girisMs, cikisMs;   // yumuşak başla / bitir (0 = yok)
+    String sesEfekti = "yok";   // 🎤 SesDegistir.EFEKTLER
 
     SesKlibi(Uri uri, String tip, String ad, long konumMs, long sureMs) {
         this.uri = uri;
@@ -46,6 +47,7 @@ final class SesKlibi {
         s.kaynakSureMs = kaynakSureMs;
         s.ses = ses;
         s.girisMs = girisMs;
+        s.sesEfekti = sesEfekti;
         s.cikisMs = cikisMs;
         return s;
     }
@@ -53,7 +55,7 @@ final class SesKlibi {
     JSONObject json() throws JSONException {
         return new JSONObject().put("uri", uri.toString()).put("tip", tip).put("ad", ad).put("konum", konumMs)
                 .put("sure", sureMs).put("kaynakSure", kaynakSureMs).put("ses", ses)
-                .put("giris", girisMs).put("cikis", cikisMs);
+                .put("giris", girisMs).put("cikis", cikisMs).put("sesEfekti", sesEfekti);
     }
 
     static SesKlibi oku(JSONObject j) {
@@ -62,6 +64,7 @@ final class SesKlibi {
         s.kaynakSureMs = j.optLong("kaynakSure", s.sureMs);
         s.ses = (float) Math.max(0, Math.min(2, j.optDouble("ses", 1)));
         s.girisMs = Math.max(0, Math.min(10000, j.optLong("giris", 0)));
+        s.sesEfekti = j.optString("sesEfekti", "yok");
         s.cikisMs = Math.max(0, Math.min(10000, j.optLong("cikis", 0)));
         return s;
     }

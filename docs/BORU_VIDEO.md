@@ -45,6 +45,15 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.10.0 ile gelenler
+
+- **🎤 Ses değiştirici** (SesDegistir.java): perde için Media3 SonicAudioProcessor; yankı (230 ms,
+  geri beslemeli), telefon (300–3400 Hz biquad bant + tanh doyma) ve robot (60 Hz halka
+  modülasyonu + 9 ms tarak) kendi 16 bit PCM işlemcimizle. Basit önizlemede yalnız perde duyulur.
+- **🗣️ Yazıyı seslendir:** Android TextToSpeech.synthesizeToFile ile WAV (uygulamanın kendi
+  klasöründe), Türkçe ses yoksa varsayılan dil. İnternet izni gerekmez; manifestte yalnızca
+  metin okuma hizmetini görebilmek için TTS_SERVICE sorgusu var.
+
 ## 0.9.0 ile gelenler
 
 - **〰️ Ses dalgası:** dosyanın sesi bir kez çözülür (10 ms RMS → 40 ms tepe, karekök sıkıştırma),
@@ -162,7 +171,7 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
-Örnek: [0.9.0](boru-video/ekran-0.9.0.jpg), [0.8.0](boru-video/ekran-0.8.0.jpg), [0.7.0](boru-video/ekran-0.7.0.jpg), [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
+Örnek: [0.10.0](boru-video/ekran-0.10.0.jpg), [0.9.0](boru-video/ekran-0.9.0.jpg), [0.8.0](boru-video/ekran-0.8.0.jpg), [0.7.0](boru-video/ekran-0.7.0.jpg), [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
 ## Bilinen sınırlar (0.6.0)
 

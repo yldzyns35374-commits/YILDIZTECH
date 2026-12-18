@@ -219,6 +219,16 @@ public class EkranGoruntusuTest {
         cagir(a, "projeDegisti", new Class<?>[]{});
         cagir(a, "aracGoster", new Class<?>[]{String.class}, "cikartma");
         kaydet(a, "30-cikartma");
+        // 0.10.0: ses değiştirici, yazıyı seslendir
+        kayit.sesEfekti = "robot";
+        ssf.setInt(a, 0);
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "sesklibi");
+        kaydet(a, "31-ses-degistir");
+        java.lang.reflect.Field om = AnaEkran.class.getDeclaredField("okuMetni");
+        om.setAccessible(true);
+        om.set(a, "Merhaba arkadaşlar, bugün sizlere BÖRÜ Video'yu tanıtıyorum!");
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "oku");
+        kaydet(a, "32-oku");
         Taslaklar.kaydet(a, p);
         Proje p2 = new Proje();
         p2.klipler.add(new Klip(Uri.parse("content://x/4"), 0, 1080, 1350, false, kare(0xFFF7971E, 0xFFFFD200), true));

@@ -39,6 +39,7 @@ final class Klip {
     /** ✂️ Kadraj: yakınlaştırma (1..3) ve kaydırma (-1..1, kare koordinatı). */
     float kadrajOlcek = 1f, kadrajX = 0f, kadrajY = 0f;
     long sesGirisMs, sesCikisMs;   // klibin sesi yumuşak başla / bitir
+    String sesEfekti = "yok";      // 🎤 SesDegistir.EFEKTLER
     /** Film şeridi için klipten alınmış küçük kareler (kaydedilmez). */
     List<Bitmap> kareler;
 
@@ -161,6 +162,7 @@ final class Klip {
         k.kadrajX = kadrajX;
         k.kadrajY = kadrajY;
         k.sesGirisMs = sesGirisMs;
+        k.sesEfekti = sesEfekti;
         k.sesCikisMs = sesCikisMs;
         for (Katman y : katmanlar) k.katmanlar.add(y.kopya());
         return k;
@@ -205,7 +207,7 @@ final class Klip {
         JSONObject j = new JSONObject().put("uri", uri.toString()).put("resim", resim)
                 .put("bas", basMs).put("son", sonMs).put("hiz", hiz).put("sessiz", sessiz).put("ses", ses)
                 .put("dondur", dondur).put("filtre", filtre).put("efekt", efekt).put("egri", hizEgri).put("katmanlar", k);
-        j.put("filtreGuc", filtreGuc).put("gecis", gecis).put("sesGiris", sesGirisMs).put("sesCikis", sesCikisMs)
+        j.put("filtreGuc", filtreGuc).put("gecis", gecis).put("sesGiris", sesGirisMs).put("sesEfekti", sesEfekti).put("sesCikis", sesCikisMs)
                 .put("kadraj", new JSONArray().put(kadrajOlcek).put(kadrajX).put(kadrajY));
         if (ayarVar()) {
             JSONArray a = new JSONArray();
@@ -229,6 +231,7 @@ final class Klip {
         filtreGuc = (float) Math.max(0, Math.min(1, j.optDouble("filtreGuc", 1)));
         gecis = j.optString("gecis", "");
         sesGirisMs = Math.max(0, Math.min(10000, j.optLong("sesGiris", 0)));
+        sesEfekti = j.optString("sesEfekti", "yok");
         sesCikisMs = Math.max(0, Math.min(10000, j.optLong("sesCikis", 0)));
         ayar = new float[Renk.AYARLAR.length];
         JSONArray a = j.optJSONArray("ayar");

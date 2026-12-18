@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.10.0 (Android sürüm 44)
+
+- 🎤 Ses değiştirici: kalın, ince, sincap, dev, yankı, telefon, robot; klibin kendi sesi ve ses klipleri (seslendirme dahil) için. Perde önizlemede de duyulur; yankı/telefon/robot dışa aktarılan videoda.
+- 🗣️ Yazıyı seslendir (yeni "Oku" aracı ve yazı panelinde düğme): telefonun kendi metin okuma motoruyla, internetsiz; hız ve ses (kalın/ince) seçimi; oynatma çizgisinden yeşil ses klibi olarak eklenir ve müziği kısar.
+- BÖRÜ sözle "sesi robot yap", "yankı ekle", "sesimi kalınlaştır" ve 'videoya "…" diye seslendirme ekle' isteklerini anlar.
+
 ## Yayınlanmamış — BÖRÜ Video 0.9.0 (Android sürüm 43)
 
 - 〰️ Ses dalgası: müzik, ses klipleri ve video kliplerin kendi sesi çizelgede dalga olarak görünür (telefonda çözülür, bellekte tutulur).

@@ -174,6 +174,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         if (kaydedici != null) kayitBitir(false);
         if (denemeCalar != null) denemeCalar.release();
         onizleyici.birak();
+        if (okuyucu != null) okuyucu.shutdown();
         arka.shutdownNow();
         super.onDestroy();
     }
@@ -686,6 +687,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         arac(R.drawable.ic_hiz, "Hız", "hiz");
         arac(R.drawable.ic_ses, "Ses", "ses");
         arac(R.drawable.ic_mikrofon, "Seslendir", "kayit");
+        arac(R.drawable.ic_oku, "Oku", "oku");
         arac(R.drawable.ic_zil, "Ses efekti", "sesefekti");
         arac(R.drawable.ic_efekt, "Efekt", "efekt");
         arac(R.drawable.ic_filtre, "Filtre", "filtre");
@@ -787,6 +789,9 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 }
             }
             if ("doldur".equals(a.optString("kadraj"))) k.kadrajOlcek = doldurmaOlcegi(k);
+            if (a.has("ses_efekti") && java.util.Arrays.asList(SesDegistir.EFEKTLER).contains(a.optString("ses_efekti"))) {
+                k.sesEfekti = a.optString("ses_efekti");
+            }
             if (a.has("cikartma") && k == yeniler.get(0)) {
                 Katman c = Katman.cikartma(a.optString("cikartma", "⭐"));
                 c.x = 0.6f;
@@ -817,6 +822,11 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         if (a.has("muzik_cikis_sn")) proje.muzikCikisMs = sinirla((long) (a.optDouble("muzik_cikis_sn") * 1000), 0, 10000);
         if (a.has("kare_hizi")) proje.kareHizi = a.optInt("kare_hizi", 0);
         if (a.has("sablon")) bekleyenSablon = a.optString("sablon");
+        if (a.has("oku") && !a.optString("oku", "").trim().isEmpty()) {
+            String m = a.optString("oku").trim();
+            okuMetni = m;
+            ana.postDelayed(() -> metniSeslendir(m, 0), 900);
+        }
         if (a.has("ritim")) {
             int adim = Math.max(1, Math.min(4, a.optInt("ritim", 1)));
             if (proje.muzik != null) ana.postDelayed(() -> ritmeGoreKes(adim), 800);
@@ -1946,7 +1956,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     /** Klip seçmeden çalışan (projenin tamamına ait) araçlar. */
     private static boolean projeAraci(String kimlik) {
         switch (kimlik) {
-            case "oran": case "muzik": case "gecis": case "arka": case "sablon": case "kayit": case "sesefekti":
+            case "oran": case "muzik": case "gecis": case "arka": case "sablon": case "kayit": case "sesefekti": case "oku":
             case "sesklibi": case "ust": case "altyazi":
                 return true;
             default:
@@ -2075,6 +2085,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             case "kayit":
                 aracBaslik.setText("🎙️ Seslendirme");
                 kayitPaneli();
+                break;
+            case "oku":
+                aracBaslik.setText("🗣️ Yazıyı seslendir");
+                okuPaneli();
                 break;
             case "sesefekti":
                 aracBaslik.setText("🔔 Ses efektleri");
@@ -2404,6 +2418,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             projeDegisti();
         });
         yumusakSecici(k.sesGirisMs, k.sesCikisMs, v -> k.sesGirisMs = v, v -> k.sesCikisMs = v);
+        sesDegistirSecici(k.sesEfekti, v -> k.sesEfekti = v);
         not("%100 üstü sesi yükseltir; çok yükseltmek cızırtı yapabilir. Yumuşak başla/bitir sesi kesik değil, "
                 + "yavaşça açıp kapatır (dışa aktarılan videoda).");
     }
@@ -2501,6 +2516,14 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             tamam.setOnClickListener(v -> { gecmiseKaydet(); y.metin = giris.getText().toString().trim(); projeDegisti(); });
             s.addView(tamam);
             aracIcerik.addView(s);
+            Button okut = hapDugme("🗣️ Bu yazıyı seslendir", false);
+            okut.setOnClickListener(v -> {
+                String m = giris.getText().toString().trim();
+                if (m.isEmpty()) { Toast.makeText(this, "Önce yazıyı gir", Toast.LENGTH_SHORT).show(); return; }
+                okuMetni = m;
+                metniSeslendir(m, proje.baslangicMs(secili) + y.basMs);
+            });
+            aracIcerik.addView(okut);
             // ✨ Hazır stiller: her biri kendi görünüşüyle
             aracIcerik.addView(yazi("Hazır stiller", 11, SOLUK, false));
             HorizontalScrollView hk = new HorizontalScrollView(this);
@@ -2952,6 +2975,16 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         return Math.round(Double.parseDouble(ad.replace(" sn", "").replace(',', '.')) * 1000);
     }
 
+    /** 🎤 Ses değiştirici seçimi (klip sesi ve ses klipleri). */
+    private void sesDegistirSecici(String simdiki, java.util.function.Consumer<String> ata) {
+        aracIcerik.addView(yazi("🎤 Ses değiştirici", 11, SOLUK, false));
+        secenekler(SesDegistir.ADLAR, Efektler.ad(SesDegistir.EFEKTLER, SesDegistir.ADLAR, simdiki), x -> {
+            gecmiseKaydet();
+            ata.accept(Efektler.kimlik(SesDegistir.EFEKTLER, SesDegistir.ADLAR, x));
+            projeDegisti();
+        });
+    }
+
     private static final String[] KISA_YUMUSAK = {"Yok", "0,5 sn", "1 sn", "2 sn", "3 sn"};
 
     /** 🌊 Klip ya da ses klibi için yumuşak başla / bitir seçicileri. */
@@ -3114,6 +3147,131 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         aracIcerik.addView(s);
         not("Kayıt sırasında videonun ve müziğin sesi kısılır (mikrofona karışmasın). Video bitince kayıt kendiliğinden durur. "
                 + "Kayıtlar zaman çizelgesinde yeşil görünür; basılı tutup sürükleyerek taşıyabilirsin.");
+    }
+
+    // ------------------------------------------------------------ 🗣️ yazıyı seslendir (metin okuma)
+
+    private android.speech.tts.TextToSpeech okuyucu;
+    private boolean okuyucuHazir, okuyucuTurkce;
+    private String okuMetni = "";
+    private float okuHiz = 1f, okuPerde = 1f;
+    private final java.util.Map<String, Object[]> okumalar = new java.util.HashMap<>();
+
+    static final String[] OKU_HIZLARI = {"Yavaş", "Normal", "Hızlı"};
+    static final float[] OKU_HIZ = {0.8f, 1f, 1.25f};
+    static final String[] OKU_SESLERI = {"Kalın", "Normal", "İnce"};
+    static final float[] OKU_PERDE = {0.8f, 1f, 1.2f};
+
+    private void okuPaneli() {
+        EditText g = new EditText(this);
+        g.setText(okuMetni);
+        g.setHint("Okunacak yazı (ör. Bugün sizlere…)");
+        g.setTextColor(Color.WHITE);
+        g.setHintTextColor(SOLUK);
+        g.setBackgroundTintList(ColorStateList.valueOf(MAVI));
+        g.setMinLines(2);
+        g.setMaxLines(4);
+        g.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        g.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) { okuMetni = c.toString(); }
+            @Override public void afterTextChanged(android.text.Editable e) { }
+        });
+        aracIcerik.addView(g);
+        Klip k = seciliKlip();
+        if (k != null) {
+            Katman ilkYazi = null;
+            for (Katman y : k.katmanlar) if (!y.cikartmaMi() && !y.metin.isEmpty()) { ilkYazi = y; break; }
+            if (ilkYazi != null) {
+                Katman yz = ilkYazi;
+                Button al = hapDugme("🔤 Klipteki yazıyı al: " + kisalt(yz.metin, 18), false);
+                al.setOnClickListener(v -> { okuMetni = yz.metin; aracGoster("oku"); });
+                aracIcerik.addView(al);
+            }
+        }
+        aracIcerik.addView(yazi("Hız", 11, SOLUK, false));
+        secenekler(OKU_HIZLARI, OKU_HIZLARI[enYakin(OKU_HIZ, okuHiz)], x -> {
+            for (int i = 0; i < OKU_HIZLARI.length; i++) if (OKU_HIZLARI[i].equals(x)) okuHiz = OKU_HIZ[i];
+        });
+        aracIcerik.addView(yazi("Ses", 11, SOLUK, false));
+        secenekler(OKU_SESLERI, OKU_SESLERI[enYakin(OKU_PERDE, okuPerde)], x -> {
+            for (int i = 0; i < OKU_SESLERI.length; i++) if (OKU_SESLERI[i].equals(x)) okuPerde = OKU_PERDE[i];
+        });
+        LinearLayout s = satir();
+        s.setPadding(0, dp(8), 0, dp(4));
+        Button ekle = hapDugme("🗣️ Seslendir ve ekle", true);
+        ekle.setOnClickListener(v -> {
+            String m = okuMetni.trim();
+            if (m.isEmpty()) { Toast.makeText(this, "Önce okunacak yazıyı gir", Toast.LENGTH_SHORT).show(); return; }
+            metniSeslendir(m, onizleyici.konumMs());
+        });
+        s.addView(ekle);
+        aracIcerik.addView(s);
+        not("Telefonun kendi metin okuma motoru kullanılır; internet gerekmez. Ses, oynatma çizgisinden başlayarak "
+                + "yeşil ses klibi olarak eklenir. Türkçe ses yoksa telefonun Ayarlar › Metin okuma bölümünden indirebilirsin.");
+    }
+
+    private static int enYakin(float[] dizi, float v) {
+        int en = 0;
+        for (int i = 1; i < dizi.length; i++) if (Math.abs(dizi[i] - v) < Math.abs(dizi[en] - v)) en = i;
+        return en;
+    }
+
+    /** Yazıyı WAV'a okutur ve hazır olunca ses klibi olarak ekler. */
+    private void metniSeslendir(String metin, long konumMs) {
+        if (okuyucu == null) {
+            Toast.makeText(this, "🗣️ Metin okuma hazırlanıyor…", Toast.LENGTH_SHORT).show();
+            okuyucu = new android.speech.tts.TextToSpeech(this, durum -> ana.post(() -> {
+                if (durum != android.speech.tts.TextToSpeech.SUCCESS) {
+                    Toast.makeText(this, "Bu telefonda metin okuma motoru bulunamadı", Toast.LENGTH_LONG).show();
+                    okuyucu = null;
+                    return;
+                }
+                int dil = okuyucu.setLanguage(new java.util.Locale("tr", "TR"));
+                okuyucuTurkce = dil != android.speech.tts.TextToSpeech.LANG_MISSING_DATA
+                        && dil != android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED;
+                if (!okuyucuTurkce) {
+                    Toast.makeText(this, "Türkçe ses paketi yok; telefonun varsayılan dili kullanılacak", Toast.LENGTH_LONG).show();
+                }
+                okuyucu.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                    @Override public void onStart(String id) { }
+                    @Override public void onDone(String id) { ana.post(() -> okumaBitti(id, true)); }
+                    @Override public void onError(String id) { ana.post(() -> okumaBitti(id, false)); }
+                });
+                okuyucuHazir = true;
+                metniSeslendir(metin, konumMs);
+            }));
+            return;
+        }
+        if (!okuyucuHazir) return;
+        File dizin = new File(getFilesDir(), "okuma");
+        //noinspection ResultOfMethodCallIgnored
+        dizin.mkdirs();
+        String id = "oku-" + System.currentTimeMillis();
+        File f = new File(dizin, id + ".wav");
+        okuyucu.setSpeechRate(okuHiz);
+        okuyucu.setPitch(okuPerde);
+        okumalar.put(id, new Object[]{f, metin, konumMs});
+        int r = okuyucu.synthesizeToFile(metin, new Bundle(), f, id);
+        if (r != android.speech.tts.TextToSpeech.SUCCESS) okumaBitti(id, false);
+        else Toast.makeText(this, "🗣️ Seslendiriliyor…", Toast.LENGTH_SHORT).show();
+    }
+
+    private void okumaBitti(String id, boolean basarili) {
+        Object[] o = okumalar.remove(id);
+        if (o == null) return;
+        File f = (File) o[0];
+        long sure = basarili && f.length() > 44 ? Medya.sure(this, Uri.fromFile(f)) : 0;
+        if (sure <= 0) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+            Toast.makeText(this, "Seslendirme yapılamadı", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String metin = (String) o[1];
+        SesKlibi s = new SesKlibi(Uri.fromFile(f), SesKlibi.KAYIT, "🗣️ " + kisalt(metin, 16), (Long) o[2], sure);
+        sesEkle(s, false);
+        Toast.makeText(this, "🗣️ Seslendirme eklendi (" + sureOndalik(sure) + ")", Toast.LENGTH_SHORT).show();
     }
 
     private void kayitBaslat() {
@@ -3301,6 +3459,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             aracIcerik.addView(u);
         }
         yumusakSecici(x.girisMs, x.cikisMs, v -> x.girisMs = v, v -> x.cikisMs = v);
+        sesDegistirSecici(x.sesEfekti, v -> x.sesEfekti = v);
         LinearLayout d = satir();
         d.setPadding(0, dp(6), 0, 0);
         Button dinle = hapDugme("▶ Dinle", true);
