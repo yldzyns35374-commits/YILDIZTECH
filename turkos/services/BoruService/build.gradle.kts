@@ -38,4 +38,5 @@ dependencies {
     implementation(project(":boru-core"))
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("com.google.zxing:core:3.5.3") // testte gerçek karekod üretmek için
 }

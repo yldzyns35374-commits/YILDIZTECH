@@ -20,6 +20,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.protokol.Protokol
 import tech.yildiz.turkos.launcher.R
@@ -187,5 +188,37 @@ class AnaEkranActivityTest {
         shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_CANCELED, null)
         ShadowLooper.idleMainLooper()
         assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.bulut_gonderilmedi)))
+    }
+
+    // --- Görüntü ---
+
+    @Test
+    fun goruntuSonucuYalnizcaBilgiOlarakGosterilir() {
+        sesliYanit(Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.KAMERA), "Kamerayla çek, bakayım."), "karekodu oku")
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.GORUNTU, acilan.intent.component?.className)
+        assertEquals("kamera", acilan.intent.getStringExtra(BoruAdresi.EK_GORUNTU_KAYNAGI))
+        assertEquals(BoruOturumu.ISTEK_GORUNTU, acilan.requestCode)
+        // Eylem içeren bir sonuç (ör. karekoddan gelen bağlantı) asla yürütülmez
+        val sahte = Intent().putExtras(bundle(Yanit.Yurut(Eylem.NumaraCevir("05551234567"), "x")))
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, sahte)
+        ShadowLooper.idleMainLooper()
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.yanit_bozuk)))
+
+        sesliYanit(Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.GALERI), "Bir fotoğraf seç."), "bu resimde ne var")
+        val ikinci = sonucBekleyenBaslatma()
+        shadowOf(etkinlik).receiveResult(ikinci.intent, Activity.RESULT_OK, Intent().putExtras(bundle(Yanit.Bilgi("Bu karekod şunu içeriyor: “x”."))))
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitAlani, yanitAlani.contains("karekod"))
+    }
+
+    @Test
+    fun goruntudenVazgecilince() {
+        sesliYanit(Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.KAMERA), "x"), "kamerayla bak")
+        val acilan = sonucBekleyenBaslatma()
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_CANCELED, null)
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.goruntu_vazgecildi)))
     }
 }

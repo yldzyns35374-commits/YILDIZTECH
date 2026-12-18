@@ -18,6 +18,7 @@ object KomutKodu {
         Komut.TarihSoyle -> "tarih"
         is Komut.KisiselVeri -> "kisisel:${k.ne}"
         Komut.SesliDinleme -> "dinle"
+        is Komut.GoruntuIncele -> "goruntu:${k.kaynak.kod}"
         is Komut.AlarmKur -> "alarm:%02d:%02d".format(k.saat, k.dakika)
         Komut.AlarmSaatiEksik -> "alarm-eksik"
         is Komut.ZamanlayiciKur -> "zamanlayici:${k.saniye}"

@@ -16,4 +16,5 @@
     <string name="panel_ipucu">Mikrofona dokun ve konuş.</string>
     <string name="kapat">Kapat</string>
     <string name="bulut_gonderilmedi">Tamam, sunucuya göndermedim.</string>
+    <string name="goruntu_vazgecildi">Tamam, görüntüye bakmadım.</string>
 </resources>

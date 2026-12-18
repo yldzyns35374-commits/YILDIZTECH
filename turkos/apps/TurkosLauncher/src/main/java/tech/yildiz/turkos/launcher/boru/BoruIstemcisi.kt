@@ -12,6 +12,7 @@ import android.os.RemoteException
 import android.util.Log
 import tech.yildiz.turkos.boru.IBoruService
 import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
 import tech.yildiz.turkos.boru.protokol.Protokol
 import java.util.concurrent.Executors
 
@@ -28,6 +29,9 @@ object BoruAdresi {
     fun sesliKomut() = Intent().setClassName(PAKET, SESLI_KOMUT)
     const val BULUT_ONIZLEME = "tech.yildiz.turkos.boru.servis.BulutOnizlemeActivity"
     const val EK_BULUT_KIMLIK = "boru.bulut_kimlik"
+    const val GORUNTU = "tech.yildiz.turkos.boru.servis.GoruntuActivity"
+    const val EK_GORUNTU_KAYNAGI = "boru.goruntu_kaynagi"
+    fun goruntu(kaynak: GoruntuKaynagi) = Intent().setClassName(PAKET, GORUNTU).putExtra(EK_GORUNTU_KAYNAGI, kaynak.kod)
     fun bulutOnizleme(kimlik: String) = Intent().setClassName(PAKET, BULUT_ONIZLEME).putExtra(EK_BULUT_KIMLIK, kimlik)
 }
 

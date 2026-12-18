@@ -16,9 +16,9 @@ enum class Yetki(val aciklama: String, val hassas: Boolean) {
     /** Yalnızca çevirici açılır, numara yazılır; aramayı kullanıcı kendisi başlatır. */
     ARAMA("Çeviricide numara hazırlama", hassas = false),
     MIKROFON("Mikrofonu dinleme", hassas = true),
-    KAMERA("Kamerayı kullanma", hassas = true),
+    KAMERA("Kamerayla çektiğin görüntüyü incelemek (karekod, renkler)", hassas = true),
     KISISEL_VERI("Kişiler, mesajlar, takvim gibi kişisel veriler", hassas = true),
-    DOSYA("Özel dosyalara erişim", hassas = true),
+    DOSYA("Seçtiğin fotoğrafları ve dosyaları incelemek", hassas = true),
 
     /** Cihaz üstü Türkçe tanıma yoksa sesin ağ tabanlı tanıyıcıya gönderilmesi. */
     AG_SES_TANIMA("Sesin internet üzerinden metne çevrilmesi", hassas = true),

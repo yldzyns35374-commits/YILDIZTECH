@@ -37,6 +37,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- Görüntü inceleme: kamera uygulaması -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
         <!-- İsteğe bağlı bulut köprüsü -->
         <package android:name="tech.yildiz.turkos.boru.bulut" />
     </queries>
@@ -76,6 +80,24 @@
             android:exported="true"
             android:permission="tech.yildiz.turkos.permission.BORU"
             android:theme="@style/BoruPencere" />
+
+        <!--
+          Görüntü inceleme: sistemin kamera uygulamasını ya da fotoğraf seçicisini açar.
+          BoruService'in CAMERA ve depolama izni YOKTUR; kullanıcı neyi verdiğini kendisi seçer.
+        -->
+        <activity
+            android:name=".GoruntuActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <!-- Kamera çekiminin yazılacağı tek dosya; yalnızca geçici URI izniyle erişilir. -->
+        <provider
+            android:name=".GoruntuSaglayici"
+            android:authorities="tech.yildiz.turkos.boru.goruntu"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <activity
             android:name=".SesliKomutActivity"

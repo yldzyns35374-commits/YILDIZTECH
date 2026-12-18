@@ -5,6 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
 import tech.yildiz.turkos.boru.guvenlik.Yetki
 import tech.yildiz.turkos.boru.komut.Ayar
 import tech.yildiz.turkos.boru.komut.MedyaIslem
@@ -21,7 +22,16 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.NumaraCevir("112"), "arama"),
         Yanit.Yurut(Eylem.SesliDinlemeBaslat, "dinle"),
         Yanit.Yurut(Eylem.MedyaKontrol(MedyaIslem.SES_AZALT), "medya"),
+        Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.KAMERA), "kamera"),
+        Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.GALERI), "galeri"),
     )
+
+    @Test
+    fun bilinmeyenGoruntuKaynagiReddedilir() {
+        val m = Protokol.kodla(Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.KAMERA), "x")).toMutableMap()
+        m["kaynak"] = "ekran"
+        assertNull(Protokol.coz(m))
+    }
 
     @Test
     fun herYanitGidipDonebilir() {

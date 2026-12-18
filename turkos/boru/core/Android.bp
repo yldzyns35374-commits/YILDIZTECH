@@ -5,6 +5,8 @@ java_library {
     srcs: ["src/main/kotlin/**/*.kt"],
     // Niyet modelinin eğitim verisi (NiyetModeli.yerlesik() sınıf yolundan okur)
     java_resource_dirs: ["src/main/resources"],
+    // Karekod/barkod çözümü: AOSP external/zxing (modül adı AOSP ağacında DOĞRULANMADI)
+    static_libs: ["zxing-core"],
     sdk_version: "current",
     min_sdk_version: "29",
 }

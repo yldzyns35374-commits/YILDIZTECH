@@ -1,5 +1,7 @@
 package tech.yildiz.turkos.boru
 
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -272,5 +274,19 @@ class BoruAsistanTest {
         kapi.kullaniciOnayladi(Yetki.BULUT)
         val y = BoruAsistan(kapi, bulutVar = { true }).isle("ali@ornek.com kimdir", uygulamalar) as Yanit.BulutOnizleme
         assertTrue(y.mesaj, y.mesaj.contains("e-posta"))
+    }
+
+    @Test
+    fun goruntuIncelemeKaynagaGoreYetkiIster() {
+        val a = asistan
+        val kamera = a.isle("karekodu oku", emptyList(), "test") as Yanit.OnayGerekli
+        assertEquals(Yetki.KAMERA, kamera.yetki)
+        val galeri = a.isle("bu resimde ne var", emptyList(), "test") as Yanit.OnayGerekli
+        assertEquals(Yetki.DOSYA, galeri.yetki)
+        kapi.kullaniciOnayladi(Yetki.KAMERA)
+        val y = a.isle("karekodu oku", emptyList(), "test") as Yanit.Yurut
+        assertEquals(Eylem.GoruntuIncele(GoruntuKaynagi.KAMERA), y.eylem)
+        // KAMERA onayı galeriyi açmaz
+        assertTrue(a.isle("bu resimde ne var", emptyList(), "test") is Yanit.OnayGerekli)
     }
 }

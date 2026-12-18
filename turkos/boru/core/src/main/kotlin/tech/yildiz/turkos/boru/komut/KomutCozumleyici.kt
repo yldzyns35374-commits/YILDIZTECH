@@ -1,5 +1,7 @@
 package tech.yildiz.turkos.boru.komut
 
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
+
 import java.util.Locale
 
 /** Cihazda kurulu, başlatılabilir bir uygulama. */
@@ -36,6 +38,9 @@ sealed class Komut {
     data object TarihSoyle : Komut()
     data class KisiselVeri(val ne: String) : Komut()
     data object SesliDinleme : Komut()
+
+    /** Kullanıcının başlattığı görüntü incelemesi (karekod, renkler). Kamera ya da seçilen fotoğraf. */
+    data class GoruntuIncele(val kaynak: GoruntuKaynagi) : Komut()
     data class AlarmKur(val saat: Int, val dakika: Int) : Komut()
     data object AlarmSaatiEksik : Komut()
     data class ZamanlayiciKur(val saniye: Int) : Komut()
@@ -126,6 +131,7 @@ object KomutCozumleyici {
             return alarmCoz(n, SayiKelimeleri.rakamla(kelimeler)) ?: Komut.AlarmSaatiEksik
         }
         aramaCoz(n, kelimeler)?.let { return it }
+        goruntuCoz(n, kelimeler)?.let { return it }
 
         if ("saat" in n && (" kac" in " $n" || "soyle" in n)) return Komut.SaatSoyle
         if ("tarih" in n || "ayin kaci" in n || "bugun gunlerden" in n) return Komut.TarihSoyle
@@ -235,6 +241,22 @@ object KomutCozumleyici {
         if (medya && var_("sonraki", "ileri", "gec", "atla")) return MedyaIslem.SONRAKI
         if (n == "devam et" || (medya && var_("cal", "oynat", "baslat", "devam", "ac"))) return MedyaIslem.OYNAT
         return null
+    }
+
+    /**
+     * "karekodu oku", "kamerayla bak", "bu fotoğrafta ne var", "resmi incele".
+     * "fotoğraflarıma bak" kişisel veri isteğidir, görüntü incelemesi DEĞİLDİR ("bak" tek başına yetmez).
+     */
+    private fun goruntuCoz(n: String, k: List<String>): Komut.GoruntuIncele? {
+        fun var_(vararg a: String) = a.any { x -> k.any { it.startsWith(x) } }
+        val kod = var_("karekod", "barkod", "qr")
+        val gorsel = var_("fotograf", "resim", "goruntu", "gorsel")
+        val kameraIle = "kamerayla" in n || "kamera ile" in n
+        val incele = var_("incele", "analiz", "tani", "tara", "oku") || " ne var" in " $n" || "ne yaziyor" in n
+        val istek = (kod && (incele || var_("bak"))) || (gorsel && incele) || (kameraIle && (incele || var_("bak")))
+        if (!istek) return null
+        val galeri = gorsel && !kameraIle && !var_("cek")
+        return Komut.GoruntuIncele(if (galeri) GoruntuKaynagi.GALERI else GoruntuKaynagi.KAMERA)
     }
 
     /** "112 yi ara", "0555 123 45 67 ara" → numara; "annemi ara" → isimle arama. */

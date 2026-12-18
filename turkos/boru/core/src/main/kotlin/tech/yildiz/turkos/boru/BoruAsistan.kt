@@ -18,6 +18,7 @@ import tech.yildiz.turkos.boru.komut.Komut
 import tech.yildiz.turkos.boru.komut.KomutCozumleyici
 import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
 import tech.yildiz.turkos.boru.model.AracSozlesmesi
 import tech.yildiz.turkos.boru.model.ModelYok
 import tech.yildiz.turkos.boru.model.YerelModel
@@ -40,6 +41,9 @@ sealed class Eylem {
 
     /** Sesli komut ekranını açar. Mikrofon izni o ekranda ayrıca denetlenir. */
     data object SesliDinlemeBaslat : Eylem()
+
+    /** BoruService'in görüntü ekranını açar; yetki orada yeniden denetlenir, sonuç yalnızca bilgidir. */
+    data class GoruntuIncele(val kaynak: GoruntuKaynagi) : Eylem()
 }
 
 /** BÖRÜ'nün bir komuta cevabı. */
@@ -180,6 +184,12 @@ class BoruAsistan(
                 Yanit.Bilgi("İznin kayıtlı. ${k.ne.replaceFirstChar { it.titlecase(tr) }} okuma özelliği henüz geliştirilmedi (V3).")
             }
             Komut.SesliDinleme -> Yanit.Yurut(Eylem.SesliDinlemeBaslat, "Dinliyorum…")
+            is Komut.GoruntuIncele -> yetkiyle(goruntuYetkisi(k.kaynak), "$cagiran: görüntü inceleme (${k.kaynak.kod})") {
+                Yanit.Yurut(
+                    Eylem.GoruntuIncele(k.kaynak),
+                    if (k.kaynak == GoruntuKaynagi.KAMERA) "Kamerayla çek, bakayım." else "Bir fotoğraf seç, bakayım.",
+                )
+            }
             is Komut.IsimleArama -> Yanit.Bilgi(
                 "İsimle arama rehber izni gerektirir ve V3'te gelecek. Şimdilik numarayı söyleyebilirsin, ör. \"0555 123 45 67'yi ara\".",
             )
@@ -262,6 +272,9 @@ class BoruAsistan(
         }
 
     companion object {
+        /** Kamera ile çekim KAMERA, galeriden seçim DOSYA yetkisi ister. */
+        fun goruntuYetkisi(kaynak: GoruntuKaynagi) = if (kaynak == GoruntuKaynagi.KAMERA) Yetki.KAMERA else Yetki.DOSYA
+
         /** Modele gönderilen kullanıcı metninin üst sınırı (karakter). */
         const val MODEL_GIRDI_SINIRI = 500
 

@@ -110,9 +110,9 @@ Diğer savunmalar:
 | `MEDYA_KONTROL` | hayır | açık | "müziği durdur", "sesi kıs" (V2) |
 | `ARAMA` | hayır | açık | "112'yi ara": yalnızca çevirici açılır, aramayı kullanıcı başlatır (V2) |
 | `MIKROFON` | **evet** | kapalı | sesli komut (V2) |
-| `KAMERA` | **evet** | kapalı | görüntü algılama (V3) |
+| `KAMERA` | **evet** | kapalı | "karekodu oku", "kamerayla bak": sistem kamera uygulamasıyla çekilen görüntüyü incelemek (V3) |
 | `KISISEL_VERI` | **evet** | kapalı | "rehberimi göster" (V3) |
-| `DOSYA` | **evet** | kapalı | belge özetleme (V3) |
+| `DOSYA` | **evet** | kapalı | "bu resimde ne var": kullanıcının seçicide seçtiği TEK fotoğrafı incelemek (V3) |
 | `AG_SES_TANIMA` | **evet** | kapalı | Cihaz üstü Türkçe tanıma yoksa sesin ağ tabanlı tanıyıcıya gitmesi (V2) |
 | `BULUT` | **evet** | kapalı | Anlaşılmayan soruyu kullanıcının kendi BÖRÜ sunucusuna sormak; her gönderimde ayrıca önizleme (V3) |
 
@@ -344,3 +344,30 @@ olarak ayarlanır (`aosp/device/turkos/common/overlay`). Kullanıcı Ayarlar →
 uygulamalar → Dijital asistan bölümünden değiştirebilir. Standart Android'de TÜRKOS
 Launcher kuruluysa aynı menüden elle seçilebilir. **Uzun basma davranışı cihaz ve sürüm
 ayarlarına bağlıdır; cihazda denenmedi.**
+
+## 4.9 Görüntü inceleme (V3, ilk adım) ✅ kodda, testli; cihazda doğrulanmadı
+
+Kullanıcı başlatır ("karekodu oku", "kamerayla bak", "bu resimde ne var"). BÖRÜ görüntüyü
+kendisi almaz:
+
+- **Kamera:** sistemin kamera uygulaması açılır, kullanıcı çeker. Fotoğraf, BoruService'in
+  dışa kapalı sağlayıcısındaki tek bir dosyaya, yalnızca o çekim için verilen geçici URI
+  izniyle yazılır. **BoruService'in `CAMERA` izni yoktur.**
+- **Galeri:** sistemin fotoğraf seçicisi (Android 13+ `ACTION_PICK_IMAGES`) açılır, kullanıcı
+  tek bir fotoğraf seçer. **Depolama izni yoktur**; BÖRÜ yalnızca seçilen fotoğrafı görür.
+- Yetki: kamera için `KAMERA`, galeri için `DOSYA` (hassas, varsayılan kapalı). Görüntü
+  ekranında yetki **yeniden** denetlenir ve denetim kaydına yazılır. Birinin onayı diğerini açmaz.
+- Görüntü yalnızca bellekte incelenir (en çok 1600 piksel kenara küçültülür), saklanmaz,
+  ağa gitmez. Kamera dosyası inceleme biter bitmez silinir (vazgeçilince de).
+- **Yapabildikleri:** karekod ve barkod okuma (ZXing; QR, Data Matrix, Aztec, EAN, UPC,
+  Code 128/39), baskın renkler, karanlık görüntü uyarısı.
+- **Yapamadıkları:** nesne, yüz ve sahne tanıma; yazı okuma (OCR). Bunlar cihaz üstü bir ML
+  çalışma zamanı (ör. TFLite/ONNX) ve model dosyası ister. Referans cihazda (Redmi Note 12
+  Pro 5G) gecikme ve bellek ölçülmeden eklenmeyecek. Kullanıcıya her seferinde "nesne tanıma
+  ve yazı okuma henüz yok" denir.
+- **Karekod içeriği güvenilmez veridir:** yalnızca metin olarak gösterilir. Bağlantı, `tel:`,
+  `intent:` vb. **açılmaz**, "açmadım, adresi kontrol et" denir. Wi-Fi karekodunun şifresi
+  gösterilmez. Görünmez/yön değiştiren Unicode karakterler atılır, metin 300 karakterle
+  sınırlanır. Sonuç her zaman `Yanit.Bilgi`'dir. Launcher bu istekte eylem içeren bir sonucu
+  reddeder (testli).
+- Renk adları kaba bir HSV eşlemesidir. Gerçek fotoğraflarda ışığa duyarlıdır, kalibre edilmedi.

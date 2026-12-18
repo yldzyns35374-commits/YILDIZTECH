@@ -70,6 +70,18 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 8. `adb shell dumpsys package tech.yildiz.turkos.boru | grep INTERNET` → boş;
    `tech.yildiz.turkos.boru.bulut` için `android.permission.INTERNET` var.
 
+### Görüntü inceleme elle kabul testleri (cihazda)
+
+1. Yetki kapalıyken "karekodu oku" → BÖRÜ onay penceresi; "Hayır" → kamera açılmaz.
+2. İzin verilince sistem kamera uygulaması açılır; bir karekod çekilince içeriği görünür ✔.
+   `run-as tech.yildiz.turkos.boru ls cache/goruntu` → boş ✔.
+3. Bağlantı içeren karekod → "açmadım" uyarısı; tarayıcı açılmaz ✔.
+4. Wi-Fi karekodu → ağ adı görünür, şifre görünmez ✔.
+5. "bu resimde ne var" → fotoğraf seçici; seçilen fotoğrafın renkleri söylenir, "nesne tanıma
+   henüz yok" denir ✔. Seçiciden geri dönülünce "bakmadım" ✔.
+6. `dumpsys package tech.yildiz.turkos.boru` → `android.permission.CAMERA` ve depolama izni YOK.
+7. 50 MP'lik bir fotoğraf seçilince uygulama çökmez (örnekleme ile küçültme).
+
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 
 1. İmaj açılır; ilk açılışta sistem dili Türkçe, saat dilimi Europe/Istanbul.
@@ -91,6 +103,7 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 | Eylem yanıtı | Bozuk/sahte yanıtla istenmeyen eylem, `tel:` ile MMI/USSD kodu çalıştırma | `Protokol.coz()` doğrulaması, numara yalnızca rakam, ACTION_DIAL (CALL_PHONE yok) | V2 ✅ |
 | Mikrofon | Arka planda dinleme, sesin habersiz buluta gitmesi | Bas-konuş, ekran görünmezse iptal; ağ tanıma ayrı onay | V2 ✅ |
 | Bulut | Verinin habersiz gönderilmesi, önizlenenden farklı metnin gitmesi, sunucunun cihazda eylem yaptırması, anahtar sızıntısı | Varsayılan kapalı hassas yetki + her gönderimde önizleme; metin servisin kuyruğundan, tek kullanımlık kimlikle; yanıt yalnızca bilgi; internet izni yalnızca ayrı `BoruBulut` APK'sında; yalnızca https, yönlendirme yok. Sunucu şifresi şimdilik Keystore'suz özel depolamada ⏳ | V3 ✅ (Keystore ⏳) |
+| Kamera / fotoğraflar | Görüntünün izinsiz alınması, saklanması; karekoddaki zararlı bağlantının açılması | BÖRÜ'de CAMERA/depolama izni yok: sistem kamera uygulaması ve seçici, kullanıcı başlatır; KAMERA/DOSYA yetkisi her seferinde denetlenir; görüntü yalnızca bellekte, dosya hemen silinir; karekod içeriği yalnızca metin, bağlantı açılmaz, Wi-Fi şifresi gösterilmez | V3 ✅ |
 | Sistem imajı | Kurcalanmış imaj/önyükleme | Android Verified Boot (AVB) kendi anahtarlarımızla, kilitli önyükleyici | V5 |
 | Güncellemeler | Sahte veya eski (downgrade) güncelleme | İmzalı OTA, A/B bölümler, geri alma koruması (rollback index) | V5 |
 | İmza anahtarları | Sızıntı | Çevrimdışı üretim, depoya asla girmez, CI gizli tarama | V1'den itibaren kural |
@@ -124,6 +137,10 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 
 5. **API 33 gerektiren çağrı** (`InputStream.readNBytes`, BoruBulut yanıt okuması):
    minSdk 29 cihazlarda çökerdi. Lint yakaladı; sınırlı okuma döngüsüyle değiştirildi.
+
+6. **Görüntü hiç okunamıyordu** (`GoruntuActivity.oku`): `inJustDecodeBounds` ile
+   `BitmapFactory.decodeStream` her zaman `null` döndürür; kod bunu hata sayıyordu. Cihazda
+   her görüntü "okunamadı" olurdu. Gerçek PNG çözen Robolectric testi (yerel grafik kipi) buldu.
 
 > Not: Eski web şifresi Git geçmişinde durmaktadır. Bu şifre başka bir yerde de
 > kullanıldıysa değiştirilmelidir.

@@ -100,3 +100,13 @@ kısayolları göster	kisayol-goster
 kısayolu sil iş	kisayol-sil:is
 akşam 7 buçuğa alarm kurar mısın	alarm:19:30
 zamanlayıcıyı 2 buçuk dakikaya kur	zamanlayici:150
+# --- Görüntü inceleme (kamera: KAMERA yetkisi, galeri: DOSYA yetkisi) ---
+karekodu oku	goruntu:kamera
+qr kodu tara	goruntu:kamera
+kamerayla bak	goruntu:kamera
+bu barkoda bak	goruntu:kamera
+fotoğraftaki karekodu oku	goruntu:galeri
+bu resimde ne var	goruntu:galeri
+fotoğrafı incele	goruntu:galeri
+fotoğraf çekip incele	goruntu:kamera
+fotoğraflarımı göster	kisisel:fotoğraflar

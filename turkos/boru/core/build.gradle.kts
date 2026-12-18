@@ -12,5 +12,7 @@ java {
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
+    // Karekod/barkod çözümü (saf Java, Apache 2.0). AOSP: external/zxing
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
 }

@@ -1,5 +1,6 @@
 package tech.yildiz.turkos.boru.protokol
 
+import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
 import tech.yildiz.turkos.boru.Eylem
 import tech.yildiz.turkos.boru.Yanit
 import tech.yildiz.turkos.boru.guvenlik.Yetki
@@ -49,6 +50,7 @@ object Protokol {
                     is Eylem.NumaraCevir -> { m["eylem"] = "arama"; m["numara"] = e.numara }
                     is Eylem.MedyaKontrol -> { m["eylem"] = "medya"; m["islem"] = e.islem.name }
                     Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
+                    is Eylem.GoruntuIncele -> { m["eylem"] = "goruntu"; m["kaynak"] = e.kaynak.kod }
                 }
             }
         }
@@ -93,6 +95,7 @@ object Protokol {
         "medya" -> m["islem"]?.let { ad -> MedyaIslem.entries.firstOrNull { it.name == ad } }
             ?.let { Eylem.MedyaKontrol(it) }
         "dinle" -> Eylem.SesliDinlemeBaslat
+        "goruntu" -> GoruntuKaynagi.kodla(m["kaynak"])?.let { Eylem.GoruntuIncele(it) }
         else -> null
     }
 

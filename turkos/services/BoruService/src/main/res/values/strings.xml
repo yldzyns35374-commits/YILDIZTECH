@@ -55,4 +55,10 @@
     <string name="bulut_gonderiliyor">Gönderiliyor…</string>
     <string name="bulut_suresi_doldu">Bu istek artık geçerli değil. Soruyu yeniden sor.</string>
     <string name="bulut_sunucu_ayarlari">Bulut sunucusu ayarları</string>
+    <string name="goruntu_bekleniyor">Görüntü bekleniyor… BÖRÜ görüntüyü yalnızca bu cihazda inceler, saklamaz.</string>
+    <string name="goruntu_gecersiz">Görüntü isteği geçersiz.</string>
+    <string name="goruntu_izin_kapali">Görüntü inceleme izni kapalı (%1$s). BÖRÜ İzinleri ekranından açabilirsin.</string>
+    <string name="goruntu_kamera_yok">Bu cihazda kamera uygulaması bulunamadı.</string>
+    <string name="goruntu_secici_yok">Bu cihazda fotoğraf seçici bulunamadı.</string>
+    <string name="goruntu_okunamadi">Görüntü okunamadı.</string>
 </resources>
