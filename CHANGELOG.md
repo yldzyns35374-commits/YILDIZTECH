@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — ✂️ BÖRÜ Video 0.13.0 (15): arka plan silme (Android sürüm 50)
+
+- Yeni araç **“Arkayı sil”**: videodaki kişiyi yapay zekâ ayırır, arkasını 🌫️ bulanık (portre modu), ⬛ siyah, ⬜ beyaz, 🟩 yeşil perde, 🟦 mavi ya da 🖼️ kendi fotoğrafınla değiştirir. Tüm kliplere tek dokunuşla uygulanabilir.
+- **Üst videoda “✨ Saydam”:** yalnız kişi kalır, arkasında ana video görünür.
+- **👁️ Bu kareyi önizle:** oynatma çizgisindeki kareyi ayırıp sonucu gösterir.
+- Telefonda, internetsiz çalışır; INTERNET izni yine yok. Model, MediaPipe kişi ayırma modelidir (Apache 2.0, ~230 KB). Onu çalıştırmak için kendi saf Java sinir ağı çalıştırıcımızı (Sinir.java) yazdık; yerel kütüphane yoktur. Hazır ML Kit, APK'yı 4 MB'tan 84 MB'a çıkarıp INTERNET izni eklediği için kullanılmadı.
+- Doğruluk: Java çalıştırıcısının çıktısı TensorFlow Lite'ın resmi çalıştırıcısıyla aynıdır (en büyük fark 4·10⁻⁵). Dışa aktarmada maske saniyede en çok 15 kez hesaplanır ve kareler arasında yumuşatılır.
+- BÖRÜ ile sözle: “videonun arka planını sil”, “arka planı beyaz yap”, “kişinin arkasını bulanıklaştır”, “portre modu yap”, “arka plan silmeyi kapat”.
+
 ## Yayınlanmamış — 🧹 BÖRÜ Video 0.12.0 (14): gürültü azaltma (Android sürüm 49)
 
 - Ses panelinde **“🧹 Gürültü azalt”**: Kapalı, 🌬️ Hafif ya da 🧹 Güçlü. Uğultu, cızırtı, fan, klima ve rüzgâr gibi sürekli arka plan seslerini kısar, konuşmayı korur. Tek dokunuşla tüm kliplere uygulanabilir. Seslendirme ve ses kliplerinde de var.

@@ -32,6 +32,8 @@ final class UstKatman {
     boolean perde;          // 🟩 yeşil perde (renk anahtarı)
     int perdeRengi = 0xFF00B140;
     float perdeEsik = 0.18f;
+    String arkaSil = "yok";     // ✂️ KisiAyirici.TURLER (üst videoda çoğunlukla "saydam")
+    String arkaResim = "";      // arkaSil "resim" ise fotoğrafın adresi
     /** ◆ Ana kareler: konum, boyut (olcek) ve açı zamanla değişir; ms üst videonun başından. */
     final List<Katman.AnaKare> anaKareler = new ArrayList<>();
 
@@ -115,6 +117,8 @@ final class UstKatman {
         u.perde = perde;
         u.perdeRengi = perdeRengi;
         u.perdeEsik = perdeEsik;
+        u.arkaSil = arkaSil;
+        u.arkaResim = arkaResim;
         for (Katman.AnaKare a : anaKareler) u.anaKareler.add(a.kopya());
         return u;
     }
@@ -124,6 +128,7 @@ final class UstKatman {
                 .put("bas", basMs).put("son", sonMs).put("x", x).put("y", y).put("olcek", olcek)
                 .put("ses", ses).put("aci", aci).put("sekil", sekil).put("kenar", kenarRengi)
                 .put("perde", perde).put("perdeRengi", perdeRengi).put("perdeEsik", perdeEsik)
+                .put("arkaSil", arkaSil).put("arkaResim", arkaResim)
                 .put("anaKareler", Katman.anaKareJson(anaKareler));
     }
 
@@ -141,6 +146,8 @@ final class UstKatman {
         perde = j.optBoolean("perde", false);
         perdeRengi = j.optInt("perdeRengi", 0xFF00B140);
         perdeEsik = (float) Math.max(0.05, Math.min(0.5, j.optDouble("perdeEsik", 0.18)));
+        arkaSil = j.optString("arkaSil", "yok");
+        arkaResim = j.optString("arkaResim", "");
         Katman.anaKareOku(j.optJSONArray("anaKareler"), anaKareler, 0.15f, 1f);
     }
 }

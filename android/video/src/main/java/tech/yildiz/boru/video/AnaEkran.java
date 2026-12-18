@@ -78,7 +78,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     static final String DUZENLE = "tech.yildiz.boru.video.DUZENLE";
     private static final String ETIKET = "BORU_VIDEO";
     private static final int REQ_VIDEO = 1, REQ_MUZIK = 2, REQ_FOTO = 3, REQ_UST = 4, REQ_SES = 5,
-            REQ_ALTYAZI = 6, REQ_MIKROFON = 7;
+            REQ_ALTYAZI = 6, REQ_MIKROFON = 7, REQ_ARKA_RESIM = 8;
     static final String ALTYAZI_EYLEMI = "tech.yildiz.boru.ALTYAZI", BORU_PAKETI = "tech.yildiz.boru";
 
     // BÖRÜ renkleri
@@ -700,6 +700,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         arac(R.drawable.ic_gecis, "Geçiş", "gecis");
         arac(R.drawable.ic_pip, "Üst video", "ust");
         arac(R.drawable.ic_arka, "Arka plan", "arka");
+        arac(R.drawable.ic_kisi, "Arkayı sil", "arkasil");
         arac(R.drawable.ic_kar, "Donuk kare", "donuk");
         arac(R.drawable.ic_ters, "Ters", "ters");
         arac(R.drawable.ic_dondur, "Döndür", "dondur");
@@ -806,6 +807,11 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             }
             if (a.has("gurultu") && java.util.Arrays.asList(Gurultu.DUZEYLER).contains(a.optString("gurultu"))) {
                 k.gurultu = a.optString("gurultu");
+            }
+            String as = a.optString("arka_sil");
+            if (!as.isEmpty() && !"saydam".equals(as) && !"resim".equals(as)
+                    && java.util.Arrays.asList(KisiAyirici.TURLER).contains(as)) {
+                k.arkaSil = as;
             }
             if (a.has("cikartma") && k == yeniler.get(0)) {
                 Katman c = Katman.cikartma(a.optString("cikartma", "⭐"));
@@ -914,6 +920,14 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             }
         }
         if (istek == REQ_ALTYAZI) { altyazilariUygula(veri); return; }
+        if (istek == REQ_ARKA_RESIM && !uriler.isEmpty() && bekleyenArkaResim != null) {
+            gecmiseKaydet();
+            bekleyenArkaResim.accept(uriler.get(0).toString());
+            bekleyenArkaResim = null;
+            projeDegisti();
+            aracGoster(sonArkaAraci);
+            return;
+        }
         if (istek == REQ_VIDEO || istek == REQ_FOTO) klipleriEkle(uriler);
         else if (istek == REQ_UST && !uriler.isEmpty()) ustEkle(uriler.get(0));
         else if (istek == REQ_SES && !uriler.isEmpty()) {
@@ -2197,6 +2211,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 not("Saat yönünde döndürür.");
                 aynaBolumu(k);
                 break;
+            case "arkasil":
+                aracBaslik.setText("Arka planı sil");
+                arkaSilPaneli(k);
+                break;
             case "oran":
                 aracBaslik.setText("En-boy oranı");
                 secenekler(new String[]{"Orijinal", "9:16", "16:9", "1:1"}, "orijinal".equals(proje.oran) ? "Orijinal" : proje.oran,
@@ -3098,6 +3116,135 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         return Math.round(Double.parseDouble(ad.replace(" sn", "").replace(',', '.')) * 1000);
     }
 
+    // ------------------------------------------------------------ ✂️ arka plan silme
+
+    private java.util.function.Consumer<String> bekleyenArkaResim;
+    private String sonArkaAraci = "arkasil";
+    private KisiAyirici ayirici;   // önizleme için (ilk kullanımda yüklenir)
+
+    private void arkaSilPaneli(Klip k) {
+        arkaSilBolumu(k.arkaSil, k.arkaResim, false, v -> k.arkaSil = v, v -> k.arkaResim = v,
+                () -> { for (Klip x : proje.klipler) { x.arkaSil = k.arkaSil; x.arkaResim = k.arkaResim; } },
+                "arkasil", () -> klipKaresi(k));
+    }
+
+    /**
+     * Arka plan silme seçenekleri (klip ve üst video ortak). saydamOlur: yalnız üst videoda "Saydam".
+     * kare: önizleme için o anki kareyi (arka planda) veren işlev.
+     */
+    private void arkaSilBolumu(String simdiki, String resim, boolean saydamOlur,
+                               java.util.function.Consumer<String> ata, java.util.function.Consumer<String> resimAta,
+                               Runnable hepsine, String aracKimligi, java.util.concurrent.Callable<Bitmap> kare) {
+        aracIcerik.addView(yazi("✂️ Arka planı sil · kişiyi yapay zekâ ayırır (telefonda, internetsiz)", 11, SOLUK, false));
+        List<String> adlar = new ArrayList<>(), kimlikler = new ArrayList<>();
+        for (int i = 0; i < KisiAyirici.TURLER.length; i++) {
+            if (!saydamOlur && "saydam".equals(KisiAyirici.TURLER[i])) continue;
+            adlar.add(KisiAyirici.ADLAR[i]);
+            kimlikler.add(KisiAyirici.TURLER[i]);
+        }
+        String[] ad = adlar.toArray(new String[0]), kim = kimlikler.toArray(new String[0]);
+        secenekler(ad, Efektler.ad(kim, ad, simdiki), x -> {
+            gecmiseKaydet();
+            String t = Efektler.kimlik(kim, ad, x);
+            ata.accept(t);
+            projeDegisti();
+            if ("resim".equals(t) && (resim == null || resim.isEmpty())) arkaResmiSec(resimAta, aracKimligi);
+            else aracGoster(aracKimligi);
+        });
+        if (KisiAyirici.etkisiz(simdiki)) {
+            not(saydamOlur ? "“✨ Saydam” seçersen üst videoda yalnız kişi kalır, arkasında ana video görünür."
+                    : "Videodaki kişinin arkasını bulanıklaştırır, düz renk ya da kendi fotoğrafınla değiştirir.");
+            return;
+        }
+        LinearLayout s = satir();
+        s.setPadding(0, dp(6), 0, 0);
+        Button bak = hapDugme("👁️ Bu kareyi önizle", true);
+        bak.setOnClickListener(v -> arkaSilOnizle(kare, simdiki, resim));
+        s.addView(bak);
+        if ("resim".equals(simdiki)) {
+            Button sec = hapDugme("🖼️ Fotoğrafı değiştir", false);
+            sec.setOnClickListener(v -> arkaResmiSec(resimAta, aracKimligi));
+            s.addView(sec);
+        }
+        if (hepsine != null) {
+            Button tum = hapDugme("Tüm kliplere uygula", false);
+            tum.setOnClickListener(v -> {
+                gecmiseKaydet();
+                hepsine.run();
+                projeDegisti();
+                Toast.makeText(this, "Arka plan silme tüm kliplere uygulandı", Toast.LENGTH_SHORT).show();
+            });
+            s.addView(tum);
+        }
+        HorizontalScrollView kaydir = new HorizontalScrollView(this);
+        kaydir.setHorizontalScrollBarEnabled(false);
+        kaydir.addView(s);
+        aracIcerik.addView(kaydir);
+        not("Dışa aktarılan videoda uygulanır; oynatırken görünmez, “Bu kareyi önizle” ile bakabilirsin. "
+                + "Dışa aktarma biraz uzar. En iyi sonuç: tek ya da birkaç kişi, belden yukarısı görünen çekimler.");
+    }
+
+    private void arkaResmiSec(java.util.function.Consumer<String> resimAta, String aracKimligi) {
+        bekleyenArkaResim = resimAta;
+        sonArkaAraci = aracKimligi;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+        try {
+            startActivityForResult(i, REQ_ARKA_RESIM);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, "Dosya seçici bulunamadı", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Klibin oynatma çizgisindeki karesi (çizgi klipte değilse ilk saniyesi). */
+    private Bitmap klipKaresi(Klip k) throws Exception {
+        if (k.resim) return KisiAyirici.resimYukle(this, k.uri, 1280);
+        long kaynak = k.basMs + Math.min(1000, k.sonMs - k.basMs - 1);
+        int i = proje.klipler.indexOf(k);
+        long[] kk = konumdakiKlip(onizleyici.konumMs());
+        if (kk != null && kk[0] == i) kaynak = kk[1];
+        return Medya.kare(this, k.uri, kaynak);
+    }
+
+    private Bitmap ustKaresi(UstKatman u) throws Exception {
+        if (u.resim) return KisiAyirici.resimYukle(this, u.uri, 1280);
+        long ic = onizleyici.konumMs() - u.konumMs;
+        long kaynak = u.basMs + Math.max(0, Math.min(u.sureMs() - 1, ic >= 0 && ic < u.sureMs() ? ic : 1000));
+        return Medya.kare(this, u.uri, kaynak);
+    }
+
+    private void arkaSilOnizle(java.util.concurrent.Callable<Bitmap> kare, String tur, String resim) {
+        Toast.makeText(this, "Kişi ayrılıyor…", Toast.LENGTH_SHORT).show();
+        arka.execute(() -> {
+            try {
+                Bitmap b = kare.call();
+                int uzun = Math.max(b.getWidth(), b.getHeight());
+                if (uzun > 720) b = Bitmap.createScaledBitmap(b, b.getWidth() * 720 / uzun, b.getHeight() * 720 / uzun, true);
+                if (ayirici == null) ayirici = KisiAyirici.yukle(this);
+                long t0 = System.currentTimeMillis();
+                float[] m = ayirici.maske(b);
+                long sure = System.currentTimeMillis() - t0;
+                Bitmap arkaR = "resim".equals(tur) && resim != null && !resim.isEmpty()
+                        ? KisiAyirici.resimYukle(this, Uri.parse(resim), 1280) : null;
+                Bitmap sonuc = KisiAyirici.birlestir(b, m, tur, arkaR);
+                ana.post(() -> {
+                    ImageView iv = new ImageView(this);
+                    iv.setAdjustViewBounds(true);
+                    iv.setImageBitmap(sonuc);
+                    iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+                    new AlertDialog.Builder(this)
+                            .setTitle("✂️ Önizleme")
+                            .setMessage("Kişi " + sure + " ms'de ayrıldı. Dışa aktarılan videoda her kare böyle olur.")
+                            .setView(iv)
+                            .setPositiveButton("Tamam", null)
+                            .show();
+                });
+            } catch (Exception e) {
+                Log.w(ETIKET, "arka plan önizlemesi", e);
+                ana.post(() -> Toast.makeText(this, "Önizleme yapılamadı: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        });
+    }
+
     /** 🧹 Gürültü azaltma seçimi; hepsine null değilse "Tüm kliplere" düğmesi çıkar. */
     private void gurultuSecici(String simdiki, java.util.function.Consumer<String> ata,
                                java.util.function.Consumer<String> hepsine) {
@@ -3769,6 +3916,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             not("Seçilen renk saydam olur ve arkasında ana video görünür (ör. yeşil fonda çekilmiş video ya da efekt). "
                     + "Kenarlarda renk kalırsa hassasiyeti artır. Önizlemede görünmez; dışa aktarılan videoda vardır.");
         }
+        arkaSilBolumu(u.arkaSil, u.arkaResim, true, v -> u.arkaSil = v, v -> u.arkaResim = v, null, "ust",
+                () -> ustKaresi(u));
         ustAnaKareBolumu(u);
         LinearLayout d = satir();
         Button tasi = hapDugme("Çizgiye taşı", false);

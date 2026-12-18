@@ -79,11 +79,27 @@ _GURULTU = re.compile(
 )
 _GURULTU_GUCLU = re.compile(r"tamamen|iyice|tümüyle|bütünüyle|güçlü|çok|hepsini|komple|sonuna")
 
+_ARKA_PLAN = r"(?:arka\s*plan\w*|arka\s*fon\w*|arkası\w*|arkasını|arkamı|arka\s*tarafı\w*)"
+_ARKA_SIL = re.compile(
+    rf"{_ARKA_PLAN}\s+(?:silme\w*|sil\w*|kaldır\w*|yok\s+et\w*|temizle\w*)"
+    rf"|{_ARKA_PLAN}\s+(?:siyah|beyaz|yeşil|mavi)\w*"
+    rf"|(?<!\w)(?:kişinin|insanın|benim|onun)\s+{_ARKA_PLAN}\s+bulanık\w*"
+    rf"|{_ARKA_PLAN}\s+bulanıklaştır\w*"
+    r"|portre\s+mod\w*"
+)
+_ARKA_RENK = {
+    "beyaz": r"beyaz",
+    "yesil": r"yeşil",
+    "mavi": r"mavi",
+    "bulanik": r"bulanık|portre",
+    "siyah": r"siyah",
+}
+
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
     r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir|"
-    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir)(?!\w)"
+    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir|bulanıklaştır)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -458,7 +474,16 @@ def coz(metin: str) -> dict | None:
             ayar["egri"] = ad
             egri_var = True
             break
-    if _BULANIK.search(low):
+    # ✂️ arka plan silme (kişi ayırma): "arka planı sil", "arka planı beyaz yap", "portre modu"
+    if m := _ARKA_SIL.search(low):
+        ifade = m.group(0)
+        if re.search(r"kapat|istemiyorum|olmasın|geri\s+al", low[m.start() :]) and "silme" in ifade:
+            ayar["arka_sil"] = "yok"
+        else:
+            tur = next((t for t, k in _ARKA_RENK.items() if re.search(k, ifade)), "siyah")
+            ayar["arka_sil"] = tur
+        low = low.replace(ifade, " ")
+    elif _BULANIK.search(low):
         ayar["arka"] = "bulanik"
         low = _BULANIK.sub(" ", low)
 
@@ -674,6 +699,19 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "arka_sil" in ayar:
+        s.append(
+            "✂️ Arka plan silme kapatılacak"
+            if ayar["arka_sil"] == "yok"
+            else "✂️ Kişinin arkası "
+            + {
+                "siyah": "silinecek (siyah)",
+                "beyaz": "beyaz olacak",
+                "yesil": "yeşil perde olacak",
+                "mavi": "mavi olacak",
+                "bulanik": "bulanıklaşacak (portre modu)",
+            }[ayar["arka_sil"]]
+        )
     if "gurultu" in ayar:
         s.append(
             {

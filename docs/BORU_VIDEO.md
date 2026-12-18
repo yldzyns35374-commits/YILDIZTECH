@@ -45,6 +45,19 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.13.0 ile gelenler
+
+- **✂️ Arkayı sil** (araç çubuğu; üst video panelinde de var). Arka plan seçenekleri: bulanık, siyah, beyaz, yeşil perde, mavi, fotoğraf; üst videoda bunlara ek olarak saydam. “👁️ Bu kareyi önizle” ile sonuç görülür. Etki dışa aktarılan videoda uygulanır.
+- **Nasıl çalışır:**
+  - `ArkaSil` (Media3 GlEffect) her karede görüntüyü ≤256 px okur (glReadPixels).
+  - `KisiAyirici` görüntüyü 256×256'ya ölçekler; `Sinir` (saf Java, çok çekirdekli) kişi olasılık maskesini çıkarır.
+  - Maske, en çok saniyede 15 kez hesaplanır ve %35 önceki kareyle karıştırılır.
+  - Maske dokuya yüklenir; gölgelendirici, kenarı smoothstep ile yumuşatarak kişiyi seçilen arka planla birleştirir.
+- **Model:** MediaPipe selfie_segmenter (float16, Apache 2.0; `assets/kisi_ayir_LISANS.txt`). `araclar/model_donustur.py` ile “BNN1” biçimine çevrilir; DEQUANTIZE adımları dönüştürmede çözülür.
+- **Doğrulama:**
+  - `SinirTest`: çıktı LiteRT ile karşılaştırılır; en büyük fark 4·10⁻⁵. Yerelde gerçek bir portrede kişi/arka plan kararı %100 aynı.
+  - Bu bilgisayarda kare başına ~46 ms sürer; telefonda daha yavaştır, bu yüzden dışa aktarma uzar.
+
 ## 0.12.0 ile gelenler
 
 - **🧹 Gürültü azalt** (Ses paneli, ses klipleri): Kapalı / Hafif / Güçlü, “Tüm kliplere uygula”. Spektral gürültü azaltma cihazda çalışır: STFT 512 / %50 örtüşme, en düşük düzey izleyerek gürültü tabanı, karar yönlendirmeli Wiener kazancı, 80 Hz yüksek geçiren süzgeç. Yalnız dışa aktarmada duyulur. Gecikme 512 örnektir (~11 ms), görüntüyle uyum fark edilmez.

@@ -289,6 +289,8 @@ final class Disari {
         int[] b = ustBoyutu(u, ciktiEn, u.enBuyukOlcek());
         List<Effect> video = new ArrayList<>();
         video.add(Presentation.createForWidthAndHeight(b[0], b[1], Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP));
+        ArkaSil arkaSil = ArkaSil.yap(u.arkaSil, u.arkaResim);
+        if (arkaSil != null) video.add(arkaSil);   // ✂️ "saydam"da yalnız kişi görünür
         Golge g = u.golge();
         if (g != null) video.add(g);   // şekil, kenar, yeşil perde (saydamlık birleştiricide karışır)
         boolean ses = u.sesVar && u.ses > 0f;
@@ -366,6 +368,9 @@ final class Disari {
                     .build());
         }
         if (k.aynaVar()) video.add(ayna(k));
+        // ✂️ arka plan silme: doğal renkler ve kenar boşlukları eklenmeden önce
+        ArkaSil arkaSil = ArkaSil.yap("saydam".equals(k.arkaSil) ? "siyah" : k.arkaSil, k.arkaResim);
+        if (arkaSil != null) video.add(arkaSil);
         long kaynakUs = (k.sonMs - k.basMs) * 1000;
         Effect renk = k.renkGecisiVar() ? Renk.gecisEfekti(k.kopya(), k.sureMs() * 1000) : Renk.efekt(k.renkMatrisi());
         if (renk != null) video.add(renk);

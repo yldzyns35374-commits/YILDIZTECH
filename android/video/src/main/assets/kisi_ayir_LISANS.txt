@@ -1,0 +1,18 @@
+kisi_ayir.bnn — kişi ayırma (selfie segmentation) modeli
+
+Kaynak: MediaPipe "selfie_segmenter" modeli (Google LLC), float16 sürümü.
+https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite
+SHA-256 (özgün .tflite): 191ac9529ae506ee0beefa6b2c945a172dab9d07d1e802a290a4e4038226658b
+
+BÖRÜ Video bu modelin ağırlıklarını değiştirmeden, yalnızca biçimini kendi saf Java çalıştırıcısının
+okuyacağı hâle getirmiştir (android/video/araclar/model_donustur.py). Model telefonda, internetsiz çalışır.
+
+Model, Apache License, Version 2.0 ile lisanslanmıştır:
+  Copyright 2023 The MediaPipe Authors.
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in
+  compliance with the License. You may obtain a copy of the License at
+      http://www.apache.org/licenses/LICENSE-2.0
+  Unless required by applicable law or agreed to in writing, software distributed under the License is
+  distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+  implied. See the License for the specific language governing permissions and limitations under the
+  License.
