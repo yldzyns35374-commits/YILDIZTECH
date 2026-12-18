@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — Android sürüm 52: zip yönlendirmesi ve mesaj seçimi
+
+- Proje yüklenmemişken “zip'imi geliştir”, “projemi geliştir”, “APK yap” gibi isteklerde BÖRÜ artık “zip'i düzenleyemem” demiyor. Bunun yerine **“📦 Zip dosyasını seç”** düğmesini gösteriyor; seçilen zip'i açıp geliştiriyor ve APK derliyor. Yapay zekâya da bu yeteneği bildiği söylendi.
+- **Tümünü seç artık yalnızca konuşmayı seçiyor:** başlık, düğmeler ve yazı kutusu seçilmiyor; “Tümünü seç” uzun basılan mesajın tamamını seçiyor.
+
 ## Yayınlanmamış — 🧪 Proje geliştirici: test döngüsü ve imzalı APK (Android sürüm 51)
 
 - **🧪 Testleri çalıştır:** Python, Node ve Android projelerinin testleri GitHub Actions'ta çalışır. Kalan testler için BÖRÜ uygulama kodunu düzeltir ve yeniden dener (en fazla 3 tur).

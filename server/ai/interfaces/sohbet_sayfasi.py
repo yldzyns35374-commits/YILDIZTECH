@@ -27,6 +27,9 @@ SOHBET_HTML = """
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { height: 100%; margin: 0; }
+    /* Seçim yalnızca konuşmada: başlık, düğmeler, yazı kutusu seçilmez */
+    body { -webkit-user-select: none; user-select: none; }
+    .msg .metin, .msg .metin *, input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
     body {
       background: var(--gece); color: var(--yazi);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -2145,6 +2148,7 @@ SOHBET_HTML = """
       if (son.kod_projesi_indir) projeIndir(son.kod_projesi_indir);
       const kutu = document.createElement('div');
       kutu.className = 'oneriler';
+      if (son.zip_sec) projeDugmesi(kutu, '📦 Zip dosyasını seç', () => $('belge-dosya').click());
       if (son.kod_projesi && !son.kod_projesi_is) {
         projeDugmesi(kutu, '🚀 Hepsini uygula', () => { kutu.remove(); projeKomut('hepsi'); });
         projeDugmesi(kutu, '📦 Zip olarak ver', () => projeKomut('zip'));
@@ -3086,6 +3090,24 @@ SOHBET_HTML = """
     document.body.appendChild(alintiDugme);
     let secilen = '';
     function alintiDugmesiniGizle() { alintiDugme.hidden = true; secilen = ''; }
+    // “Tümünü seç” bütün sayfayı seçmesin: seçim, uzun basılan mesajla sınırlanır
+    let secimMesaji = null;
+    const mesajMetni = (d) => { const e = d && (d.nodeType === 1 ? d : d.parentElement); return e && e.closest ? e.closest('.msg .metin') : null; };
+    document.addEventListener('pointerdown', (e) => { const m = mesajMetni(e.target); if (m) secimMesaji = m; }, true);
+    document.addEventListener('contextmenu', (e) => { const m = mesajMetni(e.target); if (m) secimMesaji = m; }, true);
+    function secimiSinirla() {
+      const sec = window.getSelection();
+      if (!sec || !sec.rangeCount || sec.isCollapsed) return;
+      const ae = document.activeElement;
+      if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return;
+      const r = sec.getRangeAt(0);
+      const ortak = mesajMetni(r.commonAncestorContainer);
+      if (ortak) { secimMesaji = ortak; return; }
+      const hedef = (secimMesaji && document.contains(secimMesaji) && secimMesaji)
+        || mesajMetni(sec.focusNode) || mesajMetni(sec.anchorNode);
+      if (hedef) sec.selectAllChildren(hedef); else sec.removeAllRanges();
+    }
+    document.addEventListener('selectionchange', secimiSinirla);
     function secimiDenetle() {
       const sec = window.getSelection();
       if (!sec || !sec.rangeCount || sec.isCollapsed) { alintiDugmesiniGizle(); return; }

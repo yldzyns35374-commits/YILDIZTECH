@@ -1231,6 +1231,35 @@ def cikti_zip(proje: Proje, durum: dict) -> tuple[str, bytes]:
 _SAYI = r"(\d{1,3})"
 
 
+_ZIP_YONLENDIR = re.compile(
+    r"\bzip\w*\b.*\b(gelistir|duzenle|duzelt|yukle|apk|incele|iyilestir)\w*"
+    r"|\b(gelistir|duzenle|duzelt|yukle|incele|iyilestir)\w*\b.*\bzip\w*"
+    r"|^(bana )?(apk|imzali apk) (yap|derle|olustur|uret)\w*\W*$"
+    r"|\b(projemi|projeyi|uygulamami) (gelistir|duzenle|duzelt|apk)\w*"
+)
+
+
+def zip_yonlendirmesi_mi(metin: str) -> bool:
+    """Proje yokken zip/APK isteği mi? (o zaman ataçtan zip seçmesi söylenir)."""
+    n = normalize(metin)
+    if re.search(
+        r"\b(python|java|kotlin|javascript|bash|powershell|kutuphane|modul|komut satiri)", n
+    ):
+        return False  # “python'da zip nasıl açılır” gibi kod soruları
+    return 0 < len(n) < 200 and bool(_ZIP_YONLENDIR.search(n))
+
+
+ZIP_YONLENDIRME = (
+    "📦 Elbette! Projeni zip olarak buraya yükle: aşağıdaki **“📦 Zip dosyasını seç”** düğmesine "
+    "bas (ya da yazı kutusundaki 📎 ataç → “📄 Belge ya da 📦 proje”). İstersen zip'le birlikte "
+    "ne istediğini de yaz (ör. “bunu geliştir”, “APK yap”).\n\n"
+    "Sonra projeyi açıp **yapılacaklar listesi** çıkarırım, maddeleri uygularım, geliştirilmiş "
+    "zip'i geri veririm; Android projesiyse GitHub'da **APK derlerim** (derleme hatası olursa "
+    "kendim düzeltirim). GitHub'daki bir depoyu da “github.com/sahip/depo bunu geliştir” "
+    "diyerek verebilirsin."
+)
+
+
 def komut_coz(metin: str) -> tuple[str, object] | None:
     """Proje yüklü sohbette mesajın proje komutu olup olmadığını çözer."""
     n = normalize(metin)

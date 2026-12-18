@@ -1159,7 +1159,11 @@ def kisisel_bilgi(bilgi_id: int):
 
 def _kod_projesi_komutu(s: "_Soru") -> Reply | None:
     """Sohbette zip olarak yüklenmiş bir proje varsa proje komutlarını çalıştırır."""
-    if s.gecici is not None or s.yeniden or not proje_gelistir.ProjeDeposu().var_mi(s.sohbet_id):
+    if s.gecici is not None or s.yeniden:
+        return None
+    if not proje_gelistir.ProjeDeposu().var_mi(s.sohbet_id):
+        if proje_gelistir.zip_yonlendirmesi_mi(s.metin):
+            return Reply(proje_gelistir.ZIP_YONLENDIRME, ek={"zip_sec": True})
         return None
     k = proje_gelistir.komut_coz(s.metin)
     return _kod_projesi_islem(s.sohbet_id, k[0], k[1], kaydet=False) if k else None
