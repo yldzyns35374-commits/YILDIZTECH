@@ -19,9 +19,18 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric, Android çerçeve jar'larını (~100 MB) test sırasında indirir. Maven Central
+      # zaman zaman istekleri reddediyor (HTTP 429 / IOException); bu yüzden önbelleğe alınır
+      # ve Google'ın Maven Central aynası kullanılır.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.14.1-android-all
       # ubuntu-latest imajında Android SDK hazır gelir (ANDROID_HOME).
-      # boru-core testleri + iki uygulamanın lint ve APK derlemesi.
-      - run: ./gradlew --no-daemon test lintDebug assembleDebug
+      # boru-core testleri, Robolectric bileşen testleri, iki uygulamanın lint ve APK derlemesi.
+      - run: >-
+          ./gradlew --no-daemon test lintDebug assembleDebug
+          -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
       - uses: actions/upload-artifact@v4
         with:
           name: turkos-debug-apk
