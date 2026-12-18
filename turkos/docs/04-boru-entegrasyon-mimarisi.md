@@ -392,3 +392,22 @@ kendisi almaz:
    Birden çok eşleşmede kullanıcı listeden seçer. Eşleşme yoksa bilgi verilir.
 5. `*` veya `#` içeren rehber numaraları (USSD/MMI) elenir. Uluslararası numaralar için
    yalnızca baştaki `+` kabul edilir. Launcher bu ekrandan çevirici dışında bir eylem kabul etmez (testli).
+
+## 4.11 Takvim okuma (V3) ✅ kodda, testli; cihazda doğrulanmadı
+
+"bugün takvimimde ne var", "yarınki randevularım", "öbür gün ajandamda ne var",
+"bu hafta etkinliklerim neler":
+
+1. Çekirdek gün aralığını kuralla çıkarır (bugün/yarın/öbür gün; "bu hafta" = önümüzdeki 7 gün)
+   ve `KISISEL_VERI` yetkisini ister. Niyet modelinden gelen gün bilgisiz takvim isteği "bugün" sayılır.
+2. Onaylanınca Launcher BoruService'in `TakvimActivity` ekranını açar. Yetki orada **yeniden**
+   denetlenir, ardından Android'in `READ_CALENDAR` izni istenir. Takvime yazma izni yoktur;
+   "takvime ekle/sil/iptal et" komutları "desteklenmiyor" yanıtı alır.
+3. `CalendarContract.Instances` tablosundan yalnızca **başlık, başlangıç, bitiş, tüm gün**
+   sütunları okunur. Konum, katılımcı ve açıklama okunmaz. Hiçbir şey saklanmaz, ağa gitmez.
+4. `TakvimOzeti` (çekirdek, testli) etkinlikleri seçili günlere süzer ve Türkçe bir liste yapar.
+   Tüm gün etkinlikleri Android'de UTC gece yarısıyla saklandığı için tarihleri UTC'de
+   değerlendirilir; böylece İstanbul'da (UTC+3) bir gün kayması olmaz. En çok 10 satır gösterilir.
+   Başlıklardaki denetim ve yön değiştiren karakterler temizlenir.
+5. Sonuç **yalnızca bilgidir**: Launcher bu ekrandan gelen eylem içeren bir yanıtı yürütmez (testli).
+

@@ -112,14 +112,20 @@ class BoruOturumu(
                     else -> goster(etkinlik.getString(R.string.yanit_bozuk), bekleyenSesli)
                 }
             }
-            ISTEK_BULUT, ISTEK_GORUNTU -> {
+            ISTEK_BULUT, ISTEK_GORUNTU, ISTEK_TAKVIM -> {
                 val yanit = if (sonuc == Activity.RESULT_OK) veri?.extras?.boruYanit() else null
                 when {
                     sonuc != Activity.RESULT_OK -> goster(
-                        etkinlik.getString(if (istek == ISTEK_BULUT) R.string.bulut_gonderilmedi else R.string.goruntu_vazgecildi),
+                        etkinlik.getString(
+                            when (istek) {
+                                ISTEK_BULUT -> R.string.bulut_gonderilmedi
+                                ISTEK_TAKVIM -> R.string.takvim_vazgecildi
+                                else -> R.string.goruntu_vazgecildi
+                            },
+                        ),
                         bekleyenSesli,
                     )
-                    // Bulut ve görüntü sonuçları YALNIZCA bilgidir; eylem içeren bir yanıt asla yürütülmez
+                    // Bulut, görüntü ve takvim sonuçları YALNIZCA bilgidir; eylem içeren bir yanıt asla yürütülmez
                     // (ör. karekoddaki bir bağlantı ya da ele geçirilmiş bir sunucu cihazda işlem yaptıramaz).
                     yanit is Yanit.Bilgi -> goster(yanit.mesaj, bekleyenSesli)
                     else -> goster(etkinlik.getString(R.string.yanit_bozuk), bekleyenSesli)
@@ -186,6 +192,10 @@ class BoruOturumu(
             baslatSonuclu(BoruAdresi.rehber(eylem.ad), ISTEK_REHBER)
             return
         }
+        if (eylem is Eylem.TakvimOku) {
+            baslatSonuclu(BoruAdresi.takvim(eylem.ilkGun, eylem.gunSayisi), ISTEK_TAKVIM)
+            return
+        }
         if (eylem is Eylem.GoruntuIncele) {
             baslatSonuclu(BoruAdresi.goruntu(eylem.kaynak), ISTEK_GORUNTU)
             return
@@ -205,7 +215,8 @@ class BoruOturumu(
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
             // ACTION_DIAL: yalnızca numara yazılır, aramayı kullanıcı başlatır. CALL_PHONE izni yok.
             is Eylem.NumaraCevir -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", eylem.numara, null))
-            Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol, is Eylem.GoruntuIncele, is Eylem.RehberdenAra -> null
+            Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol, is Eylem.GoruntuIncele, is Eylem.RehberdenAra,
+            is Eylem.TakvimOku -> null
         }
         try {
             if (niyet == null) throw ActivityNotFoundException()
@@ -256,5 +267,6 @@ class BoruOturumu(
         const val ISTEK_BULUT = 12
         const val ISTEK_GORUNTU = 13
         const val ISTEK_REHBER = 14
+        const val ISTEK_TAKVIM = 15
     }
 }

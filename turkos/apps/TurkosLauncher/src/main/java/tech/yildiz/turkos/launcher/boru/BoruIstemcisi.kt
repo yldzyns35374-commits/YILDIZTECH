@@ -35,6 +35,11 @@ object BoruAdresi {
     const val REHBER = "tech.yildiz.turkos.boru.servis.RehberActivity"
     const val EK_REHBER_AD = "boru.rehber_ad"
     fun rehber(ad: String) = Intent().setClassName(PAKET, REHBER).putExtra(EK_REHBER_AD, ad)
+    const val TAKVIM = "tech.yildiz.turkos.boru.servis.TakvimActivity"
+    const val EK_TAKVIM_ILK_GUN = "boru.takvim_ilk_gun"
+    const val EK_TAKVIM_GUN_SAYISI = "boru.takvim_gun_sayisi"
+    fun takvim(ilkGun: Int, gunSayisi: Int) = Intent().setClassName(PAKET, TAKVIM)
+        .putExtra(EK_TAKVIM_ILK_GUN, ilkGun).putExtra(EK_TAKVIM_GUN_SAYISI, gunSayisi)
     fun bulutOnizleme(kimlik: String) = Intent().setClassName(PAKET, BULUT_ONIZLEME).putExtra(EK_BULUT_KIMLIK, kimlik)
 }
 

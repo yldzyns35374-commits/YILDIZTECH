@@ -303,4 +303,12 @@ class BoruAsistanTest {
         kapi.kullaniciOnayladi(Yetki.KISISEL_VERI)
         assertEquals(Eylem.RehberdenAra("annemi"), (asistan.isle("annemi ara", emptyList()) as Yanit.Yurut).eylem)
     }
+
+    @Test
+    fun takvimKisiselVeriOnayiIster() {
+        assertEquals(Yetki.KISISEL_VERI, (asistan.isle("yarın takvimimde ne var", emptyList()) as Yanit.OnayGerekli).yetki)
+        kapi.kullaniciOnayladi(Yetki.KISISEL_VERI)
+        assertEquals(Eylem.TakvimOku(1, 1), (asistan.isle("yarın takvimimde ne var", emptyList()) as Yanit.Yurut).eylem)
+        assertEquals(Eylem.TakvimOku(0, 1), (asistan.isle("takvimim", emptyList()) as Yanit.Yurut).eylem)
+    }
 }

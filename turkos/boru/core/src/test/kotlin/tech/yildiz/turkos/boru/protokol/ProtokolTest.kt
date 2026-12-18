@@ -26,7 +26,16 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.GoruntuIncele(GoruntuKaynagi.GALERI), "galeri"),
         Yanit.Yurut(Eylem.RehberdenAra("annemi"), "rehber"),
         Yanit.Yurut(Eylem.NumaraCevir("+905551112233"), "uluslararası"),
+        Yanit.Yurut(Eylem.TakvimOku(1, 1), "takvim"),
     )
+
+    @Test
+    fun takvimAraligiSinirli() {
+        val m = Protokol.kodla(Yanit.Yurut(Eylem.TakvimOku(0, 7), "x")).toMutableMap()
+        for ((alan, deger) in listOf("gun_sayisi" to "8", "gun_sayisi" to "0", "ilk_gun" to "7", "ilk_gun" to "-1", "ilk_gun" to "x")) {
+            assertNull("$alan=$deger", Protokol.coz(m.toMutableMap().also { it[alan] = deger }))
+        }
+    }
 
     @Test
     fun rehberAdiSinirliVeArtiYalnizcaBasta() {

@@ -90,6 +90,14 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 4. Aynı adlı iki kişi → seçim listesi; seçilen numara çeviricide ✔.
 5. BÖRÜ İzinleri → denetim kaydında "rehber ekranı" satırı ✔.
 
+### Takvim elle kabul testleri (cihazda)
+
+1. "bugün takvimimde ne var" → BÖRÜ kişisel veri onayı; "Hayır" → takvim okunmaz ✔.
+2. Onay → Android takvim izni sorulur; reddedilirse "Takvim izni verilmedi" ✔.
+3. Bugüne saatli ve tüm gün etkinlik ekle → ikisi de doğru günde, saatler yerel saatle ✔.
+4. "yarın takvimimde ne var" bugünün etkinliğini göstermez ✔.
+5. "takvime toplantı ekle" → desteklenmiyor; takvim değişmez ✔.
+
 ### V1 kabul testleri (Cuttlefish'te, elle sonra otomatik)
 
 1. İmaj açılır; ilk açılışta sistem dili Türkçe, saat dilimi Europe/Istanbul.
@@ -112,6 +120,7 @@ ayarları" ekranında `https://...` adresi, kullanıcı adı ve şifre girilir.
 | Mikrofon | Arka planda dinleme, sesin habersiz buluta gitmesi | Bas-konuş, ekran görünmezse iptal; ağ tanıma ayrı onay | V2 ✅ |
 | Bulut | Verinin habersiz gönderilmesi, önizlenenden farklı metnin gitmesi, sunucunun cihazda eylem yaptırması, anahtar sızıntısı | Varsayılan kapalı hassas yetki + her gönderimde önizleme; metin servisin kuyruğundan, tek kullanımlık kimlikle; yanıt yalnızca bilgi; internet izni yalnızca ayrı `BoruBulut` APK'sında; yalnızca https, yönlendirme yok. Sunucu şifresi Keystore AES-GCM ile şifreli; Keystore yoksa kaydedilmez | V3 ✅ (Keystore cihazda ⏳) |
 | Rehber | Rehberin izinsiz okunması, toplu dışarı aktarılması, rehberdeki USSD kodunun çeviriciye gitmesi | KISISEL_VERI + Android READ_CONTACTS (ikisi de kullanıcı onayı), yalnızca ad+numara sütunu, bellekte eşleştirme, saklama/ağ yok, `*`/`#` elenir, yalnızca çevirici açılır | V3 ✅ |
+| Takvim | Takvimin izinsiz okunması, ayrıntıların (konum, katılımcı) sızması, takvimin değiştirilmesi, başlıkla ekran sahteciliği | KISISEL_VERI + Android READ_CALENDAR, yalnızca başlık/zaman sütunları, yazma izni yok, saklama/ağ yok, başlıklar temizlenir, sonuç yalnızca bilgi | V3 ✅ |
 | Kamera / fotoğraflar | Görüntünün izinsiz alınması, saklanması; karekoddaki zararlı bağlantının açılması | BÖRÜ'de CAMERA/depolama izni yok: sistem kamera uygulaması ve seçici, kullanıcı başlatır; KAMERA/DOSYA yetkisi her seferinde denetlenir; görüntü yalnızca bellekte, dosya hemen silinir; karekod içeriği yalnızca metin, bağlantı açılmaz, Wi-Fi şifresi gösterilmez | V3 ✅ |
 | Sistem imajı | Kurcalanmış imaj/önyükleme | Android Verified Boot (AVB) kendi anahtarlarımızla, kilitli önyükleyici | V5 |
 | Güncellemeler | Sahte veya eski (downgrade) güncelleme | İmzalı OTA, A/B bölümler, geri alma koruması (rollback index) | V5 |

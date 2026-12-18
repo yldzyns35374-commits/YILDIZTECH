@@ -22,7 +22,7 @@ class NiyetModeliTest {
 
     /** Cihazda bir şey yapan ya da bilgi veren komut ("desteklenmiyor", "bulunamadı" eylem değildir). */
     private fun Komut.eylemMi() = this is Komut.UygulamaAc || this is Komut.AyarAc || this is Komut.AlarmKur ||
-        this is Komut.ZamanlayiciKur || this is Komut.NumaraCevir || this is Komut.Medya || this is Komut.KisiselVeri ||
+        this is Komut.ZamanlayiciKur || this is Komut.NumaraCevir || this is Komut.Medya || this is Komut.KisiselVeri || this is Komut.TakvimOku ||
         this == Komut.SaatSoyle || this == Komut.TarihSoyle
 
     /** Eğitim etiketini sistem koduna çevirir (sayı/ad gerektirenler yalnızca niyet düzeyinde karşılaştırılır). */
@@ -34,6 +34,7 @@ class NiyetModeliTest {
         is Komut.AyarAc -> "ayar:${k.ayar.name}"
         is Komut.Medya -> "medya:${k.islem.name}"
         is Komut.KisiselVeri -> "kisisel:${k.ne}"
+        is Komut.TakvimOku -> "kisisel:takvim"
         Komut.SaatSoyle -> "saat"
         Komut.TarihSoyle -> "tarih"
         else -> "anlamadim"

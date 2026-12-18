@@ -67,5 +67,9 @@
     <string name="rehber_android_izni_yok">Rehber izni verilmedi; numarayı söyleyebilirsin, ör. "0555 123 45 67'yi ara".</string>
     <string name="rehber_okunamadi">Rehber okunamadı.</string>
     <string name="rehber_bulunamadi">Rehberde "%1$s" ile eşleşen biri bulamadım.</string>
+    <string name="takvim_bakiliyor">Takvime bakılıyor… Takvim yalnızca bu cihazda okunur, saklanmaz.</string>
+    <string name="takvim_gecersiz">Takvim isteği geçersiz.</string>
+    <string name="takvim_android_izni_yok">Takvim izni verilmedi; takvimine bakamadım.</string>
+    <string name="takvim_okunamadi">Takvim okunamadı.</string>
     <string name="rehber_sec">"%1$s" için kimi arayayım?</string>
 </resources>

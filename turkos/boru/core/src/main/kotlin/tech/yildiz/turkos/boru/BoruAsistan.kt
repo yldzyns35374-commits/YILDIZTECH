@@ -50,6 +50,12 @@ sealed class Eylem {
 
     /** BoruService'in görüntü ekranını açar; yetki orada yeniden denetlenir, sonuç yalnızca bilgidir. */
     data class GoruntuIncele(val kaynak: GoruntuKaynagi) : Eylem()
+
+    /**
+     * BoruService'in takvim ekranını açar: yetki orada yeniden denetlenir, Android takvim izni istenir,
+     * yalnızca başlık ve saat okunur, sonuç yalnızca bilgidir.
+     */
+    data class TakvimOku(val ilkGun: Int, val gunSayisi: Int) : Eylem()
 }
 
 /** BÖRÜ'nün bir komuta cevabı. */
@@ -188,7 +194,9 @@ class BoruAsistan(
             is Komut.Medya -> yetkiyle(Yetki.MEDYA_KONTROL, "$cagiran: medya ${k.islem.name}") {
                 Yanit.Yurut(Eylem.MedyaKontrol(k.islem), "${k.islem.ad}.")
             }
-            is Komut.KisiselVeri -> yetkiyle(Yetki.KISISEL_VERI, "$cagiran: kişisel veri ${k.ne}") {
+            is Komut.TakvimOku -> takvimOku(k.ilkGun, k.gunSayisi, cagiran)
+            // Niyet modeli takvim isteğini gün bilgisi olmadan verir: bugün
+            is Komut.KisiselVeri -> if (k.ne == "takvim") takvimOku(0, 1, cagiran) else yetkiyle(Yetki.KISISEL_VERI, "$cagiran: kişisel veri ${k.ne}") {
                 Yanit.Bilgi("İznin kayıtlı. ${k.ne.replaceFirstChar { it.titlecase(tr) }} okuma özelliği henüz geliştirilmedi (V3).")
             }
             Komut.SesliDinleme -> Yanit.Yurut(Eylem.SesliDinlemeBaslat, "Dinliyorum…")
@@ -273,6 +281,15 @@ class BoruAsistan(
         return Yanit.Bilgi(genel + ozel)
     }
 
+    // Takvim kişisel veridir: KISISEL_VERI onayı + (BoruService ekranında) Android takvim izni
+    private fun takvimOku(ilkGun: Int, gunSayisi: Int, cagiran: String): Yanit =
+        yetkiyle(Yetki.KISISEL_VERI, "$cagiran: takvim okuma") {
+            Yanit.Yurut(
+                Eylem.TakvimOku(ilkGun.coerceIn(0, TAKVIM_AZAMI_ILK_GUN), gunSayisi.coerceIn(1, TAKVIM_AZAMI_GUN)),
+                "Takvime bakıyorum…",
+            )
+        }
+
     private inline fun yetkiyle(yetki: Yetki, neden: String, devam: () -> Yanit): Yanit =
         if (kapi.kontrol(yetki, neden)) {
             devam()
@@ -285,6 +302,8 @@ class BoruAsistan(
         fun goruntuYetkisi(kaynak: GoruntuKaynagi) = if (kaynak == GoruntuKaynagi.KAMERA) Yetki.KAMERA else Yetki.DOSYA
 
         const val REHBER_AD_SINIRI = 60
+        const val TAKVIM_AZAMI_ILK_GUN = 6
+        const val TAKVIM_AZAMI_GUN = 7
 
         /** Modele gönderilen kullanıcı metninin üst sınırı (karakter). */
         const val MODEL_GIRDI_SINIRI = 500

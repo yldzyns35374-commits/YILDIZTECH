@@ -48,6 +48,9 @@ sealed class Komut {
     data class NumaraCevir(val numara: String) : Komut()
     data class Medya(val islem: MedyaIslem) : Komut()
     data class IsimleArama(val ad: String) : Komut()
+
+    /** Takvimden okuma: bugünden [ilkGun] gün sonra başlayan [gunSayisi] gün. Takvime yazma YOKTUR. */
+    data class TakvimOku(val ilkGun: Int, val gunSayisi: Int) : Komut()
     /** [metin] kullanıcının özgün yazımıyla (normalize edilmemiş) saklanır. */
     data class Hatirla(val metin: String, val ozel: Boolean) : Komut()
     data object HafizaGoster : Komut()
@@ -138,6 +141,7 @@ object KomutCozumleyici {
         if ("dinle" in n || "sesli komut" in n) return Komut.SesliDinleme
         medyaCoz(n, kelimeler)?.let { return Komut.Medya(it) }
 
+        takvimCoz(n, kelimeler)?.let { return it }
         KISISEL.firstOrNull { (anahtar, _) -> kelimeIceriyor(n, anahtar) }?.let {
             return Komut.KisiselVeri(it.second)
         }
@@ -258,6 +262,27 @@ object KomutCozumleyici {
         val galeri = gorsel && !kameraIle && !var_("cek")
         return Komut.GoruntuIncele(if (galeri) GoruntuKaynagi.GALERI else GoruntuKaynagi.KAMERA)
     }
+
+    /**
+     * "bugün takvimimde ne var", "yarınki randevularım", "bu hafta ajandamda neler var".
+     * "takvim uygulamasını aç" uygulama açmadır; "takvime ekle" desteklenmez (yalnızca okuma).
+     */
+    private fun takvimCoz(n: String, k: List<String>): Komut? {
+        if (k.none { w -> TAKVIM_KOKLERI.any { w.startsWith(it) } } || k.any { it.startsWith("uygulama") }) return null
+        if (k.any { w -> TAKVIM_YAZMA.any { w.startsWith(it) } }) {
+            return Komut.Desteklenmiyor("BÖRÜ takvimi yalnızca okur; etkinlik ekleme ya da silme henüz yok.")
+        }
+        val ilk = when {
+            "obur gun" in n || "obur gune" in n || "ertesi gun" in n || "yarindan sonra" in n -> 2
+            k.any { it.startsWith("yarin") } -> 1
+            else -> 0
+        }
+        val hafta = "bu hafta" in n || "haftaki" in n || "hafta boyunca" in n || "onumuzdeki gunler" in n
+        return Komut.TakvimOku(if (hafta) 0 else ilk, if (hafta) 7 else 1)
+    }
+
+    private val TAKVIM_KOKLERI = listOf("takvim", "ajanda", "randevu", "etkinlik")
+    private val TAKVIM_YAZMA = listOf("ekle", "olustur", "kaydet", "sil", "iptal", "degistir")
 
     /** "112 yi ara", "0555 123 45 67 ara" → numara; "annemi ara" → isimle arama. */
     private fun aramaCoz(n: String, kelimeler: List<String>): Komut? {

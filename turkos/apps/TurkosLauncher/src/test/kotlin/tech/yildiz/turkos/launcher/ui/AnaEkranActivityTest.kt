@@ -245,4 +245,27 @@ class AnaEkranActivityTest {
         assertEquals(Intent.ACTION_DIAL, cevirici.action)
         assertEquals("tel:05551112233", cevirici.data.toString())
     }
+
+    // --- Takvim ---
+
+    @Test
+    fun takvimSonucuYalnizcaBilgi() {
+        sesliYanit(Yanit.Yurut(Eylem.TakvimOku(1, 1), "Takvime bakıyorum…"), "yarın takvimimde ne var")
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.TAKVIM, acilan.intent.component?.className)
+        assertEquals(1, acilan.intent.getIntExtra(BoruAdresi.EK_TAKVIM_ILK_GUN, -1))
+        assertEquals(1, acilan.intent.getIntExtra(BoruAdresi.EK_TAKVIM_GUN_SAYISI, -1))
+        assertEquals(BoruOturumu.ISTEK_TAKVIM, acilan.requestCode)
+        val sahte = Intent().putExtras(bundle(Yanit.Yurut(Eylem.NumaraCevir("05551234567"), "x")))
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, sahte)
+        ShadowLooper.idleMainLooper()
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.yanit_bozuk)))
+
+        sesliYanit(Yanit.Yurut(Eylem.TakvimOku(0, 1), "x"), "takvimim")
+        val ikinci = sonucBekleyenBaslatma()
+        shadowOf(etkinlik).receiveResult(ikinci.intent, Activity.RESULT_OK, Intent().putExtras(bundle(Yanit.Bilgi("Bugün 1 etkinlik var"))))
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitAlani, yanitAlani.contains("Bugün 1 etkinlik var"))
+    }
 }

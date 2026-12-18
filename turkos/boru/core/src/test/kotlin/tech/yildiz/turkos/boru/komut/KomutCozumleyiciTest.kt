@@ -69,6 +69,18 @@ class KomutCozumleyiciTest {
     }
 
     @Test
+    fun takvimOkumaGunleriyle() {
+        assertEquals(Komut.TakvimOku(0, 1), coz("bugün takvimimde ne var"))
+        assertEquals(Komut.TakvimOku(0, 1), coz("takvimimi aç"))
+        assertEquals(Komut.TakvimOku(1, 1), coz("yarınki randevularım neler"))
+        assertEquals(Komut.TakvimOku(2, 1), coz("öbür gün ajandamda ne var"))
+        assertEquals(Komut.TakvimOku(0, 7), coz("bu hafta etkinliklerim neler"))
+        assertTrue(coz("takvime toplantı ekle") is Komut.Desteklenmiyor)
+        assertTrue(coz("yarınki randevuyu iptal et") is Komut.Desteklenmiyor)
+        assertEquals(Komut.UygulamaBulunamadi("takvim"), coz("takvim uygulamasını aç"))
+    }
+
+    @Test
     fun alarmSaatleri() {
         assertEquals(Komut.AlarmKur(7, 0), coz("sabah 7'de alarm kur"))
         assertEquals(Komut.AlarmKur(7, 30), coz("7:30'a alarm kur"))

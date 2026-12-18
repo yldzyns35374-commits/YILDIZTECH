@@ -31,6 +31,11 @@
       SONRA istenir; yalnızca ad + numara okunur. Rehbere yazma izni YOKTUR.
     -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!--
+      Takvim okuma ("bugün takvimimde ne var"): yalnızca TakvimActivity'de, KISISEL_VERI onayından
+      SONRA istenir; yalnızca başlık ve saat okunur. Takvime yazma izni YOKTUR.
+    -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <queries>
         <!-- "WhatsApp'ı aç" için kurulu uygulamaların adlarını görmek -->
@@ -99,6 +104,13 @@
 
         <activity
             android:name=".RehberActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="tech.yildiz.turkos.permission.BORU"
+            android:theme="@style/BoruPencere" />
+
+        <activity
+            android:name=".TakvimActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:permission="tech.yildiz.turkos.permission.BORU"

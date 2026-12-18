@@ -53,6 +53,9 @@ object Protokol {
                     Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
                     is Eylem.GoruntuIncele -> { m["eylem"] = "goruntu"; m["kaynak"] = e.kaynak.kod }
                     is Eylem.RehberdenAra -> { m["eylem"] = "rehber"; m["ad"] = e.ad }
+                    is Eylem.TakvimOku -> {
+                        m["eylem"] = "takvim"; m["ilk_gun"] = e.ilkGun.toString(); m["gun_sayisi"] = e.gunSayisi.toString()
+                    }
                 }
             }
         }
@@ -99,6 +102,15 @@ object Protokol {
         "dinle" -> Eylem.SesliDinlemeBaslat
         "goruntu" -> GoruntuKaynagi.kodla(m["kaynak"])?.let { Eylem.GoruntuIncele(it) }
         "rehber" -> m["ad"]?.takeIf { it.isNotBlank() && it.length <= BoruAsistan.REHBER_AD_SINIRI }?.let { Eylem.RehberdenAra(it) }
+        "takvim" -> {
+            val i = m["ilk_gun"]?.toIntOrNull()
+            val g = m["gun_sayisi"]?.toIntOrNull()
+            if (i != null && g != null && i in 0..BoruAsistan.TAKVIM_AZAMI_ILK_GUN && g in 1..BoruAsistan.TAKVIM_AZAMI_GUN) {
+                Eylem.TakvimOku(i, g)
+            } else {
+                null
+            }
+        }
         else -> null
     }
 
