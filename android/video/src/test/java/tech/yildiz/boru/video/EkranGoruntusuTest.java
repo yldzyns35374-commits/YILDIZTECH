@@ -204,6 +204,21 @@ public class EkranGoruntusuTest {
         cagir(a, "projeDegisti", new Class<?>[]{});
         cagir(a, "aracGoster", new Class<?>[]{String.class}, "muzik");
         kaydet(a, "29-ritim");
+        // 0.9.0: ses dalgası, kategorili ve hareketli çıkartmalar
+        float[] dalga = new float[2000];
+        for (int i = 0; i < dalga.length; i++) dalga[i] = (float) (0.35 + 0.3 * Math.abs(Math.sin(i / 7.0)) + 0.35 * ((i % 12) == 0 ? 1 : 0));
+        Dalga.koy(p.muzik, dalga);
+        Dalga.koy(kayit.uri, dalga);
+        Katman kalp = Katman.cikartma("❤️");
+        kalp.surekli = "nabiz";
+        ilk.katmanlar.add(kalp);
+        kf.setInt(a, ilk.katmanlar.size() - 1);
+        java.lang.reflect.Field cg = AnaEkran.class.getDeclaredField("cikartmaGrubu");
+        cg.setAccessible(true);
+        cg.setInt(a, 2);
+        cagir(a, "projeDegisti", new Class<?>[]{});
+        cagir(a, "aracGoster", new Class<?>[]{String.class}, "cikartma");
+        kaydet(a, "30-cikartma");
         Taslaklar.kaydet(a, p);
         Proje p2 = new Proje();
         p2.klipler.add(new Klip(Uri.parse("content://x/4"), 0, 1080, 1350, false, kare(0xFFF7971E, 0xFFFFD200), true));

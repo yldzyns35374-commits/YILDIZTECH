@@ -45,6 +45,14 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.9.0 ile gelenler
+
+- **〰️ Ses dalgası:** dosyanın sesi bir kez çözülür (10 ms RMS → 40 ms tepe, karekök sıkıştırma),
+  müzik satırında kullanılan bölüm tekrarıyla, ses kliplerinde ve video kartlarının altında çizilir.
+- **🐺 Çıkartma kategorileri** ve **🔁 sürekli hareket** (Katman.surekli; anim() beşinci değer
+  olarak dönme açısını verir, ölçek ve kayma da etkilenir).
+- **↔️ Sürükleyerek sıralama:** klip kartına basılı tut (350 ms), sürükle, bırak.
+
 ## 0.8.0 ile gelenler
 
 - **🥁 Ritim:** müzik seçilince ses MediaCodec ile çözülür, 10 ms'lik enerji zarfından başlangıç
@@ -154,7 +162,7 @@ anahtarıyla imzalanır.
 
 `./gradlew :video:testReleaseUnitTest` Robolectric ile arayüzü çizer ve
 `android/video/build/ekran/*.png` dosyalarını üretir (yalnızca göz kontrolü; video oynatılmaz).
-Örnek: [0.8.0](boru-video/ekran-0.8.0.jpg), [0.7.0](boru-video/ekran-0.7.0.jpg), [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
+Örnek: [0.9.0](boru-video/ekran-0.9.0.jpg), [0.8.0](boru-video/ekran-0.8.0.jpg), [0.7.0](boru-video/ekran-0.7.0.jpg), [0.6.0](boru-video/ekran-0.6.0.jpg), [0.5.0](boru-video/ekran-0.5.0.jpg), [0.3.0](boru-video/ekran-0.3.0.jpg), [0.2.0](boru-video/ekran-0.2.0.jpg).
 
 ## Bilinen sınırlar (0.6.0)
 

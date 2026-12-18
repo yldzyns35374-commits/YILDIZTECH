@@ -199,6 +199,38 @@ _RITIM = re.compile(
     r"|müzi(?:ğe|kle)\s+(?:senkron\w*|eşle\w*|uyumlu\s+kes\w*)"
     r"|(?:her|iki|2|dört|4)\s+vuruşta(?:\s+bir)?\s+(?:kes|geç|değiş)\w*"
 )
+# Çıkartmalar (BÖRÜ Video'daki Katman.CIKARTMA_GRUPLARI içinde bulunanlar)
+CIKARTMALAR = {
+    "🌙": r"ay\s+yıldız|hilal|ay(?=\s)",
+    "❤️": r"kalp",
+    "🔥": r"ateş|alev",
+    "⭐": r"yıldız",
+    "🎉": r"konfeti|kutlama",
+    "🎂": r"pasta",
+    "🐺": r"kurt|börü",
+    "☀️": r"güneş",
+    "🌸": r"çiçek",
+    "😂": r"kahkaha|gülme",
+    "😀": r"gülen\s+yüz|gülücük|mutlu\s+yüz",
+    "😎": r"havalı|gözlüklü",
+    "👏": r"alkış",
+    "👍": r"beğen\w*|başparmak",
+    "🎵": r"müzik\s+notası|nota",
+    "📍": r"konum|yer\s+işareti",
+    "🇹🇷": r"bayrak|türk\s+bayrağı",
+    "🧿": r"nazar",
+    "☕": r"kahve|çay",
+    "🎈": r"balon",
+}
+_CIKARTMA_KELIME = re.compile(r"çıkartma\w*|emoji\w*|sticker\w*|ikon\w*")
+CIKARTMA_HAREKETLERI = {
+    "donme": r"dönen|dönsün|döner",
+    "sallanma": r"sallanan|sallansın",
+    "hoplama": r"zıplayan|hoplayan|zıplasın|hoplasın",
+    "suzulme": r"süzülen|uçuşan|süzülsün",
+    "titreme": r"titreyen|titresin",
+    "nabiz": r"hareketli|canlı|atan|nabız",
+}
 _VINYET = re.compile(
     r"vinyet\w*(?:\s+(?:ekle|yap|ver|koy)\w*)?|kenarlar(?:ı|ını)\s+(?:biraz\s+)?(?:karart|koyulaştır)\w*"
 )
@@ -333,6 +365,25 @@ def coz(metin: str) -> dict | None:
             if re.search(r"(?<!\w)(?:" + kalip + r")", low):
                 ayar["sablon"] = ad
                 break
+
+    # 🐺 çıkartma: "videoya hareketli kalp çıkartması ekle"
+    if (mk := _CIKARTMA_KELIME.search(low)) and re.search(r"ekle|koy|yapıştır|olsun", low):
+        on = low[: mk.start()]
+        for emoji, kalip in CIKARTMALAR.items():
+            if re.search(r"(?<!\w)(?:" + kalip + r")\w*\s*$", on.strip() + " ") or re.search(
+                r"(?<!\w)(?:" + kalip + r")(?:\w*)\s+(?:çıkartma|emoji|sticker|ikon)", low
+            ):
+                ayar["cikartma"] = emoji
+                break
+        if "cikartma" in ayar:
+            for ad, kalip in CIKARTMA_HAREKETLERI.items():
+                if re.search(r"(?<!\w)(?:" + kalip + r")", low):
+                    ayar["cikartma_hareket"] = ad
+                    low = re.sub(
+                        r"(?<!\w)(?:" + kalip + r")", " ", low
+                    )  # "zıplayan" efekt sayılmasın
+                    break
+            low = low.replace(mk.group(0), " ")
 
     # 🥁 ritme göre kes: "müziğin ritmine göre kes", "her vuruşta", "4 vuruşta bir"
     if m := _RITIM.search(low):
@@ -542,6 +593,16 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "cikartma" in ayar:
+        hareket = {
+            "nabiz": ", nabız gibi atan",
+            "donme": ", dönen",
+            "sallanma": ", sallanan",
+            "hoplama": ", hoplayan",
+            "suzulme": ", süzülen",
+            "titreme": ", titreyen",
+        }.get(ayar.get("cikartma_hareket", ""), "")
+        s.append(f"🐺 Çıkartma: {ayar['cikartma']}{hareket}")
     if "ritim" in ayar:
         adim = {1: "her vuruşta", 2: "2 vuruşta bir", 4: "4 vuruşta bir"}[ayar["ritim"]]
         s.append(f"🥁 Klipler müziğin ritmine göre kesilecek ({adim})")

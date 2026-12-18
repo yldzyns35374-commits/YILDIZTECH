@@ -787,6 +787,14 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 }
             }
             if ("doldur".equals(a.optString("kadraj"))) k.kadrajOlcek = doldurmaOlcegi(k);
+            if (a.has("cikartma") && k == yeniler.get(0)) {
+                Katman c = Katman.cikartma(a.optString("cikartma", "⭐"));
+                c.x = 0.6f;
+                c.y = 0.6f;
+                String h = a.optString("cikartma_hareket", "yok");
+                if (java.util.Arrays.asList(Katman.SUREKLILER).contains(h)) c.surekli = h;
+                k.katmanlar.add(c);
+            }
             if (a.has("yazi") && k == yeniler.get(0)) {
                 // yazı yalnızca ilk klibe (videonun başına) eklenir
                 Katman y = Katman.yazi(a.optString("yazi", ""), a.optString("yazi_konum", "alt"));
@@ -974,6 +982,15 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 });
             });
         }
+    }
+
+    /** 〰️ Dosyanın ses dalgası henüz yoksa arka planda çözülür; bitince çizelge yeniden çizilir. */
+    private void dalgaIste(Uri u) {
+        if (!Dalga.istenmeli(u)) return;
+        arka.execute(() -> {
+            Dalga.cozVeSakla(this, u);
+            ana.post(this::seridiCiz);
+        });
     }
 
     private String dosyaAdi(Uri u) {
@@ -1184,6 +1201,15 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             Cizelge.FilmSeridi film = new Cizelge.FilmSeridi(this);
             film.ayarla(k, pxSaniye);
             kart.addView(film, new FrameLayout.LayoutParams(-1, -1));
+            if (!k.resim && k.sesVar && !k.sessiz) {
+                // 〰️ klibin kendi sesi: kartın altında dalga
+                float[] dd = Dalga.hazir(k.uri);
+                if (dd == null) dalgaIste(k.uri);
+                else if (dd.length > 0) {
+                    Dalga.Cizgi dc = new Dalga.Cizgi(this, dd, o -> k.basMs + k.ciktidanKaynak(o), pxSaniye, 0xB3FFFFFF, true, dp(1));
+                    kart.addView(dc, new FrameLayout.LayoutParams(-1, dp(KART_DP) * 2 / 5, Gravity.BOTTOM));
+                }
+            }
             if (en > dp(70)) {
                 StringBuilder bilgi = new StringBuilder(sure(k.sureMs()));
                 if (k.egriVar()) bilgi.append(" · 📈");
@@ -1213,7 +1239,8 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 kart.setForeground(cerceve);
             }
             kart.setContentDescription("Klip " + (n + 1) + ", " + sure(k.sureMs()));
-            kart.setOnClickListener(v -> sec(sira));
+            kart.setOnClickListener(v -> sec(sira));   // erişilebilirlik (TalkBack) için
+            kart.setOnTouchListener(new KlipSurukle(sira, y));
             cizelge.addView(kart, yer(sol, y, en, dp(KART_DP)));
             if (n > 0) {
                 // her klip sınırında geçiş düğmesi: doluysa geçiş var, soluksa eklemek için dokun
@@ -1274,6 +1301,12 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     @Override public long uzunluk() { return x.sureMs; }
                     @Override public Object nesne() { return x; }
                 }));
+                float[] sd = Dalga.hazir(x.uri);
+                if (sd == null) dalgaIste(x.uri);
+                else if (sd.length > 0) {
+                    c.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                            c.getBackground(), new Dalga.Arka(sd, o -> o, pxSaniye, 0x40FFFFFF, dp(1))}));
+                }
                 cizelge.addView(c, yer(kenar + px(x.konumMs), y, Math.max(dp(28), px(x.sureMs)), dp(SATIR_DP)));
             }
         }
@@ -1283,6 +1316,15 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             LinearLayout m = parca("🎵 " + kisalt(proje.muzikAdi, 28), 0xFF2F8CFF, "muzik".equals(aracAdi));
             m.setOnClickListener(v -> aracSecildi("muzik"));
             cizelge.addView(m, yer(kenar, y, Math.max(dp(60), px(toplam)), dp(SATIR_DP)));
+            float[] md = Dalga.hazir(proje.muzik);
+            if (md == null) dalgaIste(proje.muzik);
+            else if (md.length > 0) {
+                long mb = proje.muzikBasMs;
+                long ms = proje.muzikBitisMs > mb ? proje.muzikBitisMs : (proje.muzikSureMs > mb ? proje.muzikSureMs : 0);
+                long uz = ms > mb ? ms - mb : Long.MAX_VALUE;
+                m.setBackground(new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                        m.getBackground(), new Dalga.Arka(md, o -> mb + (o % uz), pxSaniye, 0x40FFFFFF, dp(1))}));
+            }
             long[] vur = Ritim.videoVuruslari(proje, toplam);
             if (vur.length > 0) {
                 VurusCizgileri vc = new VurusCizgileri(this, vur, pxSaniye, dp(1));
@@ -1457,6 +1499,119 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 default:
                     return false;
             }
+        }
+    }
+
+    /** ↔️ Sürükleyip bırakılan klibin yeni sırası: ortası bırakılan noktadan önce kalan diğer kliplerin sayısı. */
+    static int yeniSira(long[] sureler, int kaynak, long merkezMs) {
+        int once = 0;
+        long t = 0;
+        for (int j = 0; j < sureler.length; j++) {
+            if (j != kaynak && t + sureler[j] / 2 < merkezMs) once++;
+            t += sureler[j];
+        }
+        return once;
+    }
+
+    /** Klip kartı: dokununca seç, basılı tutup sürükleyince sırasını değiştir. */
+    private final class KlipSurukle implements View.OnTouchListener {
+        private final int sira, satirY;
+        private float x0, vx0;
+        private boolean aktif, tasindi;
+        private int hedef = -1;
+        private View gorunum, imlec;
+        private final Runnable uzunBasma = () -> {
+            if (proje.klipler.size() < 2) return;
+            aktif = true;
+            gorunum.getParent().requestDisallowInterceptTouchEvent(true);
+            gorunum.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            gorunum.setElevation(dp(8));
+            gorunum.animate().scaleX(1.04f).scaleY(1.08f).alpha(0.9f).setDuration(120).start();
+            kirpEtiketi.setText("↔️ Sürükle, yeni yerine bırak");
+            kirpEtiketi.setVisibility(View.VISIBLE);
+        };
+
+        KlipSurukle(int sira, int satirY) {
+            this.sira = sira;
+            this.satirY = satirY;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent e) {
+            gorunum = v;
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    x0 = e.getRawX();
+                    vx0 = v.getX();
+                    aktif = false;
+                    tasindi = false;
+                    hedef = -1;
+                    ana.postDelayed(uzunBasma, 350);
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    float dx = e.getRawX() - x0;
+                    if (!aktif) {
+                        if (Math.abs(dx) > dp(8)) ana.removeCallbacks(uzunBasma);
+                        return false;
+                    }
+                    tasindi = true;
+                    v.setX(vx0 + dx);
+                    long[] s = new long[proje.klipler.size()];
+                    for (int i = 0; i < s.length; i++) s[i] = proje.klipler.get(i).sureMs();
+                    long merkez = proje.baslangicMs(sira) + s[sira] / 2 + (long) (dx / pxSaniye * 1000);
+                    int h = yeniSira(s, sira, merkez);
+                    if (h != hedef) {
+                        hedef = h;
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                        imleciGoster(s, h);
+                        kirpEtiketi.setText("↔️ " + (h + 1) + ". sıraya");
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    ana.removeCallbacks(uzunBasma);
+                    kirpEtiketi.setVisibility(View.GONE);
+                    if (imlec != null) { cizelge.removeView(imlec); imlec = null; }
+                    if (aktif) {
+                        v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(120).start();
+                        v.setElevation(0);
+                        if (tasindi && hedef >= 0 && hedef != sira) {
+                            gecmiseKaydet();
+                            proje.klipler.add(hedef, proje.klipler.remove(sira));
+                            secili = hedef;
+                            projeDegisti();
+                            Toast.makeText(AnaEkran.this, "Klip " + (hedef + 1) + ". sıraya taşındı", Toast.LENGTH_SHORT).show();
+                        } else {
+                            v.setX(vx0);
+                        }
+                    } else if (e.getActionMasked() == MotionEvent.ACTION_UP && Math.abs(e.getRawX() - x0) < dp(8)) {
+                        sec(sira);
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /** Bırakılacak yerde mavi dikey çizgi: diğer kliplerden h.'nin başında (ya da en sonda). */
+        private void imleciGoster(long[] s, int h) {
+            long yer = proje.toplamSureMs();
+            int gecen = 0;
+            for (int j = 0; j < s.length; j++) {
+                if (j == sira) continue;
+                if (gecen == h) { yer = proje.baslangicMs(j); break; }
+                gecen++;
+            }
+            if (imlec == null) {
+                imlec = new View(AnaEkran.this);
+                imlec.setBackground(yuvarlak(MAVI, dp(2), 0));
+                imlec.setElevation(dp(9));
+                cizelge.addView(imlec, yer(0, satirY - dp(4), dp(4), dp(KART_DP) + dp(8)));
+            }
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) imlec.getLayoutParams();
+            lp.leftMargin = kenar + px(yer) - dp(2);
+            imlec.setLayoutParams(lp);
         }
     }
 
@@ -1705,12 +1860,12 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             float[] d = y.durum(an);
             float olcekOrani = d[2] / Math.max(0.05f, y.boyut);
             boolean duzenleniyor = panelAcik && i == seciliKatman;
-            float[] a = duzenleniyor ? new float[]{1f, 1f, 0f, 1f} : y.anim(yerel, sure);
+            float[] a = duzenleniyor ? new float[]{1f, 1f, 0f, 1f, 0f} : y.anim(yerel, sure);
             boolean gorunur = duzenleniyor || (yerel >= 0 && yerel < sure && y.gorunur(yerel, sure));
             if (basit || duzenleniyor) v.setAlpha(gorunur ? Math.max(0f, Math.min(1f, a[0])) : 0f);
             v.setScaleX(a[1] * olcekOrani);
             v.setScaleY(a[1] * olcekOrani);
-            v.setRotation(d[3]);
+            v.setRotation(d[3] + a[4]);
             v.setTranslationX((d[0] - y.x) / 2f * alan[2]);
             v.setTranslationY(-(d[1] - y.y) / 2f * alan[3] - a[2] * alan[3] / 2f);
         }
@@ -2291,10 +2446,24 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
 
         if (cikartma) {
             // Çıkartma seçimi: dokun → ekle (seçili varsa onu değiştirmek için uzun bas)
+            String[] gadlar = new String[Katman.CIKARTMA_GRUPLARI.length];
+            for (int g = 0; g < gadlar.length; g++) gadlar[g] = Katman.CIKARTMA_GRUPLARI[g][0];
+            cikartmaGrubu = Math.max(0, Math.min(gadlar.length - 1, cikartmaGrubu));
+            secenekler(gadlar, gadlar[cikartmaGrubu], x -> {
+                for (int g = 0; g < gadlar.length; g++) if (gadlar[g].equals(x)) cikartmaGrubu = g;
+                aracGoster(aracAdi);
+            });
+            String[] grup = Katman.CIKARTMA_GRUPLARI[cikartmaGrubu];
             HorizontalScrollView ek = new HorizontalScrollView(this);
             ek.setHorizontalScrollBarEnabled(false);
-            LinearLayout emoji = satir();
-            for (String e : Katman.CIKARTMALAR) {
+            LinearLayout iki = new LinearLayout(this);
+            iki.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout ust = satir(), alt = satir();
+            iki.addView(ust);
+            iki.addView(alt);
+            for (int n = 1; n < grup.length; n++) {
+                String e = grup[n];
+                LinearLayout emoji = n % 2 == 1 ? ust : alt;
                 TextView t = yazi(e, 26, Color.WHITE, false);
                 t.setPadding(dp(6), dp(2), dp(6), dp(2));
                 t.setOnClickListener(v -> {
@@ -2307,7 +2476,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 });
                 emoji.addView(t);
             }
-            ek.addView(emoji);
+            ek.addView(iki);
             aracIcerik.addView(ek);
         }
 
@@ -2557,6 +2726,9 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         aracIcerik.addView(yazi("Çıkış animasyonu", 11, SOLUK, false));
         secenekler(Katman.CIKIS_ADLARI, Efektler.ad(Katman.CIKISLAR, Katman.CIKIS_ADLARI, y.cikis),
                 x -> { gecmiseKaydet(); y.cikis = Efektler.kimlik(Katman.CIKISLAR, Katman.CIKIS_ADLARI, x); projeDegisti(); });
+        aracIcerik.addView(yazi("🔁 Sürekli hareket", 11, SOLUK, false));
+        secenekler(Katman.SUREKLI_ADLARI, Efektler.ad(Katman.SUREKLILER, Katman.SUREKLI_ADLARI, y.surekli),
+                x -> { gecmiseKaydet(); y.surekli = Efektler.kimlik(Katman.SUREKLILER, Katman.SUREKLI_ADLARI, x); projeDegisti(); });
     }
 
     /** Müzik / ses ekle: cihazdan seç ya da internette ücretsiz ses kütüphanelerinde bul. */
@@ -2669,6 +2841,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     // ------------------------------------------------------------ 🥁 ritim
 
     private boolean ritimCozuluyor;
+    private int cikartmaGrubu;
     private int bekleyenRitim;      // BÖRÜ "ritme göre kes" dedi ama müzik yoktu
 
     private boolean vurusVar() {

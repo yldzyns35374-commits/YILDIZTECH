@@ -509,7 +509,7 @@ final class Disari {
                     .setOverlayFrameAnchor(0f, 0f)
                     .setAlphaScale(gorunur ? Math.max(0f, Math.min(1f, a[0])) : 0f)
                     .setScale(olcek, olcek)
-                    .setRotationDegrees(-d[3])
+                    .setRotationDegrees(-(d[3] + a[4]))
                     .build();
         }
     }

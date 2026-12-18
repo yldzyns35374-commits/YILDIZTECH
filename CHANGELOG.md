@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — BÖRÜ Video 0.9.0 (Android sürüm 43)
+
+- 〰️ Ses dalgası: müzik, ses klipleri ve video kliplerin kendi sesi çizelgede dalga olarak görünür (telefonda çözülür, bellekte tutulur).
+- 🐺 Çıkartmalar 10 kategoride (Sık, Yüzler, Kalpler, Kutlama, Doğa, Yemek, Gezi, Spor, İşaret, Türkiye), 150'den fazla.
+- 🔁 Sürekli hareket: nabız, sallanma, dönme, hoplama, süzülme, titreme; yazı ve çıkartmalarda, önizlemede ve dışa aktarılan videoda.
+- ↔️ Klip kartını basılı tutup sürükleyerek sırasını değiştir (mavi çizgi bırakılacak yeri gösterir, titreşimle).
+- BÖRÜ sözle "videoya hareketli kalp çıkartması ekle", "dönen yıldız emojisi koy" gibi istekleri anlar.
+
 ## Yayınlanmamış — BÖRÜ Video 0.8.0 (Android sürüm 42)
 
 - 🥁 Ritim: müzik eklenince vuruşlar telefonda bulunur (internet yok); tempo (BPM) gösterilir, vuruşlar çizelgedeki müzik satırında çizgi olarak görünür.

@@ -20,6 +20,20 @@ final class Katman {
     static final String[] CIKARTMALAR = {"😀", "😂", "😍", "🥳", "😎", "🤩", "😢", "😮", "👍", "👏", "🙏", "💪",
             "❤️", "🔥", "✨", "⭐", "🎉", "🎂", "🎵", "📍", "☀️", "🌙", "🌸", "🐺"};
 
+    /** 🐺 Kategorili çıkartmalar: {kategori adı, çıkartmalar…}. */
+    static final String[][] CIKARTMA_GRUPLARI = {
+        {"⭐ Sık", "😀", "😂", "😍", "🥳", "😎", "🤩", "😢", "😮", "👍", "👏", "🙏", "💪", "❤️", "🔥", "✨", "⭐", "🎉", "🎂", "🎵", "📍", "☀️", "🌙", "🌸", "🐺"},
+        {"😀 Yüzler", "😀", "😃", "😄", "😁", "😆", "🤣", "😂", "🙂", "😉", "😊", "😇", "🥰", "😍", "🤩", "😘", "😋", "😜", "🤪", "😎", "🥳", "🤔", "🤫", "😴", "😱", "😭", "😡", "🤯", "🥺", "😬", "🙄", "🤗", "🫡"},
+        {"❤️ Kalpler", "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "💖", "💗", "💓", "💞", "💕", "💘", "💝", "❣️", "💯", "💋", "🌹", "💐"},
+        {"🎉 Kutlama", "🎉", "🎊", "🥳", "🎂", "🍰", "🎁", "🎈", "🪅", "🍾", "🥂", "🏆", "🥇", "🎓", "👑", "💍", "🎆", "🎇", "✨", "🌟", "💫"},
+        {"🌿 Doğa", "☀️", "🌤️", "🌈", "🌙", "⭐", "❄️", "🌊", "🔥", "⚡", "🌸", "🌻", "🌷", "🍀", "🌴", "🌵", "🍁", "🐺", "🦅", "🐱", "🐶", "🦋", "🐝", "🐬", "🦁"},
+        {"🍕 Yemek", "☕", "🫖", "🍕", "🍔", "🍟", "🌯", "🥙", "🍝", "🍣", "🍩", "🍪", "🍫", "🍦", "🍓", "🍉", "🍒", "🥐", "🧁", "🥤", "🍿"},
+        {"✈️ Gezi", "✈️", "🚗", "🏍️", "🚲", "🚀", "⛵", "🗺️", "🧳", "🏖️", "🏔️", "🏕️", "🏙️", "🕌", "🗼", "🎡", "📸", "🎒", "📍", "🧭", "🌍"},
+        {"⚽ Spor", "⚽", "🏀", "🏐", "🎾", "🏈", "🥊", "🏋️", "🚴", "🏊", "⛷️", "🏃", "🧘", "🎯", "🎮", "🏁", "🥅", "🏅", "💪", "👟", "⏱️"},
+        {"👉 İşaret", "👉", "👈", "👆", "👇", "☝️", "✌️", "🤞", "🤟", "👌", "🤙", "👋", "✋", "⬆️", "⬇️", "➡️", "⬅️", "✅", "❌", "❗", "❓", "⚠️", "🔔", "💬", "💭", "🆕", "🔝", "🎯"},
+        {"🇹🇷 Türkiye", "🇹🇷", "🧿", "☕", "🫖", "🕌", "🌙", "⭐", "🐺", "🥙", "🍢", "🌷", "⚽"},
+    };
+
     String tip = YAZI;
     String metin = "";
     int renk = 0xFFFFFFFF;
@@ -28,7 +42,8 @@ final class Katman {
     float x = 0f, y = -0.75f;
     /** Görünme aralığı: klibin başından (çıktı ms); bitMs 0 = klibin sonuna kadar. */
     long basMs, bitMs;
-    String giris = "yok", cikis = "yok";   // animasyonlar (GIRISLER / CIKISLAR)
+    String giris = "yok", cikis = "yok";
+    String surekli = "yok";                // SUREKLILER   // animasyonlar (GIRISLER / CIKISLAR)
     boolean altyazi;                       // otomatik altyazıdan geldi
     boolean sablon;                        // şablondan geldi (şablon değişince kaldırılır)
     String yaziTipi = "modern";            // YAZI_TIPLERI
@@ -180,6 +195,10 @@ final class Katman {
         return null;
     }
 
+    /** 🔁 Sürekli (döngüsel) hareket: çıktartma ve yazı görünür kaldıkça tekrarlanır. */
+    static final String[] SUREKLILER = {"yok", "nabiz", "sallanma", "donme", "hoplama", "suzulme", "titreme"};
+    static final String[] SUREKLI_ADLARI = {"Yok", "💓 Nabız", "〰️ Sallanma", "🔄 Dönme", "⬆️ Hoplama", "🎈 Süzülme", "⚡ Titreme"};
+
     static final String[] GIRISLER = {"yok", "solma", "kayma", "buyume", "daktilo", "ziplama"};
     static final String[] GIRIS_ADLARI = {"Yok", "Belirme", "Aşağıdan kayma", "Büyüyerek", "Daktilo", "Zıplayarak"};
     static final String[] CIKISLAR = {"yok", "solma", "kayma", "kuculme"};
@@ -219,6 +238,7 @@ final class Katman {
         k.basMs = basMs;
         k.bitMs = bitMs;
         k.giris = giris;
+        k.surekli = surekli;
         k.cikis = cikis;
         k.altyazi = altyazi;
         k.sablon = sablon;
@@ -233,7 +253,7 @@ final class Katman {
     JSONObject json() throws JSONException {
         JSONObject j = new JSONObject().put("tip", tip).put("metin", metin).put("renk", renk).put("stil", stil)
                 .put("boyut", boyut).put("x", x).put("y", y).put("bas", basMs).put("bit", bitMs)
-                .put("giris", giris).put("cikis", cikis).put("altyazi", altyazi).put("sablon", sablon)
+                .put("giris", giris).put("cikis", cikis).put("surekli", surekli).put("altyazi", altyazi).put("sablon", sablon)
                 .put("font", yaziTipi).put("kenar", kenar).put("golge", golge).put("aci", aci);
         if (!anaKareler.isEmpty()) j.put("anaKareler", anaKareJson(anaKareler));
         return j;
@@ -273,11 +293,31 @@ final class Katman {
                 default: break;
             }
         }
-        return new float[]{a, o, dy, harf};
+        float don = 0f;
+        if (ici >= 0) {
+            double t = ici / 1000.0;
+            switch (surekli) {
+                case "nabiz": o *= 1f + 0.09f * (float) Math.sin(2 * Math.PI * t / 0.8); break;
+                case "sallanma": don = 12f * (float) Math.sin(2 * Math.PI * t / 0.7); break;
+                case "donme": don = (float) ((t / 2.4) % 1.0) * 360f; break;
+                case "hoplama": dy += 0.05f * (float) Math.abs(Math.sin(Math.PI * t / 0.55)); break;
+                case "suzulme":
+                    dy += 0.025f * (float) Math.sin(2 * Math.PI * t / 2.0);
+                    don = 4f * (float) Math.sin(2 * Math.PI * t / 2.6);
+                    break;
+                case "titreme": don = 5f * (float) Math.sin(2 * Math.PI * t / 0.09); break;
+                default: break;
+            }
+        }
+        return new float[]{a, o, dy, harf, don};
+    }
+
+    boolean surekliVar() {
+        return !"yok".equals(surekli);
     }
 
     boolean animVar() {
-        return !"yok".equals(giris) || !"yok".equals(cikis) || basMs > 0 || bitMs > 0 || anaKareVar();
+        return !"yok".equals(giris) || !"yok".equals(cikis) || basMs > 0 || bitMs > 0 || anaKareVar() || surekliVar();
     }
 
     static Katman oku(JSONObject j) {
@@ -292,6 +332,7 @@ final class Katman {
         k.basMs = Math.max(0, j.optLong("bas", 0));
         k.bitMs = Math.max(0, j.optLong("bit", 0));
         k.giris = j.optString("giris", "yok");
+        k.surekli = j.optString("surekli", "yok");
         k.cikis = j.optString("cikis", "yok");
         k.altyazi = j.optBoolean("altyazi", false);
         k.sablon = j.optBoolean("sablon", false);
