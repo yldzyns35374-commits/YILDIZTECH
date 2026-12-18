@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🔇 BÖRÜ Video 0.16.0 (18): boşlukları kes (Android sürüm 55)
+
+- Yeni araç **“Boşlukları kes”**: konuşmadaki duraklamaları bulur, klibi bunlar çıkarılmış parçalara böler. Tek klipte ya da tüm kliplerde çalışır.
+- Üç düzey: 🌙 **Hafif** (1 sn’den uzun duraklamalar), ✂️ **Normal** (0,6 sn), ⚡ **Sıkı** (0,35 sn; kısa nefesler dahil). Kesimin iki yanında doğal kalması için küçük bir pay bırakılır.
+- Otomatik altyazısı olan kliplerde **“ıı, eee, şey”** gibi dolgu sözcükleri de kesilir.
+- Yazılar, altyazılar ve karaoke kelimeleri yeni parçalara taşınır; kesilen kelimeler altyazıdan çıkar. Ses yumuşatma ve geçiş yalnızca ilk ve son parçada kalır.
+- Eşik, kaydın kendi gürültü tabanından otomatik seçilir; sürekli müzik ya da gürültüde kesmez. Ses telefonda çözümlenir, internet gerekmez. Beğenmezsen Geri al.
+- BÖRÜ ile sözle: “videodaki sessiz yerleri kes”, “videodaki boşlukları sil”, “videoda sessizlikleri tamamen kes”.
+
 ## Yayınlanmamış — 🎤 BÖRÜ Video 0.15.0 (17): karaoke altyazı (Android sürüm 54)
 
 - Otomatik altyazı artık **kelime zamanlarını** da alıyor (Whisper). Satırlar gerçek kelime zamanlarından bölünüyor, yani altyazı konuşmayla daha iyi örtüşüyor.

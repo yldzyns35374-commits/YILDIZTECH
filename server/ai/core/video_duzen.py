@@ -87,6 +87,11 @@ _ARKA_SIL = re.compile(
     rf"|{_ARKA_PLAN}\s+bulanıklaştır\w*"
     r"|portre\s+mod\w*"
 )
+# 🔇 boşlukları kes: konuşmadaki duraklamalar
+_BOSLUK = re.compile(
+    r"(?:sessiz\s+(?:yer|kısım|bölüm|an)\w*|sessizlik\w*|boşluk\w*|duraklama\w*|duraksama\w*|"
+    r"es\s+ver\w*\s+yer\w*|nefes\s+aralık\w*)\s+(?:\w+\s+)?(?:kes|sil|at|çıkar|kaldır|temizle|kırp)\w*"
+)
 # 🎤 karaoke altyazı: kelime kelime vurgu
 _KARAOKE = re.compile(
     r"karaoke\w*|kelime\s+kelime|konuşulan\s+kelime\w*|söylenen\s+kelime\w*|tek\s+kelime\w*"
@@ -484,6 +489,14 @@ def coz(metin: str) -> dict | None:
             ayar["egri"] = ad
             egri_var = True
             break
+    if m := _BOSLUK.search(low):
+        if re.search(r"hepsini|tamamen|sıkı|iyice|her\s+boşluğu|nefes", low):
+            ayar["bosluk_kes"] = "siki"
+        elif re.search(r"hafif|biraz|uzun\s+(?:olan|boşluk|duraklama)", low):
+            ayar["bosluk_kes"] = "hafif"
+        else:
+            ayar["bosluk_kes"] = "normal"
+        low = low.replace(m.group(0), " ")
     if m := _KARAOKE.search(low):
         if re.search(r"kapat|istemiyorum|olmasın|kaldır", low[m.start() :]):
             ayar["karaoke"] = "yok"
@@ -724,6 +737,14 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "bosluk_kes" in ayar:
+        s.append(
+            {
+                "hafif": "🔇 Uzun duraklamalar kesilecek (hafif)",
+                "normal": "🔇 Konuşmadaki boşluklar ve “ıı, şey”ler kesilecek",
+                "siki": "🔇 Boşluklar sıkı kesilecek (kısa nefesler dahil)",
+            }[ayar["bosluk_kes"]]
+        )
     if "karaoke" in ayar:
         s.append(
             {

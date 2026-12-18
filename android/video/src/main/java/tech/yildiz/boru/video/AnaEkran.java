@@ -686,6 +686,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         araclar.setPadding(dp(6), dp(8), dp(6), dp(8));
         arac(R.drawable.ic_kirp, "Kırp", "kirp");
         arac(R.drawable.ic_bol, "Böl", "bol");
+        arac(R.drawable.ic_bosluk, "Boşlukları kes", "bosluk");
         arac(R.drawable.ic_hiz, "Hız", "hiz");
         arac(R.drawable.ic_ses, "Ses", "ses");
         arac(R.drawable.ic_mikrofon, "Seslendir", "kayit");
@@ -852,6 +853,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             if (n == 0 && !"yok".equals(karaokeTuru)) {
                 ana.postDelayed(() -> Toast.makeText(this, "🎤 Karaoke hazır: Altyazı → “BÖRÜ ile otomatik” ile altyazı ekle", Toast.LENGTH_LONG).show(), 800);
             }
+        }
+        if (a.has("bosluk_kes") && java.util.Arrays.asList(Sessizlik.DUZEYLER).contains(a.optString("bosluk_kes"))) {
+            String d = a.optString("bosluk_kes");
+            ana.postDelayed(() -> boslukKes(new ArrayList<>(proje.klipler), d, true), 700);
         }
         if (a.optBoolean("oto_kadraj", false)) ana.postDelayed(() -> otoKadraj(new ArrayList<>(proje.klipler), true), 700);
         if (a.has("oku") && !a.optString("oku", "").trim().isEmpty()) {
@@ -1997,7 +2002,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
     private static boolean projeAraci(String kimlik) {
         switch (kimlik) {
             case "oran": case "muzik": case "gecis": case "arka": case "sablon": case "kayit": case "sesefekti": case "oku":
-            case "sesklibi": case "ust": case "altyazi":
+            case "sesklibi": case "ust": case "altyazi": case "bosluk":
                 return true;
             default:
                 return false;
@@ -2153,6 +2158,10 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                     aracIcerik.addView(oran916);
                 }
                 if (!onizleyici.katmanlarGorunur()) not("Bu telefonda önizlemede küçük resimle gösterilir; dışa aktarılan videoda gerçek bulanık video olur.");
+                break;
+            case "bosluk":
+                aracBaslik.setText("🔇 Boşlukları kes");
+                boslukPaneli();
                 break;
             case "altyazi":
                 aracBaslik.setText("📝 Altyazı");
@@ -4239,6 +4248,126 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
                 });
             }
         }, "ters").start();
+    }
+
+    // ------------------------------------------------------------ 🔇 boşlukları kes
+
+    private String boslukDuzeyi = "normal";
+    private boolean boslukDolgu = true;
+
+    private void boslukPaneli() {
+        aracIcerik.addView(yazi("Ne kadar sıkı kesilsin?", 11, SOLUK, false));
+        int sec = java.util.Arrays.asList(Sessizlik.DUZEYLER).indexOf(boslukDuzeyi);
+        secenekler(Sessizlik.ADLAR, Sessizlik.ADLAR[Math.max(0, sec)], x -> {
+            boslukDuzeyi = Sessizlik.DUZEYLER[java.util.Arrays.asList(Sessizlik.ADLAR).indexOf(x)];
+            aracGoster("bosluk");
+        });
+        LinearLayout s = satir();
+        s.setPadding(0, dp(6), 0, 0);
+        Button dolgu = hapDugme(boslukDolgu ? "“ıı, şey” de kesilsin ✓" : "“ıı, şey” de kesilsin", boslukDolgu);
+        dolgu.setOnClickListener(v -> { boslukDolgu = !boslukDolgu; aracGoster("bosluk"); });
+        s.addView(dolgu);
+        Klip k = seciliKlip();
+        if (k != null) {
+            Button bu = hapDugme("Bu klipte kes", false);
+            bu.setOnClickListener(v -> boslukKes(java.util.Collections.singletonList(k), boslukDuzeyi, boslukDolgu));
+            s.addView(bu);
+        }
+        Button hepsi = hapDugme("Tüm kliplerde kes", true);
+        hepsi.setOnClickListener(v -> boslukKes(new ArrayList<>(proje.klipler), boslukDuzeyi, boslukDolgu));
+        s.addView(hepsi);
+        HorizontalScrollView kd = new HorizontalScrollView(this);
+        kd.setHorizontalScrollBarEnabled(false);
+        kd.addView(s);
+        aracIcerik.addView(kd);
+        long[] pr = Sessizlik.parametre(boslukDuzeyi);
+        not("Konuşmadaki " + String.format(java.util.Locale.ROOT, "%.1f", pr[0] / 1000f).replace('.', ',')
+                + " sn'den uzun duraklamalar çıkarılır, klip parçalara bölünür; yazılar ve altyazılar yeni yerlerine taşınır. "
+                + "“ıı, şey” kesimi otomatik altyazısı olan kliplerde çalışır. Beğenmezsen Geri al. Ses telefonda çözümlenir, internet gerekmez.");
+    }
+
+    /** 🔇 Kliplerdeki sessiz yerleri (ve istenirse dolgu sözcüklerini) keser. */
+    private void boslukKes(List<Klip> klipler, String duzey, boolean dolgu) {
+        List<Klip> hedef = new ArrayList<>();
+        int egrili = 0;
+        for (Klip k : klipler) {
+            if (k.resim || !k.sesVar) continue;
+            if (k.egriVar()) { egrili++; continue; }
+            hedef.add(k);
+        }
+        if (hedef.isEmpty()) {
+            Toast.makeText(this, egrili > 0 ? "Hız eğrili kliplerde boşluk kesilemez" : "Sesli video klip yok", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        onizleyici.durdur();
+        AtomicBoolean iptal = new AtomicBoolean();
+        LinearLayout kutu = new LinearLayout(this);
+        kutu.setOrientation(LinearLayout.VERTICAL);
+        kutu.setPadding(dp(20), dp(16), dp(20), dp(8));
+        TextView bilgi = yazi("Ses dinleniyor…", 13, SOLUK, false);
+        kutu.addView(bilgi);
+        ProgressBar cubuk = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        cubuk.setMax(hedef.size());
+        kutu.addView(cubuk);
+        AlertDialog pencere = new AlertDialog.Builder(this).setTitle("🔇 Boşluklar aranıyor").setView(kutu).setCancelable(false)
+                .setNegativeButton("İptal", (d, w) -> iptal.set(true)).show();
+        long[] pr = Sessizlik.parametre(duzey);
+        int egriliSayi = egrili;
+        new Thread(() -> {
+            List<List<long[]>> sonuclar = new ArrayList<>();
+            try {
+                for (int i = 0; i < hedef.size() && !iptal.get(); i++) {
+                    Klip k = hedef.get(i);
+                    List<long[]> kes = new ArrayList<>();
+                    for (long t = k.basMs; t < k.sonMs && !iptal.get(); t += Ritim.AZAMI_MS) {
+                        long bit = Math.min(k.sonMs, t + Ritim.AZAMI_MS);
+                        float[] z = Ritim.zarf(this, k.uri, t, bit);
+                        int n = (int) Math.min(z.length, (bit - t) / Ritim.ADIM_MS);
+                        for (long[] a : Sessizlik.sessizler(java.util.Arrays.copyOf(z, n), Ritim.ADIM_MS, pr[0], pr[1])) {
+                            kes.add(new long[]{t + a[0], t + a[1]});
+                        }
+                    }
+                    if (dolgu) kes.addAll(Sessizlik.dolgular(k));
+                    sonuclar.add(Sessizlik.korunanlar(k.basMs, k.sonMs, kes));
+                    int sira = i + 1;
+                    ana.post(() -> { cubuk.setProgress(sira); bilgi.setText("Klip " + sira + "/" + hedef.size()); });
+                }
+            } catch (Exception e) {
+                ana.post(() -> { pencere.dismiss(); if (!iptal.get()) hataGoster("Boşluklar bulunamadı", e); });
+                return;
+            }
+            ana.post(() -> {
+                pencere.dismiss();
+                if (iptal.get()) return;
+                long once = proje.toplamSureMs();
+                int kesim = 0;
+                boolean kayitli = false;
+                for (int i = 0; i < sonuclar.size(); i++) {
+                    Klip k = hedef.get(i);
+                    List<long[]> parca = sonuclar.get(i);
+                    int yer = proje.klipler.indexOf(k);
+                    if (yer < 0 || parca.isEmpty()) continue;
+                    if (parca.size() == 1 && parca.get(0)[0] == k.basMs && parca.get(0)[1] == k.sonMs) continue;
+                    if (!kayitli) { gecmiseKaydet(); kayitli = true; }
+                    List<Klip> yeni = Sessizlik.bol(k, parca);
+                    proje.klipler.remove(yer);
+                    proje.klipler.addAll(yer, yeni);
+                    kesim += parca.size() - 1 + (parca.get(0)[0] > k.basMs ? 1 : 0)
+                            + (parca.get(parca.size() - 1)[1] < k.sonMs ? 1 : 0);
+                }
+                long fark = once - proje.toplamSureMs();
+                if (!kayitli) {
+                    Toast.makeText(this, "Kesilecek boşluk bulunamadı" + (egriliSayi > 0 ? " (hız eğrili klipler atlandı)" : ""),
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                secili = Math.min(secili, proje.klipler.size() - 1);
+                projeDegisti();
+                aracGoster("bosluk");
+                Toast.makeText(this, "🔇 " + kesim + " boşluk kesildi, video " + sure(fark) + " kısaldı"
+                        + (egriliSayi > 0 ? " (hız eğrili klipler atlandı)" : ""), Toast.LENGTH_LONG).show();
+            });
+        }, "bosluk").start();
     }
 
     // ------------------------------------------------------------ 📝 altyazı
