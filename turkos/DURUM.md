@@ -6,7 +6,9 @@
 
 | Ne | Sonuç |
 |---|---|
-| `boru-core` birim testleri | ✅ **43/43** (test yöntemi sayısı: KomutCozumleyici 12, BoruAsistan 11, IzinKapisi 6, DosyaDenetimDeposu 6, SesTanima 5, Protokol 3; yöntemlerin çoğu birden fazla durumu doğrular) |
+| `boru-core` birim testleri | ✅ **46/46** (KomutCozumleyici 12, BoruAsistan 11, IzinKapisi 6, DosyaDenetimDeposu 6, SesTanima 5, Protokol 3, Sağlamlık 3; yöntemlerin çoğu birden fazla durumu doğrular) |
+| Bulanık sağlamlık testi | ✅ 5.000 rastgele girdi (sabit tohum): çökme yok, deterministik, protokolden bozulmadan geçer, onaysız hassas yetki verilmez. **İlk çalıştırmada gerçek bir çökme buldu** (Int'e sığmayan sayı), düzeltildi |
+| GitHub CI (`CI` + `TÜRKOS` iş akışları) | ✅ push'larda yeşil (Python testleri, Gradle test/lint/APK, betik kontrolleri) |
 | Launcher birim testleri (`UygulamaFiltresi`) | ✅ 5/5 |
 | `assembleDebug` | ✅ `BoruService-debug.apk` ve `TurkosLauncher-debug.apk` (~2,5 MB) |
 | `lintDebug` (iki uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
@@ -23,7 +25,6 @@
 | Cihaz üstü Türkçe tanımanın gerçek cihazlarda bulunup bulunmadığı | Cihaza ve kurulu konuşma hizmetine bağlı; ölçülmedi |
 | AOSP `Android.bp` dosyaları (`turkos-boru-core`, `BoruService`, Launcher, AIDL filegroup) | AOSP ağacı indirilemedi |
 | SELinux taslağı (`aosp/device/turkos/common/sepolicy`) | Derlenmedi; bilinçli olarak etkin değil |
-| `.github/workflows/turkos.yml` (güncellendi) | GitHub'da henüz çalışmadı |
 
 ## V2'de oluşturulan / değişen dosyalar
 
@@ -47,7 +48,7 @@
 
 ## Henüz tamamlanmayan özellikler
 
-- **V2'den kalanlar:** asistan yüzeyi (güç tuşu paneli), UI Automator testleri,
+- **V2'den kalanlar:** asistan yüzeyi (güç tuşu paneli), UI Automator testleri (bulanık test yapıldı),
   SELinux alanının etkinleştirilmesi, fiziksel referans cihaz
 - **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da ayrı uygulama çekmecesi, simge paketleri yok
   (arama kutusu ve uzun basma menüsü eklendi)

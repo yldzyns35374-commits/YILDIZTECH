@@ -34,7 +34,8 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] Medya kontrolü (oynat/duraklat/sonraki/önceki, ses aç/kıs/sessiz)
 - [ ] BoruService SELinux alanının etkinleştirilmesi (AOSP derlemesi gerekli)
 - [x] Denetim kaydının kalıcı saklanması (özel dizinde dosya, son 500 kayıt)
-- [ ] UI Automator testleri, komut çözümleyici bulanık testi
+- [x] Komut çözümleyici bulanık testi (5.000 rastgele girdi; bir çökme buldu, düzeltildi)
+- [ ] UI Automator testleri
 - [ ] Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
   penceresi olmadan hiçbir hassas işlem yapılamadığı testle gösterilir.

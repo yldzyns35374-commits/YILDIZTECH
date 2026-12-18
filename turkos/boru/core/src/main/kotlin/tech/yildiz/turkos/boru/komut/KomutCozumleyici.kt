@@ -161,12 +161,12 @@ object KomutCozumleyici {
 
     /** "7 30", "7 de", "aksam 8", "6 bucuk" → (saat, dakika). */
     private fun alarmCoz(n: String, kelimeler: List<String>): Komut.AlarmKur? {
-        val i = kelimeler.indexOfFirst { it.all(Char::isDigit) && it.toInt() in 0..23 }
+        val i = kelimeler.indexOfFirst { it.sayi() in 0..23 }
         if (i < 0) return null
-        var saat = kelimeler[i].toInt()
+        var saat = kelimeler[i].sayi()!!
         val sonraki = kelimeler.getOrNull(i + 1)
         val dakika = when {
-            sonraki != null && sonraki.length == 2 && sonraki.all(Char::isDigit) && sonraki.toInt() < 60 -> sonraki.toInt()
+            sonraki != null && sonraki.length == 2 && (sonraki.sayi() ?: 60) < 60 -> sonraki.sayi()!!
             sonraki?.startsWith("bucuk") == true -> 30
             else -> 0
         }
@@ -177,18 +177,19 @@ object KomutCozumleyici {
 
     /** "5 dakika", "1 saat 30 dakika", "90 saniye", "2 bucuk dakika" → toplam saniye. */
     fun sureCoz(kelimeler: List<String>): Int? {
-        var toplam = 0
+        var toplam = 0L // Long: çok sayıda büyük değer toplanınca taşma olmasın
         var sayi: Double? = null
         for (k in kelimeler) {
+            val deger = k.sayi()
             when {
-                k.all(Char::isDigit) && k.length <= 5 -> sayi = k.toDouble()
+                deger != null && k.length <= 5 -> sayi = deger.toDouble()
                 k.startsWith("bucuk") && sayi != null -> sayi += 0.5
-                sayi != null && (k.startsWith("dakika") || k == "dk") -> { toplam += (sayi * 60).toInt(); sayi = null }
-                sayi != null && (k.startsWith("saniye") || k == "sn") -> { toplam += sayi.toInt(); sayi = null }
-                sayi != null && k.startsWith("saat") -> { toplam += (sayi * 3600).toInt(); sayi = null }
+                sayi != null && (k.startsWith("dakika") || k == "dk") -> { toplam += (sayi * 60).toLong(); sayi = null }
+                sayi != null && (k.startsWith("saniye") || k == "sn") -> { toplam += sayi.toLong(); sayi = null }
+                sayi != null && k.startsWith("saat") -> { toplam += (sayi * 3600).toLong(); sayi = null }
             }
         }
-        return toplam.takeIf { it in 1..86_400 }
+        return toplam.takeIf { it in 1..86_400 }?.toInt()
     }
 
     // "muzi": ünsüz yumuşaması (müzik → müziği)
@@ -220,11 +221,17 @@ object KomutCozumleyici {
         val fiil = listOf("ara", "arar misin", "arasana").firstOrNull { n == it || n.endsWith(" $it") }
             ?: return null
         val once = n.removeSuffix(fiil).trim().split(' ').filter { it.isNotEmpty() }
-        val rakamlar = once.filter { it.all(Char::isDigit) }.joinToString("")
+        val rakamlar = once.filter { it.rakamMi() }.joinToString("")
         if (rakamlar.length in 3..15) return Komut.NumaraCevir(rakamlar)
         val ad = once.filter { it !in DOLGU }.joinToString(" ")
         return if (ad.isEmpty()) Komut.Anlasilmadi else Komut.IsimleArama(ad)
     }
+
+    /** Yalnızca ASCII rakam (0-9). Char.isDigit "٣" gibi başka yazı sistemlerinin rakamlarını da kabul eder. */
+    private fun String.rakamMi() = isNotEmpty() && all { it in '0'..'9' }
+
+    /** Rakamlardan oluşan ve Int'e sığan sayı; değilse null (çok uzun sayı istisna fırlatmaz). */
+    private fun String.sayi(): Int? = if (rakamMi()) toIntOrNull() else null
 
     private fun kelimeIceriyor(n: String, kelime: String) = n.split(' ').any { it.startsWith(kelime) }
 }

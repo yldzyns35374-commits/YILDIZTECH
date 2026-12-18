@@ -11,7 +11,7 @@
 | Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı |
 | Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
 | Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |
-| Bulanık test | Kotlin için Jazzer / Python için Hypothesis | Komut çözümleyiciye rastgele/uzun/bozuk Unicode girdi | V2 | ⏳ |
+| Bulanık test | Sabit tohumlu rastgele girdi (JUnit, ek bağımlılık yok); ileride Jazzer | Komut çözümleyici + protokol + izin kapısı: çökme, determinizm, onaysız hassas yetki | V2 | ✅ `SaglamlikTest` |
 | Performans | Macrobenchmark, `dumpsys batterystats` | Açılış süresi, model gecikmesi, pil | V3–V4 | ⏳ |
 
 **Bitti tanımı (her modül):** birim testleri yazılmış ve geçiyor, CI yeşil, lint temiz,
