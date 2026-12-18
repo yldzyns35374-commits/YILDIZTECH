@@ -71,11 +71,19 @@ _BULANIK = re.compile(
     r"bulanık\s+arka\s*plan\w*|arka\s*plan\w*\s+bulanık\w*|arka\s*plan\w*\s+bulanıklaştır"
 )
 
+_GURULTU = re.compile(
+    r"(?:arka\s*plan(?:daki)?\s+)?(?:gürültü|cızırtı|cızırtı|uğultu|hışırtı|parazit)\w*"
+    r"(?:\s+azaltma\w*)?"
+    r"|(?:rüzgar|rüzgâr|fan|klima|motor|trafik|arka\s*plan)\s+ses\w*"
+    r"|ses(?:i|ini|ler\w*)\s+(?:temizle|arındır|netleştir)\w*"
+)
+_GURULTU_GUCLU = re.compile(r"tamamen|iyice|tümüyle|bütünüyle|güçlü|çok|hepsini|komple|sonuna")
+
 _FIIL = re.compile(
     r"(?<!\w)(?:kes|kırp|sil|at|çıkar|kapat|kaldır|uygula|koy|ver|kıs|artır|yükselt|hızlandır|yavaşlat|döndür|çevir|yap|ekle|"
     r"küçült|sıkıştır|azalt|düşür|al|bırak|parlat|aydınlat|canlandır|düzenle|olsun|başlat|bitir|doldur|"
     r"iyileştir|düzelt|güzelleştir|karart|oturt|değiştir|senkronla|eşle|kalınlaştır|incelt|oku|seslendir|"
-    r"aynala|geçsin|geçir|dönsün)(?!\w)"
+    r"aynala|geçsin|geçir|dönsün|temizle|gider|arındır|netleştir)(?!\w)"
 )
 _SORU = re.compile(
     r"\?|(?<!\w)(?:nasıl|neden|niçin|nedir|ne\s+zaman|hangi|m[ıiuü]s[ıiuü]n|m[ıiuü]y[ıiuü]m)(?!\w)"
@@ -397,6 +405,16 @@ def coz(metin: str) -> dict | None:
         low = _OKU.sub(" ", low)
         tirnakli = None  # yazı olarak da eklenmesin
 
+    # 🧹 gürültü azaltma: "videodaki gürültüyü azalt", "rüzgar sesini tamamen temizle"
+    if m := _GURULTU.search(low):
+        if re.search(
+            r"kapat|istemiyorum|kaldır(?:ma)?\s*(?:yı|i)?\s*$|olmasın", low[m.end() :]
+        ) and re.search(r"gürültü\s+azaltma", low):
+            ayar["gurultu"] = "yok"
+        else:
+            ayar["gurultu"] = "guclu" if _GURULTU_GUCLU.search(low) else "hafif"
+        low = low.replace(m.group(0), " ")
+
     # 🎤 ses değiştirici: "sesi robot yap", "yankı ekle", "sesimi kalınlaştır"
     if _SES_BAGLAM.search(low):
         for ad, kalip in SES_EFEKTLERI.items():
@@ -656,6 +674,13 @@ def ozet(ayar: dict) -> list[str]:
         s.append("🎨 Renk ayarı: " + ", ".join(parcalar))
     if ayar.get("kadraj") == "doldur":
         s.append("✂️ Kadraj: ekranı dolduracak (siyah boşluk kalmaz)")
+    if "gurultu" in ayar:
+        s.append(
+            {
+                "yok": "🧹 Gürültü azaltma kapatılacak",
+                "hafif": "🧹 Gürültü azaltılacak (hafif)",
+            }.get(ayar["gurultu"], "🧹 Gürültü azaltılacak (güçlü)")
+        )
     if "ses_efekti" in ayar:
         s.append(f"🎤 Ses değiştirici: {SES_EFEKT_ADLARI[ayar['ses_efekti']]}")
     if "oku" in ayar:

@@ -45,6 +45,11 @@ dışa aktarma Android'in Media3 Transformer kütüphanesiyle telefonun donanım
 - **Dışa aktar:** kalite (otomatik ≤1080p, 1080p, 720p · WhatsApp için ideal, 480p) → Galeri →
   Filmler/BÖRÜ Video; sonra Paylaş / Aç.
 
+## 0.12.0 ile gelenler
+
+- **🧹 Gürültü azalt** (Ses paneli, ses klipleri): Kapalı / Hafif / Güçlü, “Tüm kliplere uygula”. Spektral gürültü azaltma cihazda çalışır: STFT 512 / %50 örtüşme, en düşük düzey izleyerek gürültü tabanı, karar yönlendirmeli Wiener kazancı, 80 Hz yüksek geçiren süzgeç. Yalnız dışa aktarmada duyulur. Gecikme 512 örnektir (~11 ms), görüntüyle uyum fark edilmez.
+- BÖRÜ: “videodaki gürültüyü azalt”, “rüzgar sesini tamamen temizle”, “gürültü azaltmayı kapat”.
+
 ## 0.11.0 ile gelenler
 
 - **↔️ Aynala / ↕️ Baş aşağı** (Döndür paneli): önizlemede ve dışa aktarmada; “Tüm kliplere uygula”.

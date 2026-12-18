@@ -117,7 +117,7 @@ final class Disari {
                     .build();
             EditedMediaItem e = new EditedMediaItem.Builder(mi)
                     .setRemoveVideo(true)
-                    .setEffects(new Effects(sesZinciri(s.sesEfekti, sesAyari(s.ses, s.girisMs, s.cikisMs, sureUs / 1000)), Collections.emptyList()))
+                    .setEffects(new Effects(sesZinciri(s.gurultu, s.sesEfekti, sesAyari(s.ses, s.girisMs, s.cikisMs, sureUs / 1000)), Collections.emptyList()))
                     .build();
             EditedMediaItemSequence.Builder b = new EditedMediaItemSequence.Builder(Collections.singleton(C.TRACK_TYPE_AUDIO));
             if (basUs > 0) b.addGap(basUs);
@@ -378,7 +378,7 @@ final class Disari {
         float ses = orijinalSes ? k.sesSeviyesi() : 0f;
         EditedMediaItem.Builder b = new EditedMediaItem.Builder(mi)
                 .setRemoveAudio(ses <= 0f)
-                .setEffects(new Effects(ses > 0f ? sesZinciri(k.sesEfekti, sesAyari(ses, k.sesGirisMs, k.sesCikisMs, kaynakUs / 1000))
+                .setEffects(new Effects(ses > 0f ? sesZinciri(k.gurultu, k.sesEfekti, sesAyari(ses, k.sesGirisMs, k.sesCikisMs, kaynakUs / 1000))
                         : Collections.emptyList(), video));
         hizUygula(k, b);
         return b.build();
@@ -419,9 +419,10 @@ final class Disari {
         return l;
     }
 
-    /** 🎤 Ses değiştirici önce, seviye ve yumuşatma sonra. */
-    static List<AudioProcessor> sesZinciri(String sesEfekti, List<AudioProcessor> seviye) {
-        List<AudioProcessor> l = new ArrayList<>(SesDegistir.islemciler(sesEfekti));
+    /** 🧹 Gürültü azaltma önce (ham seste en iyi çalışır), 🎤 ses değiştirici sonra, seviye ve yumuşatma en son. */
+    static List<AudioProcessor> sesZinciri(String gurultu, String sesEfekti, List<AudioProcessor> seviye) {
+        List<AudioProcessor> l = new ArrayList<>(Gurultu.islemciler(gurultu));
+        l.addAll(SesDegistir.islemciler(sesEfekti));
         l.addAll(seviye);
         return l;
     }

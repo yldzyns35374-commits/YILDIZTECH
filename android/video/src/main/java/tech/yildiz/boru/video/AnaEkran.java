@@ -804,6 +804,9 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             if (a.has("ses_efekti") && java.util.Arrays.asList(SesDegistir.EFEKTLER).contains(a.optString("ses_efekti"))) {
                 k.sesEfekti = a.optString("ses_efekti");
             }
+            if (a.has("gurultu") && java.util.Arrays.asList(Gurultu.DUZEYLER).contains(a.optString("gurultu"))) {
+                k.gurultu = a.optString("gurultu");
+            }
             if (a.has("cikartma") && k == yeniler.get(0)) {
                 Katman c = Katman.cikartma(a.optString("cikartma", "⭐"));
                 c.x = 0.6f;
@@ -2537,6 +2540,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             projeDegisti();
         });
         yumusakSecici(k.sesGirisMs, k.sesCikisMs, v -> k.sesGirisMs = v, v -> k.sesCikisMs = v);
+        gurultuSecici(k.gurultu, v -> k.gurultu = v, v -> { for (Klip x : proje.klipler) x.gurultu = v; });
         sesDegistirSecici(k.sesEfekti, v -> k.sesEfekti = v);
         not("%100 üstü sesi yükseltir; çok yükseltmek cızırtı yapabilir. Yumuşak başla/bitir sesi kesik değil, "
                 + "yavaşça açıp kapatır (dışa aktarılan videoda).");
@@ -3094,6 +3098,30 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
         return Math.round(Double.parseDouble(ad.replace(" sn", "").replace(',', '.')) * 1000);
     }
 
+    /** 🧹 Gürültü azaltma seçimi; hepsine null değilse "Tüm kliplere" düğmesi çıkar. */
+    private void gurultuSecici(String simdiki, java.util.function.Consumer<String> ata,
+                               java.util.function.Consumer<String> hepsine) {
+        aracIcerik.addView(yazi("🧹 Gürültü azalt (uğultu, cızırtı, rüzgâr, fan)", 11, SOLUK, false));
+        String[] secili = {simdiki == null ? "yok" : simdiki};
+        secenekler(Gurultu.ADLAR, Efektler.ad(Gurultu.DUZEYLER, Gurultu.ADLAR, secili[0]), x -> {
+            gecmiseKaydet();
+            secili[0] = Efektler.kimlik(Gurultu.DUZEYLER, Gurultu.ADLAR, x);
+            ata.accept(secili[0]);
+            projeDegisti();
+        });
+        if (hepsine != null) {
+            Button tum = hapDugme("Tüm kliplere uygula", false);
+            tum.setOnClickListener(v -> {
+                gecmiseKaydet();
+                hepsine.accept(secili[0]);
+                projeDegisti();
+                Toast.makeText(this, Gurultu.etkisiz(secili[0]) ? "Gürültü azaltma tüm kliplerde kapatıldı" : "Gürültü azaltma tüm kliplere uygulandı", Toast.LENGTH_SHORT).show();
+            });
+            aracIcerik.addView(tum);
+        }
+        not("Dışa aktarılan videoda uygulanır; önizlemede duyulmaz. Konuşma korunur, sürekli arka plan sesi kısılır.");
+    }
+
     /** 🎤 Ses değiştirici seçimi (klip sesi ve ses klipleri). */
     private void sesDegistirSecici(String simdiki, java.util.function.Consumer<String> ata) {
         aracIcerik.addView(yazi("🎤 Ses değiştirici", 11, SOLUK, false));
@@ -3578,6 +3606,7 @@ public class AnaEkran extends Activity implements Onizleyici.Dinleyici {
             aracIcerik.addView(u);
         }
         yumusakSecici(x.girisMs, x.cikisMs, v -> x.girisMs = v, v -> x.cikisMs = v);
+        gurultuSecici(x.gurultu, v -> x.gurultu = v, null);
         sesDegistirSecici(x.sesEfekti, v -> x.sesEfekti = v);
         LinearLayout d = satir();
         d.setPadding(0, dp(6), 0, 0);

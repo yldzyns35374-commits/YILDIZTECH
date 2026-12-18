@@ -75,6 +75,20 @@ public class AynaVeGecisTest {
     }
 
     @Test
+    public void gurultuKaydedilirVeKopyalanir() throws Exception {
+        Klip k = klip();
+        k.gurultu = "guclu";
+        Klip o = klip();
+        o.uygula(new JSONObject(k.json().toString()));
+        assertEquals("guclu", o.gurultu);
+        assertEquals("guclu", k.kopya().gurultu);
+        assertEquals(1, Disari.sesZinciri(o.gurultu, "yok", new java.util.ArrayList<>()).size());
+        assertEquals(0, Disari.sesZinciri("yok", "yok", new java.util.ArrayList<>()).size());
+        SesKlibi s = SesKlibi.oku(new JSONObject("{\"uri\":\"content://x/3\",\"gurultu\":\"hafif\"}"));
+        assertEquals("hafif", s.gurultu);
+    }
+
+    @Test
     public void tamEkranaBuyuVeKucul() {
         UstKatman u = new UstKatman(Uri.parse("content://x/2"), false, 1280, 720, 5000, true, null);
         u.x = 0.5f;

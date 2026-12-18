@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü
 
+## Yayınlanmamış — 🧹 BÖRÜ Video 0.12.0 (14): gürültü azaltma (Android sürüm 49)
+
+- Ses panelinde **“🧹 Gürültü azalt”**: Kapalı, 🌬️ Hafif ya da 🧹 Güçlü. Uğultu, cızırtı, fan, klima ve rüzgâr gibi sürekli arka plan seslerini kısar, konuşmayı korur. Tek dokunuşla tüm kliplere uygulanabilir. Seslendirme ve ses kliplerinde de var.
+- Telefonun kendisinde çalışır, internet ya da model gerekmez. Spektral gürültü azaltma kullanılır: 512 örneklik FFT, gürültü tabanını kendiliğinden öğrenme ve karar yönlendirmeli Wiener kazancı. 80 Hz altındaki uğultu ayrıca atılır. Dışa aktarılan videoda uygulanır.
+- Ölçüm (konuşmaya benzer ses ve beyaz gürültü): hafif düzey gürültüyü ~9–10 dB, güçlü düzey ~14–16 dB kısar. Ses düzeyi 0,5 dB'den az değişir.
+- BÖRÜ ile sözle: “videodaki gürültüyü azalt”, “rüzgar sesini tamamen temizle”, “videonun sesini temizle”, “gürültü azaltmayı kapat”.
+
 ## Yayınlanmamış — 🎬 BÖRÜ Video 0.11.0 (13) ve Android sürüm 48: aynala, renk geçişi, tam ekran geçişi; geliştirici: Yunex
 
 - **Aynala / baş aşağı:** Döndür panelinde “↔️ Aynala” ve “↕️ Baş aşağı”. Önizlemede ve dışa aktarmada uygulanır, tüm kliplere tek dokunuşla verilebilir.
