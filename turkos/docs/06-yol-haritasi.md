@@ -35,7 +35,8 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [ ] BoruService SELinux alanının etkinleştirilmesi (AOSP derlemesi gerekli)
 - [x] Denetim kaydının kalıcı saklanması (özel dizinde dosya, son 500 kayıt)
 - [x] Komut çözümleyici bulanık testi (5.000 rastgele girdi; bir çökme buldu, düzeltildi)
-- [ ] UI Automator testleri
+- [x] Robolectric ile Android bileşen testleri (servis, onay, ses akışı, yürütücü — 26 test)
+- [ ] UI Automator testleri (emülatör/cihaz gerekli)
 - [ ] Fiziksel referans cihaz seçimi ve ilk açılış (GSI veya cihaz ağacı)
 - **Çıkış ölçütü:** referans cihazda 30 temel Türkçe komut ≥ %95 doğru; izin
   penceresi olmadan hiçbir hassas işlem yapılamadığı testle gösterilir.

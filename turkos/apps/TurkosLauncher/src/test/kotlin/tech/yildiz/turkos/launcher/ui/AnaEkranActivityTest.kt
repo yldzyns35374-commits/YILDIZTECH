@@ -1,0 +1,152 @@
+package tech.yildiz.turkos.launcher.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.AlarmClock
+import android.widget.ImageButton
+import android.widget.TextView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowLooper
+import tech.yildiz.turkos.boru.Eylem
+import tech.yildiz.turkos.boru.Yanit
+import tech.yildiz.turkos.boru.guvenlik.Yetki
+import tech.yildiz.turkos.boru.protokol.Protokol
+import tech.yildiz.turkos.launcher.R
+import tech.yildiz.turkos.launcher.boru.BoruAdresi
+
+/**
+ * Başlatıcının BÖRÜ yanıtlarını nasıl yürüttüğünü JVM üzerinde sınar.
+ * Sesli komut ekranının döndürdüğü sonuç taklit edilir; servis bağlantısı gerekmez.
+ */
+@RunWith(RobolectricTestRunner::class)
+class AnaEkranActivityTest {
+
+    private val etkinlik: AnaEkranActivity =
+        Robolectric.buildActivity(AnaEkranActivity::class.java).setup().get()
+
+    private val yanitAlani get() = etkinlik.findViewById<TextView>(R.id.boru_yanit).text.toString()
+
+    private fun bundle(y: Yanit) = Bundle().apply {
+        Protokol.kodla(y).forEach { (k, v) -> putString(Protokol.ONEK + k, v) }
+    }
+
+    /** Sonuç bekleyen başlatmayı alır; Robolectric bunu ayrıca genel kuyrukta da tutar, oradan da düşülür. */
+    private fun sonucBekleyenBaslatma(): org.robolectric.shadows.ShadowActivity.IntentForResult {
+        val acilan = shadowOf(etkinlik).nextStartedActivityForResult
+        assertNotNull("sonuç bekleyen bir ekran açılmalı", acilan)
+        assertEquals(acilan.intent, shadowOf(etkinlik).nextStartedActivity)
+        return acilan
+    }
+
+    /** Mikrofona basar, sesli komut ekranının açıldığını doğrular ve verilen sonucu geri döndürür. */
+    private fun sesliKomut(sonuc: Int, veri: Intent?) {
+        etkinlik.findViewById<ImageButton>(R.id.boru_mikrofon).performClick()
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.SESLI_KOMUT, acilan.intent.component?.className)
+        assertEquals(BoruAdresi.PAKET, acilan.intent.component?.packageName)
+        assertEquals(AnaEkranActivity.ISTEK_SES, acilan.requestCode)
+        shadowOf(etkinlik).receiveResult(acilan.intent, sonuc, veri)
+        ShadowLooper.idleMainLooper()
+    }
+
+    private fun sesliYanit(y: Yanit, duyulan: String) =
+        sesliKomut(Activity.RESULT_OK, Intent().putExtras(bundle(y)).putExtra(BoruAdresi.EK_METIN, duyulan))
+
+    @Test
+    fun alarmSaatUygulamasindaGorunurKurulur() {
+        sesliYanit(Yanit.Yurut(Eylem.AlarmKur(7, 30), "Alarm 07:30 için kuruluyor."), "yarın 7 buçukta uyandır")
+        val niyet = shadowOf(etkinlik).nextStartedActivity
+        assertEquals(AlarmClock.ACTION_SET_ALARM, niyet.action)
+        assertEquals(7, niyet.getIntExtra(AlarmClock.EXTRA_HOUR, -1))
+        assertEquals(30, niyet.getIntExtra(AlarmClock.EXTRA_MINUTES, -1))
+        // Kullanıcı saat uygulamasında alarmı görmeli: sessizce kurulmaz
+        assertFalse(niyet.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, true))
+        // BÖRÜ'nün ne duyduğu gösterilir
+        assertTrue(yanitAlani, yanitAlani.contains("yarın 7 buçukta uyandır"))
+    }
+
+    @Test
+    fun zamanlayiciSaniyeIleKurulur() {
+        sesliYanit(Yanit.Yurut(Eylem.ZamanlayiciKur(300), "5 dakikalık zamanlayıcı"), "5 dakika say")
+        val niyet = shadowOf(etkinlik).nextStartedActivity
+        assertEquals(AlarmClock.ACTION_SET_TIMER, niyet.action)
+        assertEquals(300, niyet.getIntExtra(AlarmClock.EXTRA_LENGTH, -1))
+        assertFalse(niyet.getBooleanExtra(AlarmClock.EXTRA_SKIP_UI, true))
+    }
+
+    @Test
+    fun aramaYalnizcaNumarayiYazarAramaBaslatmaz() {
+        sesliYanit(Yanit.Yurut(Eylem.NumaraCevir("05551234567"), "Numara yazıldı."), "05551234567 ara")
+        val niyet = shadowOf(etkinlik).nextStartedActivity
+        assertEquals(Intent.ACTION_DIAL, niyet.action)
+        assertEquals(Uri.fromParts("tel", "05551234567", null), niyet.data)
+        assertNull("başka bir şey başlatılmamalı", shadowOf(etkinlik).nextStartedActivity)
+    }
+
+    @Test
+    fun hassasYanitOnayEkraniniAcarRetteHicbirSeyYapmaz() {
+        sesliYanit(Yanit.OnayGerekli(Yetki.KISISEL_VERI, "Rehber için izin gerekiyor."), "rehberimi göster")
+        val onay = sonucBekleyenBaslatma()
+        assertEquals(BoruAdresi.IZIN_ONAY, onay.intent.component?.className)
+        assertEquals("KISISEL_VERI", onay.intent.getStringExtra(BoruAdresi.EK_YETKI))
+        assertEquals(AnaEkranActivity.ISTEK_ONAY, onay.requestCode)
+
+        shadowOf(etkinlik).receiveResult(onay.intent, Activity.RESULT_CANCELED, null)
+        ShadowLooper.idleMainLooper()
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.izin_reddedildi)))
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+    }
+
+    @Test
+    fun sesliKomutIptalindeHicbirSeyOlmaz() {
+        val once = yanitAlani
+        sesliKomut(Activity.RESULT_CANCELED, null)
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertEquals(once, yanitAlani)
+    }
+
+    @Test
+    fun bozukYanittaTahminleEylemYapilmaz() {
+        // Geçerli bir alarm yanıtı, saati geçersiz değere bozulmuş
+        val veri = bundle(Yanit.Yurut(Eylem.AlarmKur(7, 0), "Alarm"))
+        veri.putString(Protokol.ONEK + "saat", "99")
+        val bozuk = Intent().putExtras(veri)
+        sesliKomut(Activity.RESULT_OK, bozuk)
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertTrue(yanitAlani, yanitAlani.contains(etkinlik.getString(R.string.yanit_bozuk)))
+    }
+
+    @Test
+    fun ayarEkraniAcilir() {
+        sesliYanit(Yanit.Yurut(Eylem.AyarEkraniAc(tech.yildiz.turkos.boru.komut.Ayar.WIFI), "Wi-Fi ayarları"), "wifi ayarlarını aç")
+        assertEquals(android.provider.Settings.ACTION_WIFI_SETTINGS, shadowOf(etkinlik).nextStartedActivity.action)
+    }
+
+    @Test
+    fun kuruluOlmayanUygulamaIcinAcilamadiDenir() {
+        val yok = tech.yildiz.turkos.boru.komut.Uygulama("Hayalet", "com.ornek.yok")
+        sesliYanit(Yanit.Yurut(Eylem.UygulamaBaslat(yok), "Hayalet açılıyor."), "hayaleti aç")
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+        assertEquals(etkinlik.getString(R.string.acilamadi), yanitAlani)
+    }
+
+    @Test
+    fun servisBosBinderVerirseCokmezVeServisYokDer() {
+        // Robolectric bağlanmaya boş binder döndürür: gerçek cihazda bozuk/sahte servis durumu.
+        etkinlik.findViewById<android.widget.EditText>(R.id.boru_girdi).setText("kamera aç")
+        etkinlik.findViewById<android.widget.Button>(R.id.boru_gonder).performClick()
+        assertEquals(etkinlik.getString(R.string.servis_yok), yanitAlani)
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+    }
+}

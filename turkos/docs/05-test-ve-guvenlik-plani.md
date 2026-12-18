@@ -4,11 +4,12 @@
 
 | Düzey | Araç | Kapsam | Ne zaman | Durum |
 |---|---|---|---|---|
-| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 36 test |
-| Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 120 test |
+| Birim (Kotlin) | JUnit 4, JVM | Komut çözümleyici, izin kapısı, BÖRÜ asistanı, protokol doğrulama, ses akışı kararı | her commit (CI) | ✅ 46 test |
+| Birim (Python) | pytest | `server/ai` araştırma çekirdeği | her commit (CI) | ✅ 141 test, kapsam %90 |
 | Kabuk betikleri | `bash -n`, shellcheck | `turkos/aosp/scripts` | her commit (CI) | ✅ V1'de var |
 | Android lint | `lintDebug` | Manifest, kaynaklar, API düzeyleri | her commit (CI) | ✅ V1'de var |
-| Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı |
+| Android bileşen (JVM) | Robolectric 4.14 | BoruService binder (izinli/izinsiz istemci, uzunluk sınırı, kalıcı denetim), onay ekranı (onay/ret/geri/geçersiz yetki, tapjacking bayrağı), sesli komut akışı (taklit tanıyıcıyla 7 senaryo), Launcher yürütücüsü (alarm/zamanlayıcı/çevirici/ayar intent'leri, onay akışı, bozuk yanıt) | her commit (CI) | ✅ 26 test |
+| Arayüz (cihazda) | UI Automator | Ana ekran, BÖRÜ çubuğu, izin penceresi, servis bağlantısı | V2 | ⏳ emülatör (KVM) gerekli; yazılmadı. Robolectric gerçek sistem servislerini, gerçek mikrofonu, imza doğrulamasını ve süreçler arası binder'ı **sınamaz** |
 | Sistem | `atest`, Cuttlefish önyükleme testi | İmaj açılıyor mu, Launcher HOME mu, dil tr-TR mi | V1 sonu | ⏳ (AOSP ortamı gerekli) |
 | Uyumluluk | CTS/VTS alt kümesi | Uygulama uyumluluğu bozulmadı mı | V2'den itibaren sürüm öncesi | ⏳ |
 | Bulanık test | Sabit tohumlu rastgele girdi (JUnit, ek bağımlılık yok); ileride Jazzer | Komut çözümleyici + protokol + izin kapısı: çökme, determinizm, onaysız hassas yetki | V2 | ✅ `SaglamlikTest` |
@@ -19,13 +20,16 @@ belge güncel, bilinen kısıtlar `DURUM.md`'de yazılı. Çalışmayan kod "tam
 
 ### V2 elle kabul testleri (cihazda / emülatörde)
 
+Robolectric karşılığı olanlar ✔ ile işaretli: mantık JVM'de doğrulandı, ama cihazdaki
+davranış yine de elle denenmelidir.
+
 1. BoruService sonra Launcher kurulur; "kamera aç" çalışır (servis bağlantısı).
 2. BoruService kaldırılınca Launcher çökmez, "BÖRÜ servisine bağlanılamadı" der.
 3. Başka anahtarla imzalı bir test uygulaması `bindService` yaptığında `SecurityException` alır.
-4. Mikrofon düğmesi → BÖRÜ onayı → Android izni → "Dinliyorum…"; "Hayır" denince mikrofon açılmaz.
-5. Dinlerken ana ekran tuşuna basılırsa dinleme durur (gizlilik göstergesi söner).
-6. Cihaz üstü Türkçe yoksa ayrı "ses internete gidecek" onayı çıkar; reddedilirse dinlenmez.
-7. "7'de alarm kur" saat uygulamasını 07:00 alarmıyla açar; "112'yi ara" yalnızca çeviriciyi açar.
+4. ✔ Mikrofon düğmesi → BÖRÜ onayı → Android izni → "Dinliyorum…"; "Hayır" denince mikrofon açılmaz.
+5. ✔ Dinlerken ana ekran tuşuna basılırsa dinleme durur (gizlilik göstergesi söner).
+6. ✔ Cihaz üstü Türkçe yoksa ayrı "ses internete gidecek" onayı çıkar; reddedilirse dinlenmez.
+7. ✔ "7'de alarm kur" saat uygulamasını 07:00 alarmıyla açar; "112'yi ara" yalnızca çeviriciyi açar.
 8. "BÖRÜ İzinleri" ekranında mikrofon kapatılınca bir sonraki sesli komutta tekrar onay istenir.
 9. Sesli sorulan "saat kaç" yanıtı Türkçe okunur (cihazda tr-TR TTS sesi varsa).
 
@@ -75,6 +79,11 @@ belge güncel, bilinen kısıtlar `DURUM.md`'de yazılı. Çalışmayan kod "tam
    karakteri gösteriliyordu). Artık yalnızca durum kodu gösteriliyor.
 3. **Tarayıcı taklidi yapan User-Agent** (bulut isteği kendini Chrome olarak tanıtıyordu).
    Dürüst bir istemci adıyla değiştirildi.
+
+4. **Boş binder ile çökme** (`BoruIstemcisi.onServiceConnected`): servis boş binder
+   döndürürse başlatıcı `NullPointerException` ile çöküyordu — HOME uygulaması çökünce
+   ana ekran döngüye girer. Robolectric testleri ilk çalıştırmada buldu; artık bağlantı
+   kurulmamış sayılıyor (`onNullBinding` de ele alındı) ve bunu bir test sınıyor.
 
 > Not: Eski web şifresi Git geçmişinde durmaktadır. Bu şifre başka bir yerde de
 > kullanıldıysa değiştirilmelidir.

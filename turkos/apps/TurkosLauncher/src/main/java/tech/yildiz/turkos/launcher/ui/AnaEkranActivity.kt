@@ -303,7 +303,7 @@ class AnaEkranActivity : Activity() {
         if (aramaKutusu.text.isNotEmpty()) aramaKutusu.text.clear()
     }
 
-    private companion object {
+    internal companion object {
         const val ISTEK_ONAY = 10
         const val ISTEK_SES = 11
         const val MENU_BILGI = 1

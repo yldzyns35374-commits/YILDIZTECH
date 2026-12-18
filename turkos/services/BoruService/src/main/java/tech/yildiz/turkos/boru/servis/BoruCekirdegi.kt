@@ -37,6 +37,13 @@ object BoruCekirdegi {
     fun asistan(context: Context): BoruAsistan =
         asistanOrnegi ?: BoruAsistan(kapi(context)).also { asistanOrnegi = it }
 
+    /** Yalnızca testler için: süreç içi BÖRÜ örneğini sıfırlar. */
+    @Synchronized
+    internal fun testIcinSifirla() {
+        kapiOrnegi = null
+        asistanOrnegi = null
+    }
+
     /** Uygulama adlarını servis kendisi okur; istemcinin gönderdiği listeye güvenilmez. */
     fun uygulamalar(context: Context): List<Uygulama> {
         val pm = context.packageManager

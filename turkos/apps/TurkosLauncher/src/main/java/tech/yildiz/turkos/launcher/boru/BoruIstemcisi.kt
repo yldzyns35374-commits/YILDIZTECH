@@ -50,9 +50,11 @@ class BoruIstemcisi(private val context: Context) {
 
     private val baglanti = object : ServiceConnection {
         override fun onServiceConnected(ad: ComponentName?, binder: IBinder?) {
-            val s = IBoruService.Stub.asInterface(binder)
+            // Binder boş gelebilir (servis onBind'de null döndü ya da başka bir uygulama
+            // aynı eylemi taklit ediyor): bağlantı kurulmamış sayılır, çökülmez.
+            val s: IBoruService? = binder?.let { IBoruService.Stub.asInterface(it) }
             val uyumlu = try {
-                s.protokolSurumu() == Protokol.SURUM
+                s != null && s.protokolSurumu() == Protokol.SURUM
             } catch (e: RemoteException) {
                 false
             } catch (e: SecurityException) {
@@ -61,6 +63,11 @@ class BoruIstemcisi(private val context: Context) {
             }
             servis = if (uyumlu) s else null
             durumDegisti(servis != null)
+        }
+
+        override fun onNullBinding(ad: ComponentName?) {
+            servis = null
+            durumDegisti(false)
         }
 
         override fun onServiceDisconnected(ad: ComponentName?) {
@@ -98,6 +105,7 @@ class BoruIstemcisi(private val context: Context) {
     /** [sonuc] ana iş parçacığında çağrılır; null = servis yok ya da yanıt bozuk. */
     fun isle(metin: String, sonuc: (Yanit?) -> Unit) {
         val s = servis ?: return sonuc(null)
+        if (arkaPlan.isShutdown) return sonuc(null)
         arkaPlan.execute {
             val yanit = try {
                 s.isle(metin)?.boruYanit()

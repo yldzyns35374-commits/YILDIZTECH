@@ -10,6 +10,8 @@
 | Bulanık sağlamlık testi | ✅ 5.000 rastgele girdi (sabit tohum): çökme yok, deterministik, protokolden bozulmadan geçer, onaysız hassas yetki verilmez. **İlk çalıştırmada gerçek bir çökme buldu** (Int'e sığmayan sayı), düzeltildi |
 | GitHub CI (`CI` + `TÜRKOS` iş akışları) | ✅ push'larda yeşil (Python testleri, Gradle test/lint/APK, betik kontrolleri) |
 | Launcher birim testleri (`UygulamaFiltresi`) | ✅ 5/5 |
+| **Robolectric Android bileşen testleri** (JVM üzerinde gerçek Activity/Service yaşam döngüsü) | ✅ **26/26**: BoruService binder 6, onay ekranı 4, sesli komut akışı 7 (taklit konuşma tanıyıcı), Launcher yürütücüsü 9. Testlerin gerçekten hata yakaladığı, koda bilerek konan iki hatayla denendi. **İlk çalıştırmada gerçek bir çökme buldu** (boş binder → HOME çöküyordu), düzeltildi |
+| APK'larda androidx yok | ✅ dex taramasıyla doğrulandı (AndroidX yalnızca test bağımlılığı; AOSP `Android.bp` ile aynı kaynaklar derlenir) |
 | `assembleDebug` | ✅ `BoruService-debug.apk` ve `TurkosLauncher-debug.apk` (~2,5 MB) |
 | `lintDebug` (iki uygulama) | ✅ hata yok; bilgi amaçlı uyarılar: API<31 yedek kuralı (allowBackup=false zaten kapatıyor), compound drawable |
 | APK izinleri (`aapt2`) | ✅ Launcher: yalnızca `BORU` (signature) + `SET_ALARM`, `REQUEST_DELETE_PACKAGES` (normal). BoruService: `RECORD_AUDIO`. Başka izin yok |
@@ -21,7 +23,7 @@
 
 | Ne | Neden |
 |---|---|
-| **Uygulamaların cihazda/emülatörde çalışması** — servis bağlantısı, onay ekranı, sesli komut, TTS, alarm/çevirici | Bu ortamda KVM yok, emülatör çalışmıyor. **İlk iş:** `docs/05` içindeki "V2 elle kabul testleri" |
+| **Uygulamaların cihazda/emülatörde çalışması** — gerçek mikrofon, gerçek konuşma hizmeti, imza izninin süreçler arası uygulanması, TTS sesi, saat/çevirici uygulamalarının yanıtı | Bu ortamda KVM yok, emülatör çalışmıyor. Mantık Robolectric ile sınandı, ama Robolectric bunları taklit eder, doğrulamaz. **İlk iş:** `docs/05` içindeki "V2 elle kabul testleri" |
 | Cihaz üstü Türkçe tanımanın gerçek cihazlarda bulunup bulunmadığı | Cihaza ve kurulu konuşma hizmetine bağlı; ölçülmedi |
 | AOSP `Android.bp` dosyaları (`turkos-boru-core`, `BoruService`, Launcher, AIDL filegroup) | AOSP ağacı indirilemedi |
 | SELinux taslağı (`aosp/device/turkos/common/sepolicy`) | Derlenmedi; bilinçli olarak etkin değil |
@@ -48,7 +50,7 @@
 
 ## Henüz tamamlanmayan özellikler
 
-- **V2'den kalanlar:** asistan yüzeyi (güç tuşu paneli), UI Automator testleri (bulanık test yapıldı),
+- **V2'den kalanlar:** asistan yüzeyi (güç tuşu paneli), UI Automator testleri (bulanık test ve Robolectric bileşen testleri yapıldı),
   SELinux alanının etkinleştirilmesi, fiziksel referans cihaz
 - **V1'den kalanlar:** sistem imajı derlenmedi; Launcher'da ayrı uygulama çekmecesi, simge paketleri yok
   (arama kutusu ve uzun basma menüsü eklendi)
