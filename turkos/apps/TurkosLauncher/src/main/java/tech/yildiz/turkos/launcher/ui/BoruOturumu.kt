@@ -52,6 +52,9 @@ class BoruOturumu(
     private var bekleyenMetin: String? = null
     private var bekleyenSesli = false
 
+    /** Rehber ekranına gönderilen mesaj metni (null: arama). Dönen sonuç bununla eşleşmelidir. */
+    private var rehberMesaji: String? = null
+
     /** Son sesli komutta tanınan cümle; kullanıcı BÖRÜ'nün ne duyduğunu görsün. */
     private var sonSesliMetin: String? = null
 
@@ -102,10 +105,14 @@ class BoruOturumu(
             ISTEK_REHBER -> {
                 val yanit = if (sonuc == Activity.RESULT_OK) veri?.extras?.boruYanit() else null
                 when {
-                    sonuc != Activity.RESULT_OK -> goster(etkinlik.getString(R.string.rehber_vazgecildi), bekleyenSesli)
+                    sonuc != Activity.RESULT_OK -> goster(
+                        etkinlik.getString(if (rehberMesaji == null) R.string.rehber_vazgecildi else R.string.mesaj_vazgecildi),
+                        bekleyenSesli,
+                    )
                     yanit is Yanit.Bilgi -> goster(yanit.mesaj, bekleyenSesli)
-                    // Rehber ekranından YALNIZCA çevirici eylemi kabul edilir (aramayı kullanıcı başlatır)
-                    yanit is Yanit.Yurut && yanit.eylem is Eylem.NumaraCevir -> {
+                    // Rehber ekranından YALNIZCA istenen türde eylem kabul edilir: arama istendiyse çevirici,
+                    // mesaj istendiyse AYNI metinle mesaj taslağı (aramayı/göndermeyi kullanıcı yapar)
+                    yanit is Yanit.Yurut && rehberSonucuUygun(yanit.eylem) -> {
                         goster(yanit.mesaj, bekleyenSesli)
                         yurut(yanit.eylem)
                     }
@@ -167,6 +174,11 @@ class BoruOturumu(
         if (sesli) seslendirici.konus(mesaj)
     }
 
+    private fun rehberSonucuUygun(e: Eylem): Boolean {
+        val istenen = rehberMesaji
+        return if (istenen == null) e is Eylem.NumaraCevir else e is Eylem.MesajTaslagi && e.metin == istenen
+    }
+
     private fun baslatSonuclu(niyet: Intent, istek: Int) {
         try {
             etkinlik.startActivityForResult(niyet, istek)
@@ -189,7 +201,8 @@ class BoruOturumu(
             return
         }
         if (eylem is Eylem.RehberdenAra) {
-            baslatSonuclu(BoruAdresi.rehber(eylem.ad), ISTEK_REHBER)
+            rehberMesaji = eylem.mesaj
+            baslatSonuclu(BoruAdresi.rehber(eylem.ad, eylem.mesaj), ISTEK_REHBER)
             return
         }
         if (eylem is Eylem.TakvimOku) {
@@ -215,6 +228,9 @@ class BoruOturumu(
                 .putExtra(AlarmClock.EXTRA_SKIP_UI, false)
             // ACTION_DIAL: yalnızca numara yazılır, aramayı kullanıcı başlatır. CALL_PHONE izni yok.
             is Eylem.NumaraCevir -> Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", eylem.numara, null))
+            // ACTION_SENDTO: mesaj uygulaması taslakla açılır, göndermeyi kullanıcı yapar. SEND_SMS izni yok.
+            is Eylem.MesajTaslagi -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", eylem.numara, null))
+                .putExtra("sms_body", eylem.metin)
             Eylem.SesliDinlemeBaslat, is Eylem.MedyaKontrol, is Eylem.GoruntuIncele, is Eylem.RehberdenAra,
             is Eylem.TakvimOku -> null
         }

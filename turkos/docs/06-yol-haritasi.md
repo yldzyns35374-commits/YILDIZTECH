@@ -55,6 +55,7 @@ Süreler küçük bir ekip (1–3 kişi) için kaba tahmindir ve donanım seçim
 - [x] İsteğe bağlı bulut bağlantısı (varsayılan kapalı, her gönderimde önizleme, internet izni ayrı `BoruBulut` APK'sında, yanıt yalnızca bilgi) — **gerçek sunucu ve cihazla denenmedi; sunucu şifresi Keystore ile şifreli (cihazda doğrulanmadı)**
 - [x] Görüntü inceleme (ilk adım): kullanıcı başlatır, cihaz üstü karekod/barkod okuma ve renkler; BÖRÜ'de kamera/depolama izni yok — **cihazda denenmedi**
 - [x] İsimle arama (rehber; KISISEL_VERI + Android izni, yalnızca çevirici) — **cihazda denenmedi**
+- [x] Mesaj taslağı (numara ya da rehberden ad; SMS izni yok, gönderen kullanıcı) — **cihazda denenmedi**
 - [x] Takvim okuma (bugün/yarın/bu hafta; KISISEL_VERI + Android izni, yalnızca başlık ve saat, yazma yok) — **cihazda denenmedi**
 - [ ] Nesne tanıma ve yazı okuma (OCR): cihaz üstü ML çalışma zamanı, referans cihazda ölçümle
 - **Çıkış ölçütü:** internet kapalıyken BÖRÜ temel sorulara cevap verir; özel hafızanın

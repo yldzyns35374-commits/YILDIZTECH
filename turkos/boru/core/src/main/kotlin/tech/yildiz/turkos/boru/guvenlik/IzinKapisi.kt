@@ -15,6 +15,9 @@ enum class Yetki(val aciklama: String, val hassas: Boolean) {
 
     /** Yalnızca çevirici açılır, numara yazılır; aramayı kullanıcı kendisi başlatır. */
     ARAMA("Çeviricide numara hazırlama", hassas = false),
+
+    /** Yalnızca mesaj uygulamasında taslak açılır; mesajı kullanıcı kendisi gönderir. SMS izni YOK. */
+    MESAJ_TASLAGI("Mesaj uygulamasında taslak hazırlama", hassas = false),
     MIKROFON("Mikrofonu dinleme", hassas = true),
     KAMERA("Kamerayla çektiğin görüntüyü incelemek (karekod, renkler)", hassas = true),
     KISISEL_VERI("Kişiler, mesajlar, takvim gibi kişisel veriler", hassas = true),

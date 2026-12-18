@@ -268,4 +268,40 @@ class AnaEkranActivityTest {
         ShadowLooper.idleMainLooper()
         assertTrue(yanitAlani, yanitAlani.contains("Bugün 1 etkinlik var"))
     }
+
+    // --- Mesaj taslağı ---
+
+    @Test
+    fun mesajTaslagiSmsUygulamasiniAcarGondermez() {
+        sesliYanit(Yanit.Yurut(Eylem.MesajTaslagi("05551112233", "Geliyorum"), "x"), "0555 111 22 33'e mesaj at Geliyorum")
+        val acilan = shadowOf(etkinlik).nextStartedActivity
+        assertEquals(Intent.ACTION_SENDTO, acilan.action)
+        assertEquals("smsto:05551112233", acilan.data.toString())
+        assertEquals("Geliyorum", acilan.getStringExtra("sms_body"))
+    }
+
+    @Test
+    fun rehberdenMesajYalnizcaAyniMetinleKabulEdilir() {
+        sesliYanit(Yanit.Yurut(Eylem.RehberdenAra("anneme", "Geliyorum"), "Rehberde bakıyorum…"), "anneme mesaj at Geliyorum")
+        val acilan = sonucBekleyenBaslatma()
+        assertEquals("Geliyorum", acilan.intent.getStringExtra(BoruAdresi.EK_REHBER_MESAJ))
+        // Mesaj istendiyse çevirici ya da başka metinli taslak kabul edilmez
+        for (sahte in listOf(Eylem.NumaraCevir("05551112233"), Eylem.MesajTaslagi("05551112233", "Başka metin"))) {
+            shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, Intent().putExtras(bundle(Yanit.Yurut(sahte, "x"))))
+            ShadowLooper.idleMainLooper()
+            assertNull(shadowOf(etkinlik).nextStartedActivity)
+        }
+        val iyi = Intent().putExtras(bundle(Yanit.Yurut(Eylem.MesajTaslagi("05551112233", "Geliyorum"), "Annem: taslak hazır.")))
+        shadowOf(etkinlik).receiveResult(acilan.intent, Activity.RESULT_OK, iyi)
+        ShadowLooper.idleMainLooper()
+        assertEquals("smsto:05551112233", shadowOf(etkinlik).nextStartedActivity.data.toString())
+
+        // Arama istendiyse mesaj taslağı kabul edilmez
+        sesliYanit(Yanit.Yurut(Eylem.RehberdenAra("annemi"), "x"), "annemi ara")
+        val arama = sonucBekleyenBaslatma()
+        assertNull(arama.intent.getStringExtra(BoruAdresi.EK_REHBER_MESAJ))
+        shadowOf(etkinlik).receiveResult(arama.intent, Activity.RESULT_OK, Intent().putExtras(bundle(Yanit.Yurut(Eylem.MesajTaslagi("05551112233", ""), "x"))))
+        ShadowLooper.idleMainLooper()
+        assertNull(shadowOf(etkinlik).nextStartedActivity)
+    }
 }

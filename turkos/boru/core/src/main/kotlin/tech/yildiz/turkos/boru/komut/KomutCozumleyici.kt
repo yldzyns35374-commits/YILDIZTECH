@@ -49,6 +49,12 @@ sealed class Komut {
     data class Medya(val islem: MedyaIslem) : Komut()
     data class IsimleArama(val ad: String) : Komut()
 
+    /**
+     * Mesaj taslağı: "anneme mesaj at geliyorum". [alici] normalize edilmiş ad ya da yalnızca rakam,
+     * [metin] kullanıcının özgün yazımıyla (boş olabilir). Mesajı kullanıcı gönderir.
+     */
+    data class MesajYaz(val alici: String, val metin: String) : Komut()
+
     /** Takvimden okuma: bugünden [ilkGun] gün sonra başlayan [gunSayisi] gün. Takvime yazma YOKTUR. */
     data class TakvimOku(val ilkGun: Int, val gunSayisi: Int) : Komut()
     /** [metin] kullanıcının özgün yazımıyla (normalize edilmemiş) saklanır. */
@@ -124,6 +130,8 @@ object KomutCozumleyici {
         // Hafıza komutları açık kalıplara bağlıdır ("hatırla", "unut" ile başlar/biter); önce bakılır.
         // Öğretme önce: "öğret: sil = her şeyi unut" bir unutma komutu DEĞİLDİR
         OgretKomutlari.coz(metin, n)?.let { return it }
+        // Mesaj metni her şeyi içerebilir ("beni ara", "saat 7'de alarm kurdum"); metin çözümlenmez
+        if ("mesaj" in n) mesajCoz(metin)?.let { return it }
         HafizaKomutlari.coz(metin, n)?.let { return it }
 
         // Alarm ve zamanlayıcı "saat" kelimesini içerebilir; saat sorusundan önce bakılır.
@@ -279,6 +287,40 @@ object KomutCozumleyici {
         }
         val hafta = "bu hafta" in n || "haftaki" in n || "hafta boyunca" in n || "onumuzdeki gunler" in n
         return Komut.TakvimOku(if (hafta) 0 else ilk, if (hafta) 7 else 1)
+    }
+
+    private val MESAJ_FIILI = "(?:at|gönder|gonder|yaz|yolla|çek|cek)(?:[aeıi]?r m[ıi]s[ıi]n|[ae]bilir m[ıi]s[ıi]n|sana|sene)?"
+    private val MESAJ_DUZ = Regex("""^\s*(.+?)\s+mesaj[ıi]?\s+$MESAJ_FIILI(?=\s|$|[:,.!?])\s*[:,\-–]?\s*(.*?)\s*$""")
+    private val MESAJ_DIYE = Regex("""^\s*(.+?)\s+diye\s+mesaj[ıi]?\s+$MESAJ_FIILI\s*[.!?]*\s*$""")
+
+    /**
+     * "anneme mesaj at geliyorum", "Ahmet'e mesaj gönder: yoldayım", "anneme yoldayım diye mesaj at",
+     * "0555 111 22 33'e mesaj yaz selam". Metin özgün yazımla (büyük harf, Türkçe harfler) alınır.
+     */
+    private fun mesajCoz(metin: String): Komut? {
+        val kucuk = metin.lowercase(TR)
+        // Türkçe küçük harfe çevirme uzunluğu korur; korumazsa konumlar güvenilmez, küçük metin kullanılır
+        val ozgun = if (kucuk.length == metin.length) metin else kucuk
+        val (aliciHam, govde) = MESAJ_DIYE.find(kucuk)?.let { m ->
+            val grup = m.groups[1]!!.range
+            aliciVeMetin(ozgun.substring(grup.first, grup.last + 1))
+        } ?: MESAJ_DUZ.find(kucuk)?.let { m ->
+            val a = m.groups[1]!!.range
+            val g = m.groups[2]?.range
+            ozgun.substring(a.first, a.last + 1) to (if (g == null || g.isEmpty()) "" else ozgun.substring(g.first, g.last + 1))
+        } ?: return null
+        val parcalar = normalize(aliciHam).split(' ').filter { it.isNotEmpty() && it !in DOLGU }
+        if (parcalar.isEmpty()) return Komut.Anlasilmadi
+        val rakamlar = parcalar.filter { it.rakamMi() }.joinToString("")
+        val alici = if (rakamlar.length in 3..15) rakamlar else parcalar.joinToString(" ")
+        return Komut.MesajYaz(alici, govde.trim())
+    }
+
+    /** "anneme yoldayım" → ("anneme", "yoldayım"): ilk üç kelimede yönelme ekli (-e/-a) ilk kelimeye kadar alıcıdır. */
+    private fun aliciVeMetin(s: String): Pair<String, String> {
+        val k = s.trim().split(Regex("\\s+"))
+        val i = (0 until minOf(3, k.size)).firstOrNull { normalize(k[it]).let { n -> n.endsWith("e") || n.endsWith("a") } } ?: 0
+        return k.take(i + 1).joinToString(" ") to k.drop(i + 1).joinToString(" ")
     }
 
     private val TAKVIM_KOKLERI = listOf("takvim", "ajanda", "randevu", "etkinlik")

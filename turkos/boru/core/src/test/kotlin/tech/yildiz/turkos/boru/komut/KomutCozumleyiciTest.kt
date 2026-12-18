@@ -148,4 +148,21 @@ class KomutCozumleyiciTest {
         assertEquals(Komut.Anlasilmadi, coz("aç"))
         assertEquals(Komut.Anlasilmadi, coz("bugün çok güzel bir gün"))
     }
+
+    @Test
+    fun mesajTaslagiOzgunMetinle() {
+        assertEquals(Komut.MesajYaz("anneme", "Geliyorum, 10 dakikaya oradayım"), coz("anneme mesaj at Geliyorum, 10 dakikaya oradayım"))
+        assertEquals(Komut.MesajYaz("ahmet e", "Yoldayım!"), coz("Ahmet'e mesaj gönder: Yoldayım!"))
+        assertEquals(Komut.MesajYaz("anneme", "yoldayım"), coz("anneme yoldayım diye mesaj at"))
+        assertEquals(Komut.MesajYaz("zeynep yilmaz a", "akşam görüşürüz"), coz("Zeynep Yılmaz'a akşam görüşürüz diye mesaj yollar mısın"))
+        assertEquals(Komut.MesajYaz("05551112233", "selam"), coz("0555 111 22 33'e mesaj yaz selam"))
+        assertEquals(Komut.MesajYaz("babama", ""), coz("babama mesaj at"))
+        assertEquals(Komut.MesajYaz("babama", "Tamam"), coz("babama mesaj gönderir misin Tamam"))
+        // Metindeki komut sözcükleri çözümlenmez
+        assertEquals(Komut.MesajYaz("ahmete", "beni ara"), coz("ahmete mesaj at beni ara"))
+        assertEquals(Komut.MesajYaz("ayseye", "7'de alarm kurdum"), coz("ayşeye mesaj at 7'de alarm kurdum"))
+        // Mesaj okuma isteği değildir
+        assertEquals(Komut.KisiselVeri("mesajlar"), coz("mesajlarımı göster"))
+        assertEquals(Komut.Anlasilmadi, coz("lütfen mesaj at"))
+    }
 }

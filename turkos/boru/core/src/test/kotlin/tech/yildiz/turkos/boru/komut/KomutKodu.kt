@@ -28,6 +28,7 @@ object KomutKodu {
         is Komut.IsimleArama -> "isimle:${k.ad}"
         // Niyet modeli takvimi gün bilgisiz "kisisel:takvim" olarak verir; derlemler niyet düzeyinde karşılaştırır
         is Komut.TakvimOku -> "kisisel:takvim"
+        is Komut.MesajYaz -> "mesaj:${k.alici}=${k.metin}"
         is Komut.Hatirla -> (if (k.ozel) "ozel-hatirla:" else "hatirla:") + k.metin
         Komut.HafizaGoster -> "hafiza-goster"
         is Komut.Unut -> "unut:${k.sorgu}"

@@ -18,6 +18,7 @@ import tech.yildiz.turkos.boru.komut.Komut
 import tech.yildiz.turkos.boru.komut.KomutCozumleyici
 import tech.yildiz.turkos.boru.komut.MedyaIslem
 import tech.yildiz.turkos.boru.komut.Uygulama
+import tech.yildiz.turkos.boru.goruntu.GoruntuAnalizi
 import tech.yildiz.turkos.boru.goruntu.GoruntuKaynagi
 import tech.yildiz.turkos.boru.model.AracSozlesmesi
 import tech.yildiz.turkos.boru.model.ModelYok
@@ -46,7 +47,10 @@ sealed class Eylem {
      * BoruService'in rehber ekranını açar: eşleşme cihazda yapılır, tek kişi bulunursa çevirici
      * numarayla açılır (aramayı kullanıcı başlatır), birden çoksa kullanıcı seçer.
      */
-    data class RehberdenAra(val ad: String) : Eylem()
+    data class RehberdenAra(val ad: String, val mesaj: String? = null) : Eylem()
+
+    /** Mesaj uygulamasını alıcı ve metinle açar (ACTION_SENDTO). Mesajı kullanıcı gönderir. */
+    data class MesajTaslagi(val numara: String, val metin: String) : Eylem()
 
     /** BoruService'in görüntü ekranını açar; yetki orada yeniden denetlenir, sonuç yalnızca bilgidir. */
     data class GoruntuIncele(val kaynak: GoruntuKaynagi) : Eylem()
@@ -195,6 +199,7 @@ class BoruAsistan(
                 Yanit.Yurut(Eylem.MedyaKontrol(k.islem), "${k.islem.ad}.")
             }
             is Komut.TakvimOku -> takvimOku(k.ilkGun, k.gunSayisi, cagiran)
+            is Komut.MesajYaz -> mesajYaz(k, cagiran)
             // Niyet modeli takvim isteğini gün bilgisi olmadan verir: bugün
             is Komut.KisiselVeri -> if (k.ne == "takvim") takvimOku(0, 1, cagiran) else yetkiyle(Yetki.KISISEL_VERI, "$cagiran: kişisel veri ${k.ne}") {
                 Yanit.Bilgi("İznin kayıtlı. ${k.ne.replaceFirstChar { it.titlecase(tr) }} okuma özelliği henüz geliştirilmedi (V3).")
@@ -281,6 +286,20 @@ class BoruAsistan(
         return Yanit.Bilgi(genel + ozel)
     }
 
+    private fun mesajYaz(k: Komut.MesajYaz, cagiran: String): Yanit {
+        val metin = GoruntuAnalizi.guvenliMetin(k.metin).take(MESAJ_SINIRI)
+        return if (k.alici.all { it in '0'..'9' }) {
+            yetkiyle(Yetki.MESAJ_TASLAGI, "$cagiran: mesaj taslağı") {
+                Yanit.Yurut(Eylem.MesajTaslagi(k.alici, metin), "${k.alici} için mesaj taslağı hazır. Göndermek için gönder tuşuna bas.")
+            }
+        } else {
+            // Ad rehberden bulunur: kişisel veri onayı gerekir
+            yetkiyle(Yetki.KISISEL_VERI, "$cagiran: rehberden mesaj alıcısı") {
+                Yanit.Yurut(Eylem.RehberdenAra(k.alici.take(REHBER_AD_SINIRI), metin), "Rehberde bakıyorum…")
+            }
+        }
+    }
+
     // Takvim kişisel veridir: KISISEL_VERI onayı + (BoruService ekranında) Android takvim izni
     private fun takvimOku(ilkGun: Int, gunSayisi: Int, cagiran: String): Yanit =
         yetkiyle(Yetki.KISISEL_VERI, "$cagiran: takvim okuma") {
@@ -302,6 +321,7 @@ class BoruAsistan(
         fun goruntuYetkisi(kaynak: GoruntuKaynagi) = if (kaynak == GoruntuKaynagi.KAMERA) Yetki.KAMERA else Yetki.DOSYA
 
         const val REHBER_AD_SINIRI = 60
+        const val MESAJ_SINIRI = 300
         const val TAKVIM_AZAMI_ILK_GUN = 6
         const val TAKVIM_AZAMI_GUN = 7
 

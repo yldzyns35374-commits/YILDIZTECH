@@ -52,7 +52,8 @@ object Protokol {
                     is Eylem.MedyaKontrol -> { m["eylem"] = "medya"; m["islem"] = e.islem.name }
                     Eylem.SesliDinlemeBaslat -> m["eylem"] = "dinle"
                     is Eylem.GoruntuIncele -> { m["eylem"] = "goruntu"; m["kaynak"] = e.kaynak.kod }
-                    is Eylem.RehberdenAra -> { m["eylem"] = "rehber"; m["ad"] = e.ad }
+                    is Eylem.RehberdenAra -> { m["eylem"] = "rehber"; m["ad"] = e.ad; e.mesaj?.let { m["mesaj_metni"] = it } }
+                    is Eylem.MesajTaslagi -> { m["eylem"] = "mesaj"; m["numara"] = e.numara; m["mesaj_metni"] = e.metin }
                     is Eylem.TakvimOku -> {
                         m["eylem"] = "takvim"; m["ilk_gun"] = e.ilkGun.toString(); m["gun_sayisi"] = e.gunSayisi.toString()
                     }
@@ -101,7 +102,16 @@ object Protokol {
             ?.let { Eylem.MedyaKontrol(it) }
         "dinle" -> Eylem.SesliDinlemeBaslat
         "goruntu" -> GoruntuKaynagi.kodla(m["kaynak"])?.let { Eylem.GoruntuIncele(it) }
-        "rehber" -> m["ad"]?.takeIf { it.isNotBlank() && it.length <= BoruAsistan.REHBER_AD_SINIRI }?.let { Eylem.RehberdenAra(it) }
+        "rehber" -> {
+            val ad = m["ad"]?.takeIf { it.isNotBlank() && it.length <= BoruAsistan.REHBER_AD_SINIRI }
+            val mesaj = m["mesaj_metni"]
+            if (ad == null || (mesaj != null && mesaj.length > BoruAsistan.MESAJ_SINIRI)) null else Eylem.RehberdenAra(ad, mesaj)
+        }
+        "mesaj" -> {
+            val no = m["numara"]?.takeIf { NUMARA.matches(it) }
+            val metin = m["mesaj_metni"]?.takeIf { it.length <= BoruAsistan.MESAJ_SINIRI }
+            if (no != null && metin != null) Eylem.MesajTaslagi(no, metin) else null
+        }
         "takvim" -> {
             val i = m["ilk_gun"]?.toIntOrNull()
             val g = m["gun_sayisi"]?.toIntOrNull()

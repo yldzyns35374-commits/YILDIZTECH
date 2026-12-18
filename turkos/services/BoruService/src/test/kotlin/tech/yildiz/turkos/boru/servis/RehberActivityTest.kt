@@ -120,4 +120,15 @@ class RehberActivityTest {
         val a = ac("mehmedi")
         assertTrue((yanit(a) as Yanit.Bilgi).mesaj.contains("bulamadım"))
     }
+
+    @Test
+    fun mesajIcinTaslakDoner() {
+        BoruCekirdegi.kapi(uygulama).kullaniciOnayladi(Yetki.KISISEL_VERI)
+        shadowOf(uygulama).grantPermissions(Manifest.permission.READ_CONTACTS)
+        val a = Robolectric.buildActivity(
+            RehberActivity::class.java,
+            Intent().putExtra(RehberActivity.EK_AD, "anneme").putExtra(RehberActivity.EK_MESAJ, "Geliyorum"),
+        ).setup().get().also { bekle() }
+        assertEquals(Eylem.MesajTaslagi("05551112233", "Geliyorum"), (yanit(a) as Yanit.Yurut).eylem)
+    }
 }

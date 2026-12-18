@@ -311,4 +311,21 @@ class BoruAsistanTest {
         assertEquals(Eylem.TakvimOku(1, 1), (asistan.isle("yarın takvimimde ne var", emptyList()) as Yanit.Yurut).eylem)
         assertEquals(Eylem.TakvimOku(0, 1), (asistan.isle("takvimim", emptyList()) as Yanit.Yurut).eylem)
     }
+
+    @Test
+    fun mesajTaslagi() {
+        val no = asistan.isle("0555 111 22 33'e mesaj at Selam", emptyList()) as Yanit.Yurut
+        assertEquals(Eylem.MesajTaslagi("05551112233", "Selam"), no.eylem)
+        // Adla: rehber gerekir → kişisel veri onayı
+        assertEquals(Yetki.KISISEL_VERI, (asistan.isle("anneme mesaj at geliyorum", emptyList()) as Yanit.OnayGerekli).yetki)
+        kapi.kullaniciOnayladi(Yetki.KISISEL_VERI)
+        assertEquals(
+            Eylem.RehberdenAra("anneme", "geliyorum"),
+            (asistan.isle("anneme mesaj at geliyorum", emptyList()) as Yanit.Yurut).eylem,
+        )
+        // Yön değiştiren karakterler atılır, uzunluk sınırlanır
+        val uzun = asistan.isle("0555 111 22 33'e mesaj at a\u202Eb" + "x".repeat(500), emptyList()) as Yanit.Yurut
+        val m = (uzun.eylem as Eylem.MesajTaslagi).metin
+        assertTrue(m.length <= BoruAsistan.MESAJ_SINIRI && '\u202E' !in m && m.startsWith("ab"))
+    }
 }

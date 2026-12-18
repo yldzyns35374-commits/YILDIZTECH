@@ -27,7 +27,17 @@ class ProtokolTest {
         Yanit.Yurut(Eylem.RehberdenAra("annemi"), "rehber"),
         Yanit.Yurut(Eylem.NumaraCevir("+905551112233"), "uluslararası"),
         Yanit.Yurut(Eylem.TakvimOku(1, 1), "takvim"),
+        Yanit.Yurut(Eylem.RehberdenAra("anneme", "Geliyorum"), "rehber mesaj"),
+        Yanit.Yurut(Eylem.MesajTaslagi("05551112233", ""), "mesaj"),
     )
+
+    @Test
+    fun mesajNumarasiVeUzunlukDenetlenir() {
+        val m = Protokol.kodla(Yanit.Yurut(Eylem.MesajTaslagi("112", "x"), "x")).toMutableMap()
+        assertNull(Protokol.coz(m.toMutableMap().also { it["numara"] = "*21#" }))
+        assertNull(Protokol.coz(m.toMutableMap().also { it["mesaj_metni"] = "x".repeat(301) }))
+        assertNull(Protokol.coz(m.toMutableMap().also { it.remove("mesaj_metni") }))
+    }
 
     @Test
     fun takvimAraligiSinirli() {

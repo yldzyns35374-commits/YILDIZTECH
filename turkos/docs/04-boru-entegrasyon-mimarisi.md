@@ -411,3 +411,21 @@ kendisi almaz:
    Başlıklardaki denetim ve yön değiştiren karakterler temizlenir.
 5. Sonuç **yalnızca bilgidir**: Launcher bu ekrandan gelen eylem içeren bir yanıtı yürütmez (testli).
 
+## 4.12 Mesaj taslağı (V3) ✅ kodda, testli; cihazda doğrulanmadı
+
+"anneme mesaj at geliyorum", "Ahmet'e mesaj gönder: yoldayım", "anneme yoldayım diye mesaj at",
+"0555 111 22 33'e mesaj yaz selam":
+
+1. BÖRÜ **mesaj göndermez**. Yalnızca mesaj uygulaması alıcı ve metinle açılır
+   (`ACTION_SENDTO`, `smsto:`); göndermeyi kullanıcı yapar. `SEND_SMS` izni yoktur.
+2. Metin kullanıcının **özgün yazımıyla** alınır (büyük harf, Türkçe harfler korunur). Metnin içi
+   komut olarak çözümlenmez: "ahmete mesaj at beni ara" bir arama başlatmaz.
+   Denetim ve yön değiştiren karakterler atılır, en çok 300 karakter.
+3. Alıcı numaraysa yetki `MESAJ_TASLAGI` (hassas değil; yalnızca taslak). Alıcı bir adsa rehber
+   gerekir: `KISISEL_VERI` onayı → `RehberActivity` (4.10) aynı eşleştirmeyle kişiyi bulur ve
+   mesaj taslağı döner.
+4. Launcher rehber ekranından yalnızca **istediği türde** sonucu kabul eder: mesaj istendiyse
+   **aynı metinli** mesaj taslağı, arama istendiyse yalnızca çevirici (testli). Launcher yeniden
+   oluşturulursa bekleyen metin kaybolur ve sonuç güvenli tarafta reddedilir.
+5. Mesaj **okuma** yoktur ("mesajlarımı göster" hâlâ "henüz geliştirilmedi" yanıtı alır).
+
