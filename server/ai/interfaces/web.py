@@ -1,8 +1,8 @@
 import os
-from pathlib import Path
 import threading
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 
 from flask import Flask, jsonify, render_template_string, request, send_from_directory
 from flask_httpauth import HTTPBasicAuth
@@ -19,6 +19,7 @@ auth = HTTPBasicAuth()
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv()
 except ImportError:
     pass
@@ -223,25 +224,35 @@ def index():
     return render_template_string(HTML)
 
 
+def _answer(message: str, status: int = 200):
+    # "reply" web arayüzü için, "answer" README'deki REST API için: ikisi aynı metin.
+    return jsonify({"reply": message, "answer": message}), status
+
+
 @app.route("/ask", methods=["POST"])
 @auth.login_required
 def ask():
     ip = request.remote_addr or "unknown"
     if rate_limited(ip):
-        return jsonify({"reply": "Çok fazla mesaj gönderdin. Biraz bekle."}), 429
-    data = request.get_json(silent=True) or {}
-    text = (data.get("text") or "").strip()
+        return _answer("Çok fazla mesaj gönderdin. Biraz bekle.", 429)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _answer('Geçersiz istek: {"text": "..."} biçiminde JSON gönder.', 400)
+    text = str(data.get("text") or data.get("q") or "").strip()
     if not text:
-        return jsonify({"reply": "Boş mesaj gönderdin."})
+        return _answer("Boş mesaj gönderdin.", 400)
+    limit = config.max_message_length()
+    if len(text) > limit:
+        return _answer(f"Mesaj çok uzun (en fazla {limit} karakter).", 413)
     with brain_lock:
         reply = brain.handle(text)
-    return jsonify({"reply": reply.full})
+    return _answer(reply.full)
 
 
 @app.route("/health")
-@auth.login_required
 def health():
-    return jsonify({"status": "ok", "memory": len(memory.all())})
+    # Şifresiz: Docker sağlık kontrolü buraya giriş yapmadan sorar. Kişisel veri döndürmez.
+    return jsonify({"status": "ok"})
 
 
 @app.route("/oyun")
@@ -264,6 +275,8 @@ def main() -> None:
     print("🐺 BÖRÜ AI Web Arayüzü")
     print(f"📍 http://{host}:{port}")
     print(f"🔐 Kullanıcı: {BORU_USER}")
+    if "BORU_PASS" not in os.environ:
+        print("⚠️  Varsayılan şifre kullanılıyor. .env dosyasında BORU_PASS ayarla.")
     if host not in ("127.0.0.1", "localhost"):
         print("⚠️  Ağdan erişime açık: aynı ağdaki herkes BÖRÜ'yü kullanabilir.")
     print("Durdurmak için: Ctrl+C\n")

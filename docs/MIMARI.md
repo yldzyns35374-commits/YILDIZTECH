@@ -15,7 +15,7 @@ flowchart TD
     N -- hayır --> H[4. Hafıza eşleştirme]
     H --> D{pick_engine}
     D -- yerel cevap var --> R
-    D -- yok + internet + anahtar --> B[Claude API]
+    D -- yok + internet + anahtar --> B[Groq API]
     B --> R
     D -- hiçbiri --> U[Bilmiyorum, öğret]
 ```
@@ -33,7 +33,7 @@ server/ai/
 │   ├── matcher.py      Türkçe normalize + 3 katmanlı benzerlik (tam, kelime kümesi, birleşik skor)
 │   ├── memory_sqlite.py  Kalıcı soru-cevap (bağlantılar her işlemde kapanır)
 │   ├── hybrid.py       pick_engine(): yerel / bulut / yok kararı (saf fonksiyon)
-│   ├── cloud.py        Claude API istemcisi (stdlib urllib, ek bağımlılık yok)
+│   ├── cloud.py        Groq API istemcisi (stdlib urllib, ek bağımlılık yok)
 │   ├── weather.py      Open-Meteo; translator.py: çeviri; http.py: ortak JSON GET
 │   └── config.py       Ortam değişkeni ayarları
 ├── boru/

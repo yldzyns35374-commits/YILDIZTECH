@@ -13,7 +13,7 @@ from server.ai.interfaces import web
 
 @pytest.fixture
 def make_brain(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
 
     def _make(classifier="auto"):
         return BoruBrain(
@@ -73,7 +73,30 @@ def test_old_entrypoints_still_work():
 def client(make_brain, monkeypatch):
     monkeypatch.setattr(web, "brain", make_brain())
     web._hits.clear()
-    return web.app.test_client()
+    c = web.app.test_client()
+    c.environ_base["HTTP_AUTHORIZATION"] = basic_auth()
+    return c
+
+
+def basic_auth():
+    import base64
+
+    token = base64.b64encode(f"{web.BORU_USER}:{web.BORU_PASS}".encode()).decode()
+    return f"Basic {token}"
+
+
+def test_web_requires_login_but_health_is_open():
+    c = web.app.test_client()
+    assert c.get("/").status_code == 401
+    assert c.post("/ask", json={"text": "selam"}).status_code == 401
+    assert c.get("/health").get_json() == {"status": "ok"}
+
+
+def test_web_accepts_text_field_and_too_long_text(client, monkeypatch):
+    r = client.post("/ask", json={"text": "5 + 5"}).get_json()
+    assert r["reply"] == r["answer"] == "5 + 5 = 10"
+    monkeypatch.setenv("BORU_MAX_MESSAGE", "3")
+    assert client.post("/ask", json={"text": "uzun mesaj"}).status_code == 413
 
 
 def test_web_index_and_manifest(client):
@@ -173,11 +196,8 @@ def test_game_command_points_to_game(make_brain):
 
 
 def test_web_serves_game(client):
-    import base64
-
-    token = base64.b64encode(f"{web.BORU_USER}:{web.BORU_PASS}".encode()).decode()
-    assert client.get("/oyun").status_code == 401
-    resp = client.get("/oyun", headers={"Authorization": f"Basic {token}"})
+    assert web.app.test_client().get("/oyun").status_code == 401
+    resp = client.get("/oyun")
     assert resp.status_code == 200
     assert "Kızak Kapışması" in resp.get_data(as_text=True)
     resp.close()

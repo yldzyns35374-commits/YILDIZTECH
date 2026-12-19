@@ -16,7 +16,7 @@ python -m server.ai.boru.cli
 
 Web arayüzü için ayrıca `pip install flask` ve `python -m server.ai.interfaces.web` (tarayıcıda `http://127.0.0.1:8000`).
 
-Bulut zekâsı: `cp .env.example .env` ve `nano .env` ile `ANTHROPIC_API_KEY` ekleyin.
+Bulut zekâsı: `cp .env.example .env` ve `nano .env` ile `GROQ_API_KEY` ekleyin.
 
 ## Yedek almak (anahtarınız zip'e girmesin)
 

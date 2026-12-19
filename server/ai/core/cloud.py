@@ -1,6 +1,7 @@
 """BÖRÜ V6 - Bulut zekâsı: Groq API istemcisi (OpenAI-compatible, saf Python)."""
 
 import json
+import logging
 import os
 import socket
 import urllib.error
@@ -9,6 +10,7 @@ import urllib.request
 API_HOST = "api.groq.com"
 API_URL = f"https://{API_HOST}/openai/v1/chat/completions"
 DEFAULT_MODEL = "openai/gpt-oss-120b"
+log = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = (
     "Senin adın BÖRÜ'sün. YILDIZTECH projesinin Türkçe yapay zeka asistanısın. "
@@ -20,6 +22,10 @@ SYSTEM_PROMPT = (
 
 def get_api_key() -> str | None:
     return os.environ.get("GROQ_API_KEY") or None
+
+
+def model_name() -> str:
+    return os.environ.get("BORU_CLOUD_MODEL") or DEFAULT_MODEL
 
 
 def is_online(timeout: float = 1.5) -> bool:
@@ -48,7 +54,8 @@ def ask_cloud(
     facts: dict[str, str] | None = None,
     system: str | None = None,
     timeout: float = 30.0,
-) -> tuple[str | None, str]:
+) -> tuple[str | None, str | None]:
+    """(cevap, None) ya da (None, hata mesajı) döndürür."""
     key = get_api_key()
     if not key:
         return None, "GROQ_API_KEY yok"
@@ -60,12 +67,14 @@ def ask_cloud(
             messages.append({"role": "system", "content": f"Hafızadaki bilgiler:\n{fact_text}"})
     messages.extend(build_messages(history))
 
-    payload = json.dumps({
-        "model": DEFAULT_MODEL,
-        "messages": messages,
-        "max_tokens": 512,
-        "temperature": 0.7,
-    }).encode("utf-8")
+    payload = json.dumps(
+        {
+            "model": model_name(),
+            "messages": messages,
+            "max_tokens": 512,
+            "temperature": 0.7,
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         API_URL,
@@ -81,10 +90,18 @@ def ask_cloud(
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        content = data["choices"][0]["message"]["content"]
-        return content.strip(), ""
     except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="ignore")
-        return None, f"HTTP {e.code}: {err_body[:200]}"
-    except Exception as e:
-        return None, f"Hata: {e}"
+        body = e.read().decode("utf-8", errors="ignore") if e.fp else ""
+        log.warning("Bulut API hatası %s: %s", e.code, body[:300])
+        return None, f"API hatası {e.code}"
+    except (urllib.error.URLError, OSError) as e:
+        return None, f"Bağlantı hatası: {getattr(e, 'reason', e)}"
+    except ValueError:
+        return None, "Bulut cevabı okunamadı"
+    try:
+        content = data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        return None, "Bulut cevabı beklenmedik biçimde"
+    if not content or not content.strip():
+        return None, "Bulut boş cevap verdi"
+    return content.strip(), None

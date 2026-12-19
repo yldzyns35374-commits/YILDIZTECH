@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü
 
+## 0.6.1 — Onarım ve oyun
+- Düzeltme: bulut anahtarı yokken bilinmeyen her soruda çökme (`err` tanımsız)
+- Düzeltme: `flask-httpauth` bağımlılıklara eklendi (temiz kurulumda web açılmıyordu)
+- Düzeltme: `/health` şifresiz; Docker sağlık kontrolü artık 401 almıyor
+- Web API: `400` / `413` cevapları geri geldi; `text` ve eski `q` alanı, `reply` ve `answer` cevabı birlikte
+- Bulut: `BORU_CLOUD_MODEL` ile model seçimi, okunur hata mesajları (`API hatası 401`, `Bağlantı hatası`)
+- Belgeler Groq ve web girişine göre güncellendi; eskimiş testler bugünkü kodla uyumlu (124 test geçiyor)
+- Yeni: **Kızak Kapışması** oyunu (`oyun/`), `oyun aç` komutu ve `/oyun` sayfası
+
 ## 0.5.0 — Profesyonel sürüm
 - Paketleme: `pip install -e .`, komutlar `boru`, `boru-web`, `boru-train`; `pyproject.toml` bağımlılıklar ve araç ayarlarıyla
 - Docker, docker-compose, GitHub Actions CI (ruff, black, pytest, kapsam %90)

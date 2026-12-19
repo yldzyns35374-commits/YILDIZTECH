@@ -9,7 +9,7 @@ from server.ai.core.memory_sqlite import SqliteMemory
 
 @pytest.fixture
 def brain(tmp_path, monkeypatch):
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setattr(boru_brain, "get_weather", lambda city: f"hava:{city}")
     monkeypatch.setattr(boru_brain, "translate", lambda t, lang: f"çeviri:{t}:{lang}")
     return BoruBrain(
@@ -61,7 +61,7 @@ def test_mode_commands(brain):
 
 
 def test_cloud_answer_and_kaydet(brain, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr(boru_brain, "is_online", lambda: True)
     monkeypatch.setattr(boru_brain, "ask_cloud", lambda h, f, **kw: ("Paris.", None))
 
@@ -75,7 +75,7 @@ def test_cloud_answer_and_kaydet(brain, monkeypatch):
 
 
 def test_cloud_failure_falls_back(brain, monkeypatch):
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
+    monkeypatch.setenv("GROQ_API_KEY", "k")
     monkeypatch.setattr(boru_brain, "is_online", lambda: True)
     monkeypatch.setattr(boru_brain, "ask_cloud", lambda h, f, **kw: (None, "API hatası 500"))
     assert "Buluta ulaşamadım (API hatası 500)" in brain.handle("bilinmeyen şey xyz").text
@@ -89,13 +89,17 @@ def test_fix_invalid_intent_and_niyetler(brain):
 def test_web_ask_uses_brain(tmp_path, monkeypatch):
     from server.ai.interfaces import web
 
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     web.brain = BoruBrain(
         SqliteMemory(tmp_path / "w.db"),
         classifier=IntentClassifier.load(),
         personality=Personality(tmp_path / "p.json"),
     )
+    from server.ai.tests.test_interfaces import basic_auth
+
+    web._hits.clear()
     client = web.app.test_client()
+    client.environ_base["HTTP_AUTHORIZATION"] = basic_auth()
     assert client.post("/ask", json={"q": "5 * 5"}).get_json()["answer"] == "5 * 5 = 25"
     assert (
         client.post("/ask", json={"q": "şimdi saati söylesene"})
