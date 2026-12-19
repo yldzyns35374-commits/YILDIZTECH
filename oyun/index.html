@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Kızak Kapışması</title>
-<meta name="claude:search" content="Kızak Kapışması: karlı sokaklardan aşağı kayan 3D kızak yarışı oyunu. Oyuncu kurt, tilki, tavşan, ayı ya da kedi arasından karakterini seçer, Karlı Şehir veya cami kubbeleri ve ahşap evlerle dolu İstanbul pistini seçer, sapanla fırlayıp parmağını kaydırarak yön verir, kardan adamlardan kaçıp hız şeritleri ve yıldız toplar. Müzikli, renkli kızak izli, mobil uyumlu bir yarış oyunu.">
+<meta name="claude:search" content="Kızak Kapışması: sonsuz seviyeli 3D kızak yarışı oyunu. Oyuncu kurt, tilki, tavşan, ayı ya da kedi arasından karakterini seçer; sapanla fırlayıp parmağını kaydırarak karlı şehir, çam ormanı, çöl, İstanbul, buz kanyonu, gece şehri ve uzay dünyalarından geçer. İlk üçe girdikçe yeni dünya açılır ve oyun gittikçe zorlaşır. Müzikli, renkli kızak izli, mobil uyumlu bir yarış oyunu.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -31,6 +31,16 @@ canvas{display:block;width:100%;height:100%}
 #speed small{display:block;font-size:15px;font-weight:700;opacity:.9}
 #msg{position:absolute;left:0;right:0;top:24%;text-align:center;font-weight:800;font-size:64px;line-height:1;color:#3ddc84;-webkit-text-stroke:2px #0d6b3a;text-shadow:0 5px 0 #0d6b3a;opacity:0;transform:scale(.6);transition:opacity .2s,transform .25s}
 #msg.on{opacity:1;transform:scale(1)}
+#msg{white-space:pre-line}
+#lvlhud{position:absolute;left:16px;top:68px;color:#fff;font-weight:800;font-size:15px;text-shadow:0 2px 0 #0b3d7a,0 3px 8px rgba(0,0,0,.4)}
+.map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.map div{border-radius:12px;background:#eef4ff;padding:4px 2px 2px;font-weight:800;font-size:13px;color:#6b81a0}
+.map span{display:block;height:30px;border-radius:9px;margin-bottom:2px}
+.map .on{background:#fff;color:#21406a;box-shadow:inset 0 0 0 3px var(--acc),0 3px 0 var(--acc)}
+.map .done{color:#2f9a5a}
+.map .done:after{content:" ✓"}
+.now{margin:10px 0 0!important;color:#21406a!important}
+button.small{font-size:15px;min-height:44px;padding:8px 16px;margin-top:8px}
 #msg.hint{font-size:30px;color:#fff;-webkit-text-stroke:0;text-shadow:0 3px 0 #0b3d7a,0 6px 16px rgba(0,0,0,.35)}
 #power{position:absolute;right:18px;bottom:110px;width:18px;height:180px;border-radius:12px;background:rgba(255,255,255,.5);overflow:hidden;box-shadow:0 0 0 3px #fff}
 #power i{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(#ff3d6e,#ffc83d 60%,#3ddc84)}
@@ -72,6 +82,7 @@ ol li em{font-style:normal;width:16px;height:16px;border-radius:50%;flex:none}
   <div class="hud" id="hud">
     <div id="boostfx"></div>
     <div id="rank">5<small>/5</small></div>
+    <div id="lvlhud"></div>
     <div id="bar"></div>
     <div id="stars"><b>★</b> <span id="sc">0</span></div>
     <button id="mute" aria-label="Sesi kapat" aria-pressed="false"></button>
@@ -82,13 +93,13 @@ ol li em{font-style:normal;width:16px;height:16px;border-radius:50%;flex:none}
   <div class="panel" id="menu">
     <div class="card">
       <h1>Kızak Kapışması</h1>
-      <p>Sapanla fırla, karlı sokaklardan aşağı kay, bitiş kemerine ilk sen var.</p>
+      <p>Sapanla fırla, dünyadan dünyaya kay. İlk 3'e gir, sonraki seviye açılsın.</p>
       <h3>Karakterin</h3>
       <div class="chars" id="chars"></div>
-      <h3>Pist</h3>
-      <div class="tracks" id="tracks"></div>
+      <h3>Dünyalar</h3>
+      <div id="lvl"></div>
       <button id="play">Oyna</button>
-      <p class="tip">Aşağı çek ve bırak, parmağını kaydırarak yön ver. Kardan adamlardan kaç, mavi şeritler hızlandırır.</p>
+      <p class="tip">Aşağı çek ve bırak, parmağını kaydırarak yön ver. Engellerden kaç, mavi şeritler hızlandırır.</p>
       <div class="best" id="best"></div>
     </div>
   </div>
@@ -105,21 +116,31 @@ ol li em{font-style:normal;width:16px;height:16px;border-radius:50%;flex:none}
 <script>
 {
 const $=id=>document.getElementById(id);
-const T=THREE, rand=Math.random, clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const T=THREE, clamp=(v,a,b)=>v<a?a:v>b?b:v;
+let rand=Math.random;
+const seeded=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const hx=c=>'#'+c.toString(16).padStart(6,'0');
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const L=1400, HALF=14, ROAD=8.6;
+let L=1400;const HALF=14, ROAD=8.6;
 
-// ---------- tracks
-const TRACKS={
-  sehir:{name:'Karlı Şehir',a1:18,p1:170,a2:6,p2:61,slope:.2,sky:['#2a7fe6','#8cc4f5','#e8f3fd'],fog:0xd6e8f8,sun:0xfff1d8},
-  ist:{name:'İstanbul',a1:24,p1:140,a2:7,p2:52,slope:.23,sky:['#3d64c8','#f2a7a2','#ffe0b0'],fog:0xf5dccd,sun:0xffd7b0},
-};
-let trId=store.get('kizak-pist');if(!TRACKS[trId])trId='sehir';
-let TR=TRACKS[trId];
-const cx=s=>TR.a1*Math.sin(s/TR.p1)+TR.a2*Math.sin(s/TR.p2+1);
-const dcx=s=>TR.a1/TR.p1*Math.cos(s/TR.p1)+TR.a2/TR.p2*Math.cos(s/TR.p2+1);
-const cy=s=>-s*TR.slope;
+// ---------- worlds: one per level; after the last the cycle starts again, harder
+const THEMES=[
+  {kind:'sehir',name:'Karlı Şehir',a1:18,p1:170,a2:6,p2:61,slope:.2,sky:['#2a7fe6','#8cc4f5','#e8f3fd'],fog:[0xd6e8f8,70,300],sun:0xfff1d8,li:[.95,.75],ground:[.97,.985,1],part:'snow'},
+  {kind:'orman',name:'Çam Ormanı',a1:26,p1:120,a2:8,p2:47,slope:.21,sky:['#4f86d0','#b9d6ef','#eef6fb'],fog:[0xdbe8f2,60,260],sun:0xffffff,li:[1,.6],ground:[.96,.98,1],part:'snow'},
+  {kind:'col',name:'Çöl',a1:22,p1:150,a2:7,p2:58,slope:.19,sky:['#2f8fe0','#9fd3f0','#ffe9c2'],fog:[0xf3dcb0,80,320],sun:0xfff0c8,li:[1,.9],ground:[.95,.82,.58],part:'dust'},
+  {kind:'ist',name:'İstanbul',a1:24,p1:140,a2:7,p2:52,slope:.23,sky:['#3d64c8','#f2a7a2','#ffe0b0'],fog:[0xf5dccd,70,300],sun:0xffd7b0,li:[.95,.8],ground:[1,.97,.96],part:'snow'},
+  {kind:'buz',name:'Buz Kanyonu',a1:30,p1:110,a2:9,p2:43,slope:.24,sky:['#1d8fb8','#8fdcef','#e6fbff'],fog:[0xcdeef7,60,280],sun:0xe8fbff,li:[1,.7],ground:[.86,.95,1],part:'snow'},
+  {kind:'gece',name:'Gece Şehri',a1:20,p1:150,a2:6,p2:55,slope:.21,sky:['#070b22','#1d2160','#55307a'],fog:[0x161a3e,40,260],sun:0x8fa6ff,li:[.55,.35],ground:[.62,.66,.85],part:'snow'},
+  {kind:'uzay',name:'Uzay',a1:28,p1:130,a2:10,p2:50,slope:.22,sky:['#02010a','#120a35','#2b1257'],fog:[0x0c0624,90,460],sun:0xc8b8ff,li:[.6,.65],ground:[.28,.22,.5],part:'star'},
+];
+const themeOf=n=>THEMES[(n-1)%THEMES.length];
+// every level a little longer, denser and faster; rolling balls from level 3
+const diff=n=>{const k=n-1;return{len:1100+Math.min(k,14)*60,gap:Math.max(.5,1-k*.04),rival:Math.min(1.1,1+k*.008),balls:n>=3?Math.min(.45,.12+(n-3)*.03):0,slope:Math.min(.08,k*.004),curve:1+Math.min(.5,k*.035)}};
+let level=Math.max(1,parseInt(store.get('kizak-seviye'))||1),maxLevel=Math.max(level,parseInt(store.get('kizak-max'))||1),totalStars=parseInt(store.get('kizak-yildiz'))||0;
+let TR=themeOf(level),D=diff(level);
+const cx=s=>D.curve*(TR.a1*Math.sin(s/TR.p1)+TR.a2*Math.sin(s/TR.p2+1));
+const dcx=s=>D.curve*(TR.a1/TR.p1*Math.cos(s/TR.p1)+TR.a2/TR.p2*Math.cos(s/TR.p2+1));
+const cy=s=>-s*(TR.slope+D.slope);
 const yaw=s=>-Math.atan(dcx(s));
 const wp=(s,l,h=0,v=new T.Vector3())=>v.set(cx(s)+l,cy(s)+h,-s);
 
@@ -130,7 +151,7 @@ game.prepend(renderer.domElement);
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(68,1,0.1,500);
 scene.fog=new T.Fog(0xd6e8f8,70,300);
-scene.add(new T.HemisphereLight(0xeef6ff,0x8fa6c4,0.95));
+const hemi=new T.HemisphereLight(0xeef6ff,0x8fa6c4,0.95);scene.add(hemi);
 const sun=new T.DirectionalLight(0xfff1d8,0.75);sun.position.set(-0.6,1,0.4);scene.add(sun);
 const world=new T.Group();scene.add(world);
 
@@ -245,37 +266,86 @@ function place(m,s,l,h=0,parent=world){wp(s,l,h,m.position);m.rotation.y=yaw(s);
 const bandGeo=new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(),new T.Vector3()]);
 const band=new T.Line(bandGeo,new T.LineBasicMaterial({color:0xff2f87}));band.frustumCulled=false;scene.add(band);
 
-let builtTrack=null;
-function buildWorld(id){
-  if(builtTrack==id)return;builtTrack=id;TR=TRACKS[id];
+// night towers: dark glass, glowing windows
+function towerFacade(base){
+  const t=new T.CanvasTexture(canvas(128,256,(x)=>{x.fillStyle=base;x.fillRect(0,0,128,256);
+    for(let r=0;r<18;r++)for(let c=0;c<6;c++){const k=rand();x.fillStyle=k<.38?'#ffd27a':k<.5?'#8fe8ff':'#141a30';x.fillRect(8+c*20,8+r*14,12,8)}}));
+  const m=new T.MeshLambertMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.9});const roof=M(0x222842);return [m,m,roof,roof,m,m]}
+let towerMats;
+const G=(geo,x,y,z=0)=>{geo.translate(x,y,z);return geo};
+function instanced(list,parts){
+  const m4=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),k=new T.Vector3(),up=new T.Vector3(0,1,0);
+  for(const[g,mat]of parts){const im=new T.InstancedMesh(g,mat,list.length);
+    list.forEach((it,i)=>{wp(it.s,it.l,it.h,p);q.setFromAxisAngle(up,it.r);k.setScalar(it.k);m4.compose(p,q,k);im.setMatrixAt(i,m4)});world.add(im)}}
+const treeParts=()=>[[G(new T.CylinderGeometry(.15,.2,1,6),0,.5),mats.wood],[G(new T.ConeGeometry(1.5,1.6,8),0,1.4),mats.pine],[G(new T.ConeGeometry(1.15,1.4,8),0,2.3),mats.pine],[G(new T.ConeGeometry(.8,1.2,8),0,3.1),mats.pine],[G(new T.ConeGeometry(.82,.72,8),0,1.88),mats.white],[G(new T.ConeGeometry(.63,.63,8),0,2.72),mats.white],[G(new T.ConeGeometry(.44,.54,8),0,3.46),mats.white]];
+const cactusMat=M(0x3f8f4a);
+const cactusParts=()=>[[G(new T.CylinderGeometry(.34,.4,4,8),0,2),cactusMat],[G(new T.CylinderGeometry(.2,.2,1.4,8),-.78,2.7),cactusMat],[G(new T.BoxGeometry(.8,.3,.3),-.4,2.05),cactusMat],[G(new T.CylinderGeometry(.2,.2,1.1,8),.72,3.1),cactusMat],[G(new T.BoxGeometry(.75,.3,.3),.37,2.6),cactusMat]];
+const NATURE={orman:1,col:1,buz:1};
+function groundH(o,nat){o=Math.abs(o);if(o<=10)return 0;if(o<=14||!nat)return .25;return o<=30?.25+(o-14)/16*3.75:4+(o-30)/30*8}
+function ribbon(l,w,color,h=.06){const pos=[],idx=[];let R=0;
+  for(let s=-80;s<=L+260;s+=4,R++)for(const o of[l-w,l+w])pos.push(cx(s)+o,cy(s)+h,-s);
+  for(let i=0;i<R-1;i++){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);
+  world.add(new T.Mesh(g,new T.MeshBasicMaterial({color,side:T.DoubleSide})))}
+function bigSphere(r,color,s,l,h){const m=new T.Mesh(new T.SphereGeometry(r,32,20),new T.MeshBasicMaterial({color,fog:false}));place(m,s,l,h);return m}
+
+let builtLevel=0;
+function buildWorld(n){
+  if(builtLevel==n)return;builtLevel=n;TR=themeOf(n);D=diff(n);L=D.len;
   world.traverse(o=>{if(o.geometry)o.geometry.dispose()});
   while(world.children.length)world.remove(world.children[0]);
-  scene.background=skyTex(TR.sky);scene.fog.color.setHex(TR.fog);sun.color.setHex(TR.sun);
-  const ist=id=='ist';
-  {const offs=[-HALF,-11,-ROAD-.6,0,ROAD+.6,11,HALF],C=offs.length,st=4,pos=[],uv=[],col=[],idx=[];let R=0;
-    for(let s=-80;s<=L+260;s+=st,R++)for(const o of offs){
-      pos.push(cx(s)+o,cy(s)+(Math.abs(o)>10?0.25:0),-s);uv.push(o/6,s/6);
-      const e=Math.abs(o)>10?.86:Math.abs(o)>8?.94:1;col.push(e*(ist?1:.97),e*(ist?.97:.985),e*(ist?.96:1))}
+  scene.background=skyTex(TR.sky);scene.fog.color.setHex(TR.fog[0]);scene.fog.near=TR.fog[1];scene.fog.far=TR.fog[2];
+  sun.color.setHex(TR.sun);hemi.intensity=TR.li[0];sun.intensity=TR.li[1];
+  PART=PARTS[TR.part];snowMat.color.setHex(PART.color);snowMat.size=PART.size;
+  rand=seeded(n*7919+13);
+  try{buildKind(TR.kind)}finally{rand=Math.random}
+}
+function buildKind(kind){
+  const nat=!!NATURE[kind],space=kind=='uzay',[gr,gg,gb]=TR.ground;
+  // ground
+  {const offs=space?[-ROAD-1.4,-ROAD-.6,0,ROAD+.6,ROAD+1.4]:nat?[-60,-30,-HALF,-11,-ROAD-.6,0,ROAD+.6,11,HALF,30,60]:[-HALF,-11,-ROAD-.6,0,ROAD+.6,11,HALF];
+    const C=offs.length,pos=[],uv=[],col=[],idx=[];let R=0;
+    for(let s=-80;s<=L+260;s+=4,R++)for(const o of offs){
+      const h=space?0:groundH(o,nat);pos.push(cx(s)+o,cy(s)+h,-s);uv.push(o/6,s/6);
+      const a=Math.abs(o),e=space?(a>ROAD?.6:1):a>14?.93:a>10?.86:a>8?.94:1;col.push(e*gr,e*gg,e*gb)}
     for(let i=0;i<R-1;i++)for(let j=0;j<C-1;j++){const a=i*C+j,b=a+1,c=a+C,d=c+1;idx.push(a,b,c,b,d,c)}
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));
     g.setIndex(idx);g.computeVertexNormals();
     world.add(new T.Mesh(g,new T.MeshLambertMaterial({map:snowTex,vertexColors:true,side:T.DoubleSide})))}
-  if(ist&&!woodMats)woodMats=[['#e8a49b','#8a3b2e','#6b3a24'],['#f2d38c','#8a5a2e','#2f5a3a'],['#a9d0d8','#2e5b6a','#5a3a24'],['#cdb8e6','#5b4580','#4a3a2a'],['#b9d8a6','#4a6a35','#7a3a2a'],['#f1ece0','#8a6a4a','#2e4a6a']].map(a=>woodFacade(...a));
-  if(!ist&&!cityMats)cityMats=[['#efe3cf','#3f5e7a','#c8323a'],['#e9c9a8','#2f4a33','#2f7a43'],['#f3efe6','#7a3b2e','#1f5fa8'],['#dcc8b4','#45506a','#b8323a'],['#e8d6b9','#5a3b28','#d98a12']].map(a=>cityFacade(...a));
-  for(const side of[-1,1]){let s=-70;
-    while(s<L+240){
-      const len=ist?9+rand()*4:15+rand()*5,h=ist?10+rand()*7:18+rand()*16,d=12,sc=s+len/2,pool=ist?woodMats:cityMats,ms=pool[(rand()*pool.length)|0];
-      const g=new T.Group();const b=new T.Mesh(new T.BoxGeometry(d,h,len),ms);b.position.y=h/2;g.add(b);
-      const eave=new T.Mesh(new T.BoxGeometry(d+1.4,.6,len+.8),mats.white);eave.position.y=h+.3;g.add(eave);
-      if(ist){const bay=new T.Mesh(new T.BoxGeometry(1.6,h*.36,len*.55),ms);bay.position.set(-side*(d/2+.8),h*.66,0);g.add(bay);
-        const bt=new T.Mesh(new T.BoxGeometry(1.9,.35,len*.55+.3),mats.white);bt.position.set(-side*(d/2+.8),h*.84+.17,0);g.add(bt)}
-      place(g,sc,side*(HALF+d/2),-3);s+=len+.2}}
-  for(let s=-40;s<L+200;s+=9){const side=rand()<.5?-1:1,r=rand();
-    if(ist){if(r<.18)place(simitCart(),s,side*12,.25);else if(r<.38)place(cat(),s,side*(11+rand()*2),.25);else if(r<.5)place(tree(),s,side*12,.25);else if(r<.62)place(car(rand()<.5?0xd8322f:undefined),s,side*11.6,.25);else if(r<.78)place(lamp(),s,side*12.6,.25)}
-    else{if(r<.3)place(tree(),s,side*(11+rand()*1.8),.25);else if(r<.55)place(car(),s,side*11.6,.25);else if(r<.7)place(lamp(),s,side*12.6,.25)}}
-  if(ist){place(mosque(),L+190,0,-6);[[260,-1],[700,1],[1080,-1]].forEach(([s,sd])=>place(mosque(),s,sd*62,-10));place(tower(),900,72,-8);place(tower(),420,-70,-8)}
-  else place(clockTower(),L+170,0,-4);
+  if(kind=='sehir'||kind=='ist'||kind=='gece')buildStreet(kind);
+  else if(kind=='orman'){
+    const trees=[];for(const side of[-1,1])for(let s=-70;s<L+240;s+=5+rand()*4)for(let k=0;k<3;k++){const l=side*(12.5+k*7+rand()*5);trees.push({s:s+rand()*3,l,h:groundH(l,1),r:rand()*6,k:1.2+rand()*1.6})}
+    instanced(trees,treeParts());
+    const rocks=[];for(let s=0;s<L+200;s+=23){const side=rand()<.5?-1:1;rocks.push({s,l:side*(11.5+rand()*2),h:.2,r:rand()*6,k:.6+rand()*.6})}
+    instanced(rocks,[[new T.DodecahedronGeometry(1,0),M(0x7a808a)]]);
+    const mtn=new T.ConeGeometry(70,110,7),mm=M(0xe9f1f8);[[-90,0],[-40,-1],[40,1],[110,0]].forEach(([l,o],i)=>{const m=new T.Mesh(mtn,mm);m.scale.setScalar(.8+i*.15);place(m,L+260+Math.abs(o)*80,l,10)});
+  }
+  else if(kind=='col'){
+    const cs=[];for(const side of[-1,1])for(let s=-60;s<L+240;s+=8+rand()*10){const l=side*(12+rand()*30);cs.push({s,l,h:groundH(l,1),r:rand()*6,k:.8+rand()*.7})}
+    instanced(cs,cactusParts());
+    const mesa=M(0xc8763f);for(let s=40;s<L+200;s+=55+rand()*40){const side=rand()<.5?-1:1,w=10+rand()*16,h=10+rand()*18,b=new T.Mesh(new T.BoxGeometry(w,h,w*1.4),mesa);place(b,s,side*(48+rand()*25),groundH(50,1)+h/2-2)}
+    const pyr=M(0xe0b770);[[-30,1],[25,1.4],[70,.9]].forEach(([l,k])=>{const p=new T.Mesh(new T.ConeGeometry(28*k,30*k,4),pyr);p.rotation.y=Math.PI/4;const g=new T.Group();g.add(p);p.position.y=15*k;place(g,L+230,l,0)});
+    bigSphere(14,0xfff3c0,L+600,-60,140);
+  }
+  else if(kind=='buz'){
+    const ice=[0xbfe6f5,0xa6daf0,0xd9f3fb,0x8fcbe6].map(c=>new T.MeshLambertMaterial({color:c,emissive:0x1a4a60,emissiveIntensity:.25}));
+    for(const side of[-1,1]){let s=-70;while(s<L+240){const len=8+rand()*8,h=10+rand()*24,d=8+rand()*8,b=new T.Mesh(new T.BoxGeometry(d,h,len),ice[(rand()*4)|0]);
+      const g=new T.Group();b.rotation.set((rand()-.5)*.2,(rand()-.5)*.5,(rand()-.5)*.2);b.position.y=h/2;g.add(b);place(g,s+len/2,side*(HALF+d/2+rand()*3),groundH(HALF+2,1)-2);s+=len*.8}}
+    const cry=[];for(let s=0;s<L+200;s+=9){const side=rand()<.5?-1:1;cry.push({s,l:side*(11.2+rand()*2),h:.4,r:rand()*6,k:.5+rand()*.9})}
+    instanced(cry,[[new T.OctahedronGeometry(1,0).scale(.6,1.6,.6),new T.MeshLambertMaterial({color:0x7fe3ff,emissive:0x2a9ac0,transparent:true,opacity:.85})]]);
+    [[-25,1],[0,1.5],[30,1.1]].forEach(([l,k])=>{const c=new T.Mesh(new T.ConeGeometry(8*k,60*k,6),ice[2]);c.position.y=30*k;const g=new T.Group();g.add(c);place(g,L+200,l,-2)});
+  }
+  else if(space){
+    ribbon(-ROAD-.5,.18,0x39e6ff,.08);ribbon(ROAD+.5,.18,0xff4fd8,.08);
+    const N=1800,sp=new Float32Array(N*3);for(let i=0;i<N;i++){const s=-100+rand()*(L+600);sp[i*3]=cx(s)+(rand()*2-1)*320;sp[i*3+1]=cy(s)+(rand()*1.4-.4)*220;sp[i*3+2]=-s}
+    const st=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(sp,3)),new T.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,fog:false}));st.frustumCulled=false;world.add(st);
+    const ast=[];for(let s=-40;s<L+300;s+=7){const side=rand()<.5?-1:1;ast.push({s,l:side*(16+rand()*60),h:-10+rand()*40,r:rand()*6,k:1+rand()*5})}
+    instanced(ast,[[new T.DodecahedronGeometry(1,0),M(0x6b6284)]]);
+    const planet=bigSphere(110,0xd9735a,L+520,0,70);const ring=new T.Mesh(new T.TorusGeometry(170,9,2,64),new T.MeshBasicMaterial({color:0xf3c08a,fog:false}));ring.rotation.x=Math.PI/2.3;planet.add(ring);
+    bigSphere(22,0x9fb4ff,L*.55,-130,90);
+  }
+  if(kind=='gece'){ribbon(-ROAD-.5,.15,0xff4fd8);ribbon(ROAD+.5,.15,0x39e6ff);bigSphere(18,0xf4f1d0,L+500,40,160)}
   const sl=new T.Group();
   for(const x of[-2.4,2.4]){const p=new T.Mesh(new T.CylinderGeometry(.14,.18,1.8,8),M(0xff4f8b));p.position.set(x,.9,0);sl.add(p);const k=new T.Mesh(new T.SphereGeometry(.24,10,8),mats.white);k.position.set(x,1.85,0);sl.add(k)}
   place(sl,1.2,0);
@@ -283,6 +353,27 @@ function buildWorld(id){
   const g=new T.Group();for(const x of[-10,10]){const p=new T.Mesh(new T.BoxGeometry(.8,8,.8),M(0xff3d6e));p.position.set(x,4,0);g.add(p)}
   const ban=new T.Mesh(new T.PlaneGeometry(20.8,2.4),new T.MeshBasicMaterial({map:ck,side:T.DoubleSide}));ban.position.y=7.6;g.add(ban);place(g,L,0);
   const line=new T.Mesh(new T.PlaneGeometry(17.2,1.2),new T.MeshBasicMaterial({map:ck}));line.rotation.x=-Math.PI/2;line.position.y=.06;const lg=new T.Group();lg.add(line);place(lg,L,0);
+}
+function buildStreet(kind){
+  const ist=kind=='ist',night=kind=='gece';
+  if(ist&&!woodMats)woodMats=[['#e8a49b','#8a3b2e','#6b3a24'],['#f2d38c','#8a5a2e','#2f5a3a'],['#a9d0d8','#2e5b6a','#5a3a24'],['#cdb8e6','#5b4580','#4a3a2a'],['#b9d8a6','#4a6a35','#7a3a2a'],['#f1ece0','#8a6a4a','#2e4a6a']].map(a=>woodFacade(...a));
+  if(kind=='sehir'&&!cityMats)cityMats=[['#efe3cf','#3f5e7a','#c8323a'],['#e9c9a8','#2f4a33','#2f7a43'],['#f3efe6','#7a3b2e','#1f5fa8'],['#dcc8b4','#45506a','#b8323a'],['#e8d6b9','#5a3b28','#d98a12']].map(a=>cityFacade(...a));
+  if(night&&!towerMats)towerMats=['#1e2a4a','#2a2140','#18324a','#2b2b3d'].map(towerFacade);
+  const pool=ist?woodMats:night?towerMats:cityMats;
+  for(const side of[-1,1]){let s=-70;
+    while(s<L+240){
+      const len=ist?9+rand()*4:night?16+rand()*8:15+rand()*5,h=ist?10+rand()*7:night?30+rand()*60:18+rand()*16,d=12,sc=s+len/2,ms=pool[(rand()*pool.length)|0];
+      const g=new T.Group();const b=new T.Mesh(new T.BoxGeometry(d,h,len),ms);b.position.y=h/2;g.add(b);
+      if(!night){const eave=new T.Mesh(new T.BoxGeometry(d+1.4,.6,len+.8),mats.white);eave.position.y=h+.3;g.add(eave)}
+      if(ist){const bay=new T.Mesh(new T.BoxGeometry(1.6,h*.36,len*.55),ms);bay.position.set(-side*(d/2+.8),h*.66,0);g.add(bay);
+        const bt=new T.Mesh(new T.BoxGeometry(1.9,.35,len*.55+.3),mats.white);bt.position.set(-side*(d/2+.8),h*.84+.17,0);g.add(bt)}
+      place(g,sc,side*(HALF+d/2),-3);s+=len+.2}}
+  for(let s=-40;s<L+200;s+=9){const side=rand()<.5?-1:1,r=rand();
+    if(ist){if(r<.18)place(simitCart(),s,side*12,.25);else if(r<.38)place(cat(),s,side*(11+rand()*2),.25);else if(r<.5)place(tree(),s,side*12,.25);else if(r<.62)place(car(rand()<.5?0xd8322f:undefined),s,side*11.6,.25);else if(r<.78)place(lamp(),s,side*12.6,.25)}
+    else if(night){if(r<.45)place(lamp(),s,side*12.6,.25);else if(r<.7)place(car(),s,side*11.6,.25)}
+    else{if(r<.3)place(tree(),s,side*(11+rand()*1.8),.25);else if(r<.55)place(car(),s,side*11.6,.25);else if(r<.7)place(lamp(),s,side*12.6,.25)}}
+  if(ist){place(mosque(),L+190,0,-6);[[260,-1],[700,1],[1080,-1]].forEach(([s,sd])=>place(mosque(),s,sd*62,-10));place(tower(),900,72,-8);place(tower(),420,-70,-8)}
+  else if(!night)place(clockTower(),L+170,0,-4);
 }
 
 // ---------- racers
@@ -340,7 +431,7 @@ let racers=[],dots=[];
 const LANES=[0,-5.4,-2.7,2.7,5.4],SKILL=[1,.955,.975,.94,.965];
 function setupRacers(){
   const order=[cIdx,...kinds.map((_,i)=>i).filter(i=>i!=cIdx)];
-  racers=order.map((ki,i)=>Object.assign(sleds[ki],{i,me:i==0,skill:SKILL[i],s:i?-1.5:0,l:LANES[i],tl:LANES[i],v:0,vl:0,fin:0,time:0,boost:0,hitT:0,think:0,lastP:-99,go:0,bumpT:0}));
+  racers=order.map((ki,i)=>Object.assign(sleds[ki],{i,me:i==0,skill:SKILL[i]*(i?D.rival:1),s:i?-1.5:0,l:LANES[i],tl:LANES[i],v:0,vl:0,fin:0,time:0,boost:0,hitT:0,think:0,lastP:-99,go:0,bumpT:0}));
   racers.forEach(r=>r.trail.reset());
   $('bar').innerHTML=racers.map(r=>`<i class="${r.me?'me':''}" style="background:${hx(r.k.tube)}"></i>`).join('');
   dots=[...$('bar').children];
@@ -359,23 +450,42 @@ function snowman(){const g=new T.Group();[[.62,.6],[.46,1.5],[.32,2.2]].forEach(
   const hb=new T.Mesh(new T.CylinderGeometry(.42,.42,.05,14),mats.black);hb.position.y=2.48;g.add(hb);const ht=new T.Mesh(new T.CylinderGeometry(.26,.26,.42,14),mats.black);ht.position.y=2.7;g.add(ht);
   const sc=new T.Mesh(new T.TorusGeometry(.33,.08,6,14),mats.red);sc.rotation.x=Math.PI/2;sc.position.y=1.92;g.add(sc);return g}
 function cone(){const g=new T.Group();const c=new T.Mesh(new T.ConeGeometry(.36,1,14),mats.orange);c.position.y=.5;g.add(c);const r=new T.Mesh(new T.CylinderGeometry(.21,.26,.16,14),mats.white);r.position.y=.55;g.add(r);return g}
-function addObs(type,s,l){let m;
-  if(type=='snow')m=snowman();else if(type=='cone')m=cone();
-  else if(type=='boost'){m=new T.Group();const p=new T.Mesh(new T.PlaneGeometry(2.2,4),boostMat);p.rotation.x=-Math.PI/2;p.position.y=.07;m.add(p)}
-  else m=new T.Mesh(starGeo,starMat);
-  place(m,s,l,type=='star'?1.1:0,scene);obs.push({type,s,l,m,dead:0,hit:new Set(),fly:null,y:0})}
+const HIT={snow:1.25,cone:1.1,log:1.9,rock:1.3,cactus:1.1,spike:1.2,asteroid:1.4,crystal:1.1,ball:1.5};
+const OBS={sehir:['snow','cone'],ist:['snow','cone'],gece:['cone','snow'],orman:['log','rock'],col:['cactus','rock'],buz:['spike','snow'],uzay:['asteroid','crystal']};
+function obsMesh(type){const g=new T.Group(),add=(geo,m,y)=>{const o=new T.Mesh(geo,m);o.position.y=y;g.add(o);return o};
+  if(type=='snow')return snowman();
+  if(type=='cone')return cone();
+  if(type=='log'){const l=add(new T.CylinderGeometry(.38,.38,3.4,10),mats.wood,.38);l.rotation.z=Math.PI/2;const s=add(new T.BoxGeometry(3.2,.12,.5),mats.white,.78);return g}
+  if(type=='rock'){add(new T.DodecahedronGeometry(.85,0),M(0x7d7a78),.6).rotation.set(rand(),rand(),0);return g}
+  if(type=='cactus'){cactusParts().forEach(([geo,m])=>{geo.scale(.55,.55,.55);add(geo,m,0)});return g}
+  if(type=='spike'){[[0,0,1.6],[.35,.2,1.1],[-.3,-.15,1.2]].forEach(([x,z,h])=>{const c=add(new T.ConeGeometry(.28,h,6),new T.MeshLambertMaterial({color:0x9fe6ff,emissive:0x2a8ab0,transparent:true,opacity:.9}),h/2);c.position.x=x;c.position.z=z});return g}
+  if(type=='asteroid'){add(new T.DodecahedronGeometry(.95,0),M(0x5b5470),.9).rotation.set(rand(),rand(),0);return g}
+  if(type=='crystal'){add(new T.OctahedronGeometry(.7,0).scale(.7,1.5,.7),new T.MeshLambertMaterial({color:0xff4fd8,emissive:0x8a1a70}),1);return g}
+  if(type=='ball'){const k=TR.kind,c=k=='col'?0xa0703a:k=='uzay'?0x6b6284:0xffffff;const b=add(new T.SphereGeometry(.9,14,10),new T.MeshLambertMaterial({color:c,wireframe:k=='col'}),0);g.userData.ball=b;return g}
+  if(type=='boost'){const p=new T.Mesh(new T.PlaneGeometry(2.2,4),boostMat);p.rotation.x=-Math.PI/2;p.position.y=.07;g.add(p);return g}
+  return new T.Mesh(starGeo,starMat)}
+function addObs(type,s,l){const m=obsMesh(type);
+  place(m,s,l,type=='star'?1.1:type=='ball'?.9:0,scene);
+  const o={type,s,l,m,dead:0,hit:new Set(),fly:null,y:0};
+  if(type=='ball')Object.assign(o,{l0:l,A:2.5+rand()*3,w:.9+rand()*.9,ph:rand()*6});
+  obs.push(o)}
 function clearObstacles(){for(const o of obs)scene.remove(o.m);obs.length=0}
 function buildObstacles(){
-  clearObstacles();
-  for(let s=70;s<L-50;s+=16+rand()*14){const r=rand(),l=(rand()*2-1)*6.6;
-    if(r<.36)addObs('snow',s,l);else if(r<.56){addObs('cone',s,l);if(rand()<.6)addObs('cone',s,clamp(l+(rand()<.5?-2:2),-7.5,7.5))}
-    else if(r<.78)addObs('boost',s,l);
-    if(rand()<.45){const sl=(rand()*2-1)*6.5;for(let k=0;k<5;k++)addObs('star',s+7+k*2.6,sl)}}
+  clearObstacles();rand=seeded(level*31+7);
+  try{const [h1,h2]=OBS[TR.kind];
+    for(let s=70;s<L-50;s+=(16+rand()*14)*D.gap){const r=rand(),l=(rand()*2-1)*6.6;
+      if(r<.36)addObs(h1,s,l);else if(r<.56){addObs(h2,s,l);if(h2=='cone'&&rand()<.6)addObs('cone',s,clamp(l+(rand()<.5?-2:2),-7.5,7.5))}
+      else if(r<.78)addObs('boost',s,l);
+      if(rand()<.45){const sl=(rand()*2-1)*6.5;for(let k=0;k<5;k++)addObs('star',s+7+k*2.6,sl)}
+      if(rand()<D.balls)addObs('ball',s+9,(rand()*2-1)*4)}}
+  finally{rand=Math.random}
 }
 
 // ---------- snow particles
+const PARTS={snow:{color:0xffffff,size:.16,fall:2.2,drift:0},dust:{color:0xf0d49a,size:.1,fall:.5,drift:5},star:{color:0xd8d0ff,size:.1,fall:0,drift:0}};
+let PART=PARTS.snow,snowMat;
 const SN=900,snowPos=new Float32Array(SN*3);
-const snowPts=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(snowPos,3)),new T.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.9,depthWrite:false}));
+const snowPts=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(snowPos,3)),snowMat=new T.PointsMaterial({color:0xffffff,size:.16,transparent:true,opacity:.9,depthWrite:false}));
 snowPts.frustumCulled=false;scene.add(snowPts);
 function spawnFlake(i,s){const ss=s+rand()*90-5;snowPos[i*3]=cx(ss)+(rand()*2-1)*20;snowPos[i*3+1]=cy(ss)+rand()*22;snowPos[i*3+2]=-ss}
 
@@ -430,30 +540,30 @@ let state='menu',t=0,stars=0,pull=0,pullSnd=0,dragging=false,dy0=0,lastX=0,keys=
 const camPos=new T.Vector3(),camLook=new T.Vector3(),tmp=new T.Vector3(),tmp2=new T.Vector3();
 const showMsg=(txt,hint,dur=1.2)=>{const m=$('msg');m.textContent=txt;m.className=(hint?'hint ':'')+'on';msgT=dur};
 const fmt=s=>s.toFixed(2).replace('.',',')+' sn';
-const bestKey=()=>'kizak-best-'+trId;
-function getBest(){try{return JSON.parse(store.get(bestKey()))}catch(e){return null}}
-function updBest(){const b=getBest();$('best').textContent=b?`${TRACKS[trId].name} rekorun: ${b.rank}. sıra, ${fmt(b.time)}`:''}
-
 function renderMenu(){
   $('chars').innerHTML=kinds.map((k,i)=>`<button type="button" id="ch-${i}" style="--c:${hx(k.tube)}" aria-pressed="${i==cIdx}">${headSvg(k)}${k.name}</button>`).join('');
-  $('tracks').innerHTML=Object.entries(TRACKS).map(([id,tr])=>`<button type="button" id="tr-${id}" aria-pressed="${id==trId}"><span style="background:linear-gradient(${tr.sky[0]},${tr.sky[1]} 60%,#fff 61%)"></span>${tr.name}</button>`).join('');
-  updBest();
+  const cyc=Math.floor((level-1)/THEMES.length),cur=(level-1)%THEMES.length;
+  $('lvl').innerHTML=`<div class="map">${THEMES.map((t,i)=>{const n=cyc*THEMES.length+i+1;return `<div class="${i==cur?'on':n<level?'done':''}" title="${t.name}"><span style="background:linear-gradient(${t.sky[0]},${t.sky[1]} 55%,rgb(${t.ground.map(v=>v*255|0)}) 56%)"></span>${n}</div>`}).join('')}</div>
+    <p class="now"><b>Seviye ${level}</b> · ${TR.name}${cyc?` · ${cyc+1}. tur`:''}</p>${level>1?'<button type="button" class="alt small" id="restart">Baştan başla</button>':''}`;
+  $('play').textContent=level>1?`Devam et: Seviye ${level}`:'Oyna';
+  $('best').textContent=`En yüksek seviye: ${maxLevel} · Toplam ★ ${totalStars}`;
 }
 function idle(){clearObstacles();band.visible=false;for(let i=0;i<SN;i++)spawnFlake(i,0);wp(-9,0,5.2,camPos);wp(18,0,0,camLook)}
 $('chars').onclick=e=>{const b=e.target.closest('button');if(!b)return;cIdx=+b.id.slice(3);store.set('kizak-karakter',cIdx);setupRacers();idle();renderMenu();audioInit();sfx.click(880)};
-$('tracks').onclick=e=>{const b=e.target.closest('button');if(!b)return;trId=b.id.slice(3);store.set('kizak-pist',trId);buildWorld(trId);setupRacers();idle();renderMenu();audioInit();sfx.click(660)};
+$('lvl').onclick=e=>{if(e.target.id!='restart')return;level=1;store.set('kizak-seviye',1);buildWorld(1);setupRacers();idle();renderMenu();audioInit();sfx.click(660)};
+let autoT=0,autoLabel='';
 
 function reset(){
-  buildWorld(trId);setupRacers();buildObstacles();t=0;stars=0;pull=0;pullSnd=0;resultShown=false;$('sc').textContent=0;
+  autoT=0;buildWorld(level);setupRacers();buildObstacles();t=0;stars=0;pull=0;pullSnd=0;resultShown=false;$('sc').textContent=0;
   for(let i=0;i<SN;i++)spawnFlake(i,0);
-  state='aim';$('power').classList.remove('hide');band.visible=true;showMsg('Aşağı çek ve bırak!',1,999);
+  state='aim';$('power').classList.remove('hide');band.visible=true;$('lvlhud').textContent=`Seviye ${level} · ${TR.name}`;showMsg(`Seviye ${level}: ${TR.name}\nAşağı çek ve bırak!`,1,999);
 }
 function launch(){
   const me=racers[0];me.v=12+pull*30;me.go=1;band.visible=false;$('power').classList.add('hide');
   racers.forEach(r=>{if(!r.me){r.v=14+rand()*9;r.go=1}});
   state='race';showMsg('BAŞLA!',0,1);sfx.launch();sfx.go();
 }
-function openMenu(){$('result').classList.add('hide');state='menu';$('sc').textContent=0;$('power').classList.add('hide');setupRacers();idle();renderMenu();$('menu').classList.remove('hide')}
+function openMenu(){autoT=0;$('result').classList.add('hide');state='menu';$('sc').textContent=0;$('power').classList.add('hide');setupRacers();idle();renderMenu();$('menu').classList.remove('hide')}
 
 // ---------- input
 const el=renderer.domElement;
@@ -471,7 +581,7 @@ $('again').onclick=()=>{$('result').classList.add('hide');reset()};
 $('tomenu').onclick=openMenu;
 
 // ---------- simulation
-const HAZ={snow:1,cone:1};
+const HAZ=HIT;
 function stepRacer(r,dt){
   if(!r.go)return;
   const me=racers[0];
@@ -486,7 +596,7 @@ function stepRacer(r,dt){
   for(const o of obs){if(o.dead||o.s<ps-1.2||o.s>r.s+1.2)continue;const d=Math.abs(o.l-r.l);
     if(o.type=='boost'){if(d<1.5&&!o.hit.has(r.i)){o.hit.add(r.i);r.v+=14;r.boost=1.2;if(r.me){showMsg('HIZ!',0,.7);sfx.boost()}}}
     else if(o.type=='star'){if(r.me&&d<1.3){o.dead=1;scene.remove(o.m);stars++;r.v+=1.2;$('sc').textContent=stars;sfx.star()}}
-    else if(d<1.25){o.dead=1;r.v*=.45;r.hitT=.6;o.fly={vx:(o.l>r.l?1:-1)*(4+rand()*4),vy:7,vs:r.v*.6+6,spin:(rand()*2-1)*10};if(r.me){shake=.5;showMsg('ÇARP!',1,.6);sfx.hit()}}}
+    else if(d<HIT[o.type]){o.dead=1;r.v*=.45;r.hitT=.6;o.fly={vx:(o.l>r.l?1:-1)*(4+rand()*4),vy:7,vs:r.v*.6+6,spin:(rand()*2-1)*10};if(r.me){shake=.5;showMsg('ÇARP!',1,.6);sfx.hit()}}}
   if(!r.fin&&r.s>=L){r.fin=1;r.time=t-(r.s-L)/Math.max(r.v,1)}
 }
 function ai(r,dt){
@@ -509,12 +619,14 @@ function standings(){return [...racers].sort((a,b)=>a.fin&&b.fin?a.time-b.time:b
 function finish(){
   resultShown=true;const me=racers[0];
   racers.forEach(r=>{if(!r.fin)r.time=t+(L-r.s)/Math.max(r.v,12)});
-  const order=[...racers].sort((a,b)=>a.time-b.time),rank=order.indexOf(me)+1;
-  $('rtitle').textContent=rank==1?'Birinci oldun!':`${rank}. oldun`;
-  $('rsub').textContent=`${TRACKS[trId].name} · ${fmt(me.time)} · ${stars} yıldız`;
+  const order=[...racers].sort((a,b)=>a.time-b.time),rank=order.indexOf(me)+1,passed=rank<=3,done=level;
+  totalStars+=stars;store.set('kizak-yildiz',totalStars);
+  if(passed){level++;maxLevel=Math.max(maxLevel,level);store.set('kizak-seviye',level);store.set('kizak-max',maxLevel)}
+  $('rtitle').textContent=passed?`Seviye ${done} tamam!`:`Seviye ${done}: ${rank}. oldun`;
+  $('rsub').textContent=passed?`${rank}. sıra · ${fmt(me.time)} · ${stars} yıldız`:`Sonraki dünyaya geçmek için ilk 3'e gir · ${stars} yıldız`;
   $('rlist').innerHTML=order.map((r,i)=>`<li class="${r.me?'me':''}"><b>${i+1}.</b><em style="background:${hx(r.k.tube)}"></em><span>${r.k.name}${r.me?' (sen)':''}</span>${fmt(r.time)}</li>`).join('');
-  const b=getBest();if(!b||rank<b.rank||(rank==b.rank&&me.time<b.time))store.set(bestKey(),JSON.stringify({rank,time:me.time}));
-  updBest();$('result').classList.remove('hide');
+  autoLabel=passed?`Seviye ${level}: ${themeOf(level).name}`:'Tekrar dene';autoT=passed?5:0;
+  $('again').textContent=autoLabel;$('result').classList.remove('hide');
 }
 
 // ---------- render loop
@@ -536,12 +648,13 @@ function frame(now){
   for(const r of racers){
     const m=r.mesh;wp(r.s,r.l,0,m.position);
     m.userData.body.position.y=r.go?Math.abs(Math.sin(t*14+r.i))*.05*Math.min(1,r.v/20):0;
-    m.rotation.set(-Math.atan(TR.slope),yaw(r.s)-(r.go?r.vl*.025:0),-(r.vl*.04)+(r.hitT>0?Math.sin(r.hitT*40)*.3:0));
+    m.rotation.set(-Math.atan(TR.slope+D.slope),yaw(r.s)-(r.go?r.vl*.025:0),-(r.vl*.04)+(r.hitT>0?Math.sin(r.hitT*40)*.3:0));
     if(r.go){tmp.copy(m.position);tmp.y+=.05;if(r.s-r.lastP>1.4){r.trail.push(tmp);r.lastP=r.s}r.trail.draw(tmp)}
   }
   if(band.visible){const p=bandGeo.attributes.position;wp(1.2,-2.4,1.85,tmp);p.setXYZ(0,tmp.x,tmp.y,tmp.z);wp(me.s+.5,0,.7,tmp);p.setXYZ(1,tmp.x,tmp.y,tmp.z);wp(1.2,2.4,1.85,tmp);p.setXYZ(2,tmp.x,tmp.y,tmp.z);p.needsUpdate=true}
   for(const o of obs){
     if(o.type=='star'&&!o.dead)o.m.rotation.y=t*3+o.s;
+    if(o.type=='ball'&&!o.dead&&!o.fly){const nl=clamp(o.l0+Math.sin(t*o.w+o.ph)*o.A,-ROAD,ROAD);o.m.userData.ball.rotation.z-=(nl-o.l)/.9;o.l=nl;wp(o.s,o.l,.9,o.m.position)}
     if(o.fly){o.fly.vy-=18*dt;o.s+=o.fly.vs*dt;o.l+=o.fly.vx*dt;o.y+=o.fly.vy*dt;wp(o.s,o.l,o.y,o.m.position);o.m.rotation.x+=o.fly.spin*dt;o.m.rotation.z+=o.fly.spin*.6*dt;if(o.y<-6){scene.remove(o.m);o.fly=null}}
   }
   if(state=='aim'||state=='menu'){wp(-9,0,5.2,tmp);wp(18,0,0,tmp2)}
@@ -551,8 +664,9 @@ function frame(now){
   camera.lookAt(camLook);
   const fov=68+clamp((me.v-22)*.55,0,16);if(Math.abs(camera.fov-fov)>.05){camera.fov+=(fov-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix()}
   const cs=Math.max(me.s,0);
-  for(let i=0;i<SN;i++){snowPos[i*3+1]-=2.2*dt;snowPos[i*3]+=Math.sin(t+i)*.3*dt;const s=-snowPos[i*3+2];if(s<cs-10||snowPos[i*3+1]<cy(s)-.5)spawnFlake(i,cs+20*rand())}
+  for(let i=0;i<SN;i++){snowPos[i*3+1]-=PART.fall*dt;snowPos[i*3]+=(Math.sin(t+i)*.3+PART.drift)*dt;const s=-snowPos[i*3+2];if(s<cs-10||snowPos[i*3+1]<cy(s)-.5)spawnFlake(i,cs+20*rand())}
   snowPts.geometry.attributes.position.needsUpdate=true;
+  if(autoT>0&&resultShown){autoT-=dt;if(autoT<=0)$('again').click();else $('again').textContent=`${autoLabel} (${Math.ceil(autoT)})`}
   if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').classList.remove('on')}
   $('rank').innerHTML=`${standings().indexOf(me)+1}<small>/5</small>`;
   $('speed').innerHTML=`${Math.round(me.v*3.6)}<small>km/sa</small>`;
@@ -564,11 +678,11 @@ function frame(now){
 
 // ---------- boot (chosen character and track survive a page update)
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({c:cIdx,tr:trId}));
+hot?.snapshot?.(()=>({c:cIdx,lvl:level}));
 let booted=false;
 const boot=d=>{if(booted)return;booted=true;
-  if(d&&TRACKS[d.tr])trId=d.tr;if(d&&d.c>=0&&d.c<kinds.length)cIdx=d.c;
-  buildWorld(trId);setupRacers();idle();renderMenu();requestAnimationFrame(frame)};
+  if(d&&d.lvl>=1)level=d.lvl|0;if(d&&d.c>=0&&d.c<kinds.length)cIdx=d.c;
+  buildWorld(level);setupRacers();idle();renderMenu();requestAnimationFrame(frame)};
 if(hot?.ready){try{hot.ready(boot)}catch(e){}setTimeout(()=>boot({}),1500)}else boot(hot?.data??{});
 }
 </script>

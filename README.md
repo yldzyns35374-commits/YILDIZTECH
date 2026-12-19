@@ -72,7 +72,7 @@ curl localhost:8000/health     # şifresiz: {"status":"ok"}
 
 ## Oyun
 
-`oyun/index.html`: **Kızak Kapışması**, tek dosyalık 3D kızak yarışı (Three.js). Börü'ye "oyun aç" yazın ya da web arayüzünde `/oyun` adresini açın; dosyayı doğrudan tarayıcıda da açabilirsiniz.
+`oyun/index.html`: **Kızak Kapışması**, tek dosyalık 3D kızak yarışı (Three.js). Sonsuz seviye: Karlı Şehir, Çam Ormanı, Çöl, İstanbul, Buz Kanyonu, Gece Şehri, Uzay; her turda daha zor. Börü'ye "oyun aç" yazın ya da web arayüzünde `/oyun` adresini açın; dosyayı doğrudan tarayıcıda da açabilirsiniz.
 
 ## Docker
 
