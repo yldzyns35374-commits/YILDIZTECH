@@ -42,7 +42,8 @@ filterwarnings = ["error::ResourceWarning"]
 
 [tool.coverage.run]
 source = ["server"]
-omit = ["server/ai/tests/*"]
+# upgrade_*.py: veriyi bir kez dönüştüren betikler, uygulamanın parçası değil
+omit = ["server/ai/tests/*", "server/ai/training/upgrade_*.py"]
 
 [tool.coverage.report]
 fail_under = 90

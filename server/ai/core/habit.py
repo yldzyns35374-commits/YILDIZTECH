@@ -6,10 +6,19 @@ Sensör verilerinden örüntü çıkarır:
 - Hangi Wi-Fi'de ne yapıyorsun?
 """
 
+import re
 from collections import Counter
 from datetime import datetime
 
 from server.ai.core.sensor_log import get_recent
+
+SSID_PATTERN = re.compile(r"WiFi:\s*(.+?)\s*(?:\||$)")
+
+
+def wifi_name(info: str) -> str | None:
+    """'📶 WiFi: Ev | IP: ...' (cihaz.wifi_bilgisi çıktısı) -> 'Ev'."""
+    m = SSID_PATTERN.search(info or "")
+    return m.group(1) if m else None
 
 
 def analyze(hours: int = 24 * 7) -> dict:
@@ -32,11 +41,9 @@ def analyze(hours: int = 24 * 7) -> dict:
         by_day[ts.strftime("%A")] += 1
         by_type[rec.get("type", "?")] += 1
         if rec.get("type") == "wifi":
-            info = rec.get("data", {}).get("info", "")
-            for word in info.split():
-                if "SUPERBOX" in word or "Wi-Fi" in word or "wifi" in word.lower():
-                    by_wifi[word] += 1
-                    break
+            name = wifi_name(rec.get("data", {}).get("info", ""))
+            if name:
+                by_wifi[name] += 1
 
     return {
         "total": len(records),
@@ -55,28 +62,34 @@ def get_patterns() -> list[dict]:
         return patterns
 
     for hour, count in list(a["by_hour"].items())[:3]:
-        patterns.append({
-            "type": "hour",
-            "value": hour,
-            "count": count,
-            "text": f"Saat {hour:02d}:00 civarı aktifsin ({count} kayıt)",
-        })
+        patterns.append(
+            {
+                "type": "hour",
+                "value": hour,
+                "count": count,
+                "text": f"Saat {hour:02d}:00 civarı aktifsin ({count} kayıt)",
+            }
+        )
 
     for day, count in list(a["by_day"].items())[:2]:
-        patterns.append({
-            "type": "day",
-            "value": day,
-            "count": count,
-            "text": f"{day} günleri daha aktifsin ({count} kayıt)",
-        })
+        patterns.append(
+            {
+                "type": "day",
+                "value": day,
+                "count": count,
+                "text": f"{day} günleri daha aktifsin ({count} kayıt)",
+            }
+        )
 
     for t, count in list(a["by_type"].items())[:3]:
-        patterns.append({
-            "type": "event_type",
-            "value": t,
-            "count": count,
-            "text": f"En sık '{t}' türünde kayıt var ({count})",
-        })
+        patterns.append(
+            {
+                "type": "event_type",
+                "value": t,
+                "count": count,
+                "text": f"En sık '{t}' türünde kayıt var ({count})",
+            }
+        )
 
     return patterns
 
